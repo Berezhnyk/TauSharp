@@ -551,11 +551,11 @@ public sealed partial class McpServerConnection(McpServerEntry entry, McpConnect
     private static string Describe(Exception error) => error switch
     {
         IOException { InnerException: System.ComponentModel.Win32Exception inner } => inner.Message,
-        // The SDK reports the end of a server in two ways, depending on whether it sees the end of the output or of the process first.
+        // The SDK reports the end of a server in three ways, depending on whether it sees the end of the input, of the output or of the process first.
         ClientTransportClosedException { Details: StdioClientCompletionDetails { ExitCode: { } code } } => $"the server closed the connection (exit code {code})",
         IOException when ProcessExitPattern().Match(error.Message) is { Success: true } exit =>
             "the server closed the connection" + (exit.Groups[1].Success ? $" (exit code {exit.Groups[1].Value})" : ""),
-        ClientTransportClosedException { Details: StdioClientCompletionDetails } => "the server closed the connection",
+        ClientTransportClosedException { Details: StdioClientCompletionDetails } or IOException { Message: "Failed to send message.", InnerException: IOException } => "the server closed the connection",
         _ => error.Message,
     };
 
