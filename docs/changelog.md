@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Desktop app: drag the edge of the sidebar or the side panel to change its width. Double-click the edge to reset it
+
 ## 0.1.2
 
 - Desktop app: mentions of a thread in a project's conversation, such as "Thread #8", are links that open it

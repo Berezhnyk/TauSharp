@@ -16,6 +16,9 @@ public sealed class DesktopState
     public double Height { get; set; } = 820;
     public bool Maximized { get; set; }
     public bool PanelOpen { get; set; } = true;
+    /// <summary>Widths the user chose. Without one, the app picks it.</summary>
+    public double? SidebarWidth { get; set; }
+    public double? PanelWidth { get; set; }
     /// <summary>Folders the user opened, latest first.</summary>
     public List<string> Folders { get; set; } = [];
     /// <summary>Session file of each project's coordinator, by project id.</summary>

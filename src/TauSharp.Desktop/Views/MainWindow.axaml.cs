@@ -18,16 +18,10 @@ public sealed partial class MainWindow : Window
         AddHandler(KeyDownEvent, OnKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
     }
 
-    /// <summary>Below this width the sidebar and the side panel would squeeze the conversation, so only one of them stays open.</summary>
-    private const double BothFit = 1080;
-
     protected override void OnResized(WindowResizedEventArgs e)
     {
         base.OnResized(e);
-        if (DataContext is not MainViewModel main) return;
-        main.IsNarrow = ClientSize.Width < BothFit;
-        // A wide screen has room to spare beside the conversation, and thread texts read better with more of it.
-        main.PanelWidth = Math.Clamp(ClientSize.Width * 0.2, 348, 520);
+        if (DataContext is MainViewModel main) main.FitTo(ClientSize.Width);
     }
 
     // ---- Full screen ----

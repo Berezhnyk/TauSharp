@@ -93,7 +93,6 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSession), nameof(IsStart))] public partial bool IsSettings { get; set; }
     [ObservableProperty] public partial bool SidebarOpen { get; set; } = true;
     [ObservableProperty] public partial bool PanelOpen { get; set; }
-    [ObservableProperty] public partial double PanelWidth { get; set; } = 348;
     [ObservableProperty] public partial bool HasProvider { get; set; }
     [ObservableProperty] public partial bool IsLoading { get; set; } = true;
     [ObservableProperty] public partial string? Problem { get; set; }
@@ -107,16 +106,57 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public event Action<SessionViewModel, string>? AttentionRequested;
     public Func<string, string, Task<bool>>? Confirm { get; set; }
 
+    // ---- Widths of the sidebar and the side panel ----
+
+    /// <summary>Below this width the sidebar and the side panel would squeeze the conversation, so only one of them stays open.</summary>
+    private const double BothFit = 1080;
+    private const double SidebarMin = 200, PanelMin = 280, ConversationMin = 400;
+    private double _windowWidth = 1280;
+
+    [ObservableProperty] public partial double SidebarWidth { get; private set; } = 272;
+    [ObservableProperty] public partial double PanelWidth { get; private set; } = 348;
+
+    public void FitTo(double windowWidth)
+    {
+        _windowWidth = windowWidth;
+        IsNarrow = windowWidth < BothFit;
+        Fit();
+    }
+
+    /// <summary>Shows the widths the user chose as far as the window has room for them. A small window does not change the choice.</summary>
+    private void Fit()
+    {
+        SidebarWidth = Limit(State.SidebarWidth ?? 272, SidebarMin, PanelOpen ? PanelMin : 0);
+        // A wide screen has room to spare beside the conversation, and thread texts read better with more of it.
+        PanelWidth = Limit(State.PanelWidth ?? Math.Clamp(_windowWidth * 0.2, 348, 520), PanelMin, SidebarOpen ? SidebarWidth : 0);
+    }
+
+    private double Limit(double width, double min, double other) => Math.Clamp(width, min, Math.Max(min, _windowWidth - ConversationMin - other));
+
+    /// <summary>Sets the width that the user drags to. The other side keeps its width, and null goes back to the automatic one.</summary>
+    public void ResizeSidebar(double? width)
+    {
+        State.SidebarWidth = width is { } w ? Limit(w, SidebarMin, PanelOpen ? PanelWidth : 0) : null;
+        Fit();
+    }
+
+    public void ResizePanel(double? width)
+    {
+        State.PanelWidth = width is { } w ? Limit(w, PanelMin, SidebarOpen ? SidebarWidth : 0) : null;
+        Fit();
+    }
+
     /// <summary>The window has room for the sidebar or the side panel, but not for both.</summary>
     [ObservableProperty] public partial bool IsNarrow { get; set; }
     partial void OnIsNarrowChanged(bool value) { if (value && SidebarOpen && PanelOpen) Yield(() => PanelOpen = false); else if (!value) Yield(() => PanelOpen = State.PanelOpen); }
-    partial void OnSidebarOpenChanged(bool value) { if (value && IsNarrow) Yield(() => PanelOpen = false); }
+    partial void OnSidebarOpenChanged(bool value) { if (value && IsNarrow) Yield(() => PanelOpen = false); Fit(); }
     private bool _yielding;
     /// <summary>Changes the panel because of the window size, which is not a choice of the user to remember.</summary>
     private void Yield(Action change) { _yielding = true; try { change(); } finally { _yielding = false; } }
 
     partial void OnPanelOpenChanged(bool value)
     {
+        Fit();
         if (_yielding) return;
         if (value && IsNarrow) SidebarOpen = false;
         State.PanelOpen = value;

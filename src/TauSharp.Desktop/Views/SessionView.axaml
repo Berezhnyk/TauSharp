@@ -204,6 +204,7 @@
       </Grid>
 
       <v:SidePanel Grid.Column="1" Width="{Binding PanelWidth, FallbackValue=348, x:DataType=vm:MainViewModel}" DataContext="{Binding $parent[Window].DataContext}" IsVisible="{Binding PanelOpen, FallbackValue=False, x:DataType=vm:MainViewModel}" />
+      <v:PanelEdge x:Name="PanelEdge" Grid.Column="1" IsRight="True" HorizontalAlignment="Left" DataContext="{Binding $parent[Window].DataContext}" IsVisible="{Binding PanelOpen, FallbackValue=False, x:DataType=vm:MainViewModel}" AutomationProperties.Name="Width of the side panel" />
     </Grid>
   </Grid>
 </UserControl>

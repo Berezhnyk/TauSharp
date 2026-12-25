@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -8,8 +9,10 @@ using TauSharp.Ai;
 using TauSharp.Desktop.Controls;
 using TauSharp.Desktop.Hosting;
 using TauSharp.Desktop.ViewModels;
+using TauSharp.Desktop.Views;
 using TauSharp.Extensions.ComputerUse;
 using TauSharp.Projects;
+using MouseButton = Avalonia.Input.MouseButton;
 using ThreadState = TauSharp.Projects.ThreadState;
 
 namespace TauSharp.Desktop.Tests;
@@ -199,6 +202,75 @@ public sealed class DeskTests
         await d.ShotAsync("narrow");
         d.Window.Width = 1300;
         await d.Until(() => d.Main is { IsNarrow: false, PanelOpen: true }, "the panel to stay open");
+    });
+
+    [Fact]
+    public Task The_sidebar_and_the_panel_can_be_resized() => TestApp.Run(async () =>
+    {
+        await using var d = new Desk();
+        d.Window.Width = 3440;
+        d.Window.Height = 1440;
+        await d.Main.NewSessionAsync(d.Cwd);
+        var (left, right) = (await d.FindAsync<PanelEdge>("SidebarEdge"), await d.FindAsync<PanelEdge>("PanelEdge"));
+        await d.Until(() => d.Main.PanelWidth == 520 && right.Bounds.Height > 0, "the wide window");
+        // Moves the edge in two steps, as a hand does.
+        // Each starts at another height, or two in a row would count as a double click.
+        var y = 60;
+        void Drag(PanelEdge edge, double by)
+        {
+            var from = edge.TranslatePoint(new(4, y += 40), d.Window)!.Value;
+            d.Window.MouseDown(from, MouseButton.Left);
+            d.Window.MouseMove(from.WithX(from.X + by / 2));
+            d.Window.MouseMove(from.WithX(from.X + by));
+            d.Window.MouseUp(from.WithX(from.X + by), MouseButton.Left);
+        }
+        DesktopState Saved() => DesktopState.Load(Path.Combine(d.Root, "agent"));
+
+        var input = await d.FindAsync<TextBox>("Input");
+        await d.Until(() => input.IsFocused, "the message box to have the keyboard");
+        Drag(left, 0);
+        Assert.Null(Saved().SidebarWidth);
+        Drag(left, 150);
+        Assert.Equal((422, 520), (d.Main.SidebarWidth, d.Main.PanelWidth));
+        Drag(right, -600);
+        Assert.Equal((422, 1120), (d.Main.SidebarWidth, d.Main.PanelWidth));
+        Assert.Equal((422d, 1120d), (Saved().SidebarWidth, Saved().PanelWidth));
+        Assert.True(input.IsFocused);
+        await d.ShotAsync("resized");
+        Assert.Equal(1120, d.Window.GetVisualDescendants().OfType<SidePanel>().Single().Bounds.Width);
+
+        // The conversation keeps its room, in a drag and in a smaller window, which does not forget the choice.
+        Drag(left, 3000);
+        Assert.Equal(3440 - 1120 - 400, d.Main.SidebarWidth);
+        Drag(left, -3000);
+        Assert.Equal(200, d.Main.SidebarWidth);
+        d.Window.Width = 1300;
+        await d.Until(() => d.Main.PanelWidth == 700, "the panel to make room");
+        await d.ShotAsync("resized-small");
+        d.Window.Width = 3440;
+        await d.Until(() => d.Main.PanelWidth == 1120, "the chosen width");
+
+        right.Focus();
+        d.Window.KeyPressQwerty(PhysicalKey.ArrowLeft, RawInputModifiers.None);
+        Assert.Equal(1136, Saved().PanelWidth);
+        await d.ShotAsync("resize-edge");
+        var at = right.TranslatePoint(new(4, 20), d.Window)!.Value;
+        for (var i = 0; i < 2; i++) { d.Window.MouseDown(at, MouseButton.Left); d.Window.MouseUp(at, MouseButton.Left); }
+        Assert.Equal(520, d.Main.PanelWidth);
+        Assert.Null(Saved().PanelWidth);
+    });
+
+    [Fact]
+    public Task Chosen_widths_come_back_after_a_restart() => TestApp.Run(async () =>
+    {
+        await using var d = new Desk(prepare: d =>
+        {
+            var state = DesktopState.Load(Path.Combine(d.Root, "agent"));
+            (state.Width, state.SidebarWidth, state.PanelWidth) = (2000, 340, 610);
+            state.Save();
+        });
+        await d.Main.NewSessionAsync(d.Cwd);
+        await d.Until(() => (d.Main.SidebarWidth, d.Main.PanelWidth) == (340, 610), "the chosen widths");
     });
 
     [Fact]
