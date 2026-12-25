@@ -109,6 +109,19 @@ sealed unsafe partial class WindowsDesktop : IDesktop
         }
     }
 
+    public bool Activate(nint window)
+    {
+        if (IsIconic(window)) ShowWindow(window, 9);
+        if (GetForegroundWindow() == window) return true;
+        // Windows only lets a program change the front window that had the last input. A key without effect counts as such.
+        Send(Keyboard(0xFF, 0, 0)); Send(Keyboard(0xFF, 0, 2));
+        SetForegroundWindow(window);
+        for (var i = 0; i < 20 && GetForegroundWindow() != window; i++) Thread.Sleep(10);
+        return GetForegroundWindow() == window;
+    }
+
+    public void Launch(string what) => Desktops.Start(what);
+
     public void Move(int x, int y)
     {
         using var _ = new PhysicalPixels();
@@ -216,6 +229,8 @@ sealed unsafe partial class WindowsDesktop : IDesktop
     [LibraryImport("user32")] private static partial nint GetDC(nint window);
     [LibraryImport("user32")] private static partial int ReleaseDC(nint window, nint dc);
     [LibraryImport("user32")] private static partial nint GetForegroundWindow();
+    [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool SetForegroundWindow(nint window);
+    [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool ShowWindow(nint window, int how);
     [LibraryImport("user32")] private static partial int GetWindowTextW(nint window, char* text, int count);
     [LibraryImport("user32")] private static partial uint GetWindowThreadProcessId(nint window, out uint process);
     [LibraryImport("user32")] private static partial nint GetShellWindow();

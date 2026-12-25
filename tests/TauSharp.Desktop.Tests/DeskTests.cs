@@ -366,7 +366,7 @@ public sealed class DeskTests
         var settings = d.Main.Settings;
         d.Main.ShowSettingsCommand.Execute(null);
         await settings.ShowCommand.ExecuteAsync(SettingsSection.Computer);
-        Assert.Equal(("Nothing", null), (settings.ComputerMode!.Label, settings.VisionModel));
+        Assert.Equal(("Ask first", null), (settings.ComputerMode!.Label, settings.VisionModel));
         await d.ShotAsync("computer-settings");
         settings.PickVisionModelCommand.Execute(null);
         await d.ShotAsync("computer-models");

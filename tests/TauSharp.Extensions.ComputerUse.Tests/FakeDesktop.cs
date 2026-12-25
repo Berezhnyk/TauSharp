@@ -22,6 +22,8 @@ sealed class FakeDesktop(params DisplayInfo[] displays) : IDesktop
     }
     public string? ActiveWindow => "Editor";
     public IReadOnlyList<WindowInfo> GetWindows() => Windows;
+    public bool Activate(nint window) { var w = Windows.First(w => w.Id == window); Windows.Remove(w); Windows.Insert(0, w); Add($"activate {w.Title}"); return true; }
+    public void Launch(string what) { Add($"open {what}"); Windows.Insert(0, new(99, what, new(1400, 200, 400, 300))); }
     public (int X, int Y)? Mouse => null;
     public IHighlight? CreateHighlight() => new Marker(this);
     sealed class Marker(FakeDesktop owner) : IHighlight

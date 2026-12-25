@@ -1,8 +1,12 @@
 # Computer use
 
-The agent can look at your screen and use your mouse and keyboard, for work that has no command or file to do it with. It is off until you turn it on, and each new conversation starts with it off.
+The agent can look at your screen and use your mouse and keyboard, for work that has no command or file to do it with. It is off until you allow it, and each new conversation starts with it off.
 
-Type `/computer` and choose how much you allow:
+Just ask for it, for example "Use computer use to draw a puppy in Paint". The agent then asks you for permission: for this conversation, always, or only to see the screen. After a no it does not ask again in that conversation.
+
+Threads of a [project](projects.md) may do what its conversation may do. Turning it off there stops them too. If it is off, a thread asks, and the question appears on the thread.
+
+You can also type `/computer` and choose how much you allow:
 
 | | |
 |---|---|
@@ -18,9 +22,13 @@ Type `/computer` and choose how much you allow:
 
 ## What you see while it works
 
-On Windows, a yellow frame surrounds what the agent is looking at: the whole screen, or one window when it only needs that one. The frame follows the window. A label at its top says whether the agent is only looking or also using the mouse and keyboard. While it uses the mouse, the pointer has a yellow ring, which fills when the agent clicks, and glides to its target so that you can follow it.
+On Windows, a yellow frame surrounds what the agent is looking at: the whole screen, or one window when it only needs that one. While it uses the mouse and keyboard, the frame is around the window that it uses. The frame follows the window. A label at its top says whether the agent is only looking or also using the mouse and keyboard. While it uses the mouse, the pointer has a yellow ring, which gets smaller and fills when the agent clicks, and glides to its target so that you can follow it.
 
 The frame, label and ring are not in the screenshots that the model gets, and clicks go through them. On Windows versions before 10 2004 they disappear for a moment during each screenshot. They go away when the agent has finished its answer. Set `highlight` to `false` to do without them.
+
+## Many steps at once
+
+The agent can put many steps into one call: open a program, click, type, press keys, and draw lines along a list of points. It can look at the result in the same call. That is much faster than one step at a time, because each call waits for the model.
 
 ## The model that reads the screen
 
@@ -56,7 +64,7 @@ They are in `~/.tausharp/agent/computer-use.json`. A project cannot change them.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `mode` | `"off"` | Mode of new conversations: `off`, `look` or `control`. Project threads, subagents and `--print` always start with it off. |
+| `mode` | `"off"` | Mode of new conversations: `off` (the agent asks first), `look` or `control`. Subagents and `--print` always start with it off. |
 | `visionModel` | the model of the conversation | `provider/model` |
 | `coordinates` | `"auto"` | How the vision model counts positions: `normalized` (0 to 1000), `normalizedYx` (the same with y first) or `pixels`. The test sets it. |
 | `imageSize` | `1600` | Longest side of the pictures in pixels. Smaller is faster, larger is better for small text. |
@@ -74,4 +82,4 @@ The agent acts with your rights in every program that is open, without asking be
 - Windows 10 and later, and Linux with X11. Not macOS and not Wayland.
 - Windows does not let TauSharp click in windows of programs that run as administrator, on the lock screen, or in the prompts of User Account Control.
 - Only one conversation at a time can use the mouse and keyboard.
-- On Linux, several monitors count as one display, there is no frame or ring, and the agent cannot choose a single window.
+- On Linux, several monitors count as one display, there is no frame or ring, and the agent cannot choose a single window or bring it to the front.

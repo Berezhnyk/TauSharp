@@ -186,7 +186,7 @@
             <SelectableTextBlock Classes="remove" Text="{Binding ComputerError}" TextWrapping="Wrap" IsVisible="{Binding ComputerError, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <Border Classes="settingRow"><DockPanel>
               <ComboBox DockPanel.Dock="Right" ItemsSource="{x:Static vm:SettingsViewModel.ComputerChoices}" SelectedItem="{Binding ComputerMode}" AutomationProperties.Name="What new conversations may do" />
-              <StackPanel VerticalAlignment="Center" Margin="0,0,16,0"><TextBlock Text="New conversations may" FontWeight="Medium" /><TextBlock Classes="small muted" Text="Safest is nothing, until you allow it in one conversation." TextWrapping="Wrap" /></StackPanel>
+              <StackPanel VerticalAlignment="Center" Margin="0,0,16,0"><TextBlock Text="New conversations may" FontWeight="Medium" /><TextBlock Classes="small muted" Text="With &quot;Ask first&quot;, the agent sees nothing until you allow it in one conversation." TextWrapping="Wrap" /></StackPanel>
             </DockPanel></Border>
             <Border Classes="settingRow"><DockPanel>
               <Button DockPanel.Dock="Right" Classes="picker" Command="{Binding PickVisionModelCommand}" AutomationProperties.Name="Model that reads the screen">

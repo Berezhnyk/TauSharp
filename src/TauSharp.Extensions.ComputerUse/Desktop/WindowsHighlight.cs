@@ -30,7 +30,10 @@ sealed unsafe partial class WindowsHighlight : IHighlight
     public void Show(Area display, WindowInfo? window, string label, bool mouse) => _look = new(display, window?.Id ?? 0, label, mouse);
     public void Hide() => _look = null;
     /// <summary>The mouse button is down, which fills the ring.</summary>
-    public bool Pressed { set => _pressed = value; }
+    public bool Pressed { set { if (!value) Volatile.Write(ref _releasedAt, Environment.TickCount64); _pressed = value; } }
+    long _releasedAt = long.MinValue / 2;
+    /// <summary>A click is over in a moment, so it stays visible a little longer.</summary>
+    bool ShowsPress => _pressed || Environment.TickCount64 - Volatile.Read(ref _releasedAt) < 300;
 
     /// <summary>For Windows before 10 version 2004, which cannot leave windows out of screenshots: they disappear while one is taken.</summary>
     public IDisposable? HideForScreenshot()
@@ -73,7 +76,7 @@ sealed unsafe partial class WindowsHighlight : IHighlight
             {
                 var (_, dpi) = MonitorAt(mouse.X, mouse.Y);
                 if (dpi != ringDpi) { ring.Draw(Ring(dpi, false)); ringPressed.Draw(Ring(dpi, true)); ringDpi = dpi; }
-                var (visible, other) = _pressed ? (ringPressed, ring) : (ring, ringPressed);
+                var (visible, other) = ShowsPress ? (ringPressed, ring) : (ring, ringPressed);
                 visible.MoveTo(mouse.X - visible.Width / 2, mouse.Y - visible.Height / 2);
                 other.Hide();
             }
@@ -89,7 +92,7 @@ sealed unsafe partial class WindowsHighlight : IHighlight
 
     static void Draw(Sprite[] edges, Sprite label, Area area, Area monitor, string text, int dpi)
     {
-        var thick = 5 * dpi / 96;
+        var thick = 8 * dpi / 96;
         // Around the window, and inside of the display where there is no room around it.
         int left = Math.Max(area.X - thick, monitor.X), top = Math.Max(area.Y - thick, monitor.Y);
         int right = Math.Min(area.X + area.Width + thick, monitor.X + monitor.Width), bottom = Math.Min(area.Y + area.Height + thick, monitor.Y + monitor.Height);
@@ -116,8 +119,8 @@ sealed unsafe partial class WindowsHighlight : IHighlight
 
     static Picture Ring(int dpi, bool pressed)
     {
-        double scale = dpi / 96.0, outer = (pressed ? 21 : 26) * scale, width = 5 * scale, line = 1.5 * scale;
-        var size = (int)(56 * scale) | 1;
+        double scale = dpi / 96.0, outer = (pressed ? 32 : 42) * scale, width = (pressed ? 10 : 8) * scale, line = 2 * scale;
+        var size = (int)(88 * scale) | 1;
         var picture = new Picture(size, size);
         for (var y = 0; y < size; y++)
             for (var x = 0; x < size; x++)
@@ -127,7 +130,7 @@ sealed unsafe partial class WindowsHighlight : IHighlight
                 double all = Inside(outer), yellow = Inside(outer - line), hole = Inside(outer - line - width), fill = Inside(outer - 2 * line - width);
                 var black = Math.Max(all - yellow, hole - fill);
                 picture.Set(x, y, Black, black);
-                picture.Add(x, y, Yellow, yellow - hole + fill * (pressed ? 0.6 : 0.2));
+                picture.Add(x, y, Yellow, yellow - hole + fill * (pressed ? 0.45 : 0.2));
             }
         return picture;
     }
@@ -136,7 +139,7 @@ sealed unsafe partial class WindowsHighlight : IHighlight
     {
         const uint measure = 0x400, singleLine = 0x20, center = 0x5; // Both ways
         var dc = CreateCompatibleDC(0);
-        var font = CreateFontW(-13 * dpi / 96, 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 4, 0, "Segoe UI"); // Smooth without colored edges
+        var font = CreateFontW(-16 * dpi / 96, 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 4, 0, "Segoe UI"); // Smooth without colored edges
         var oldFont = SelectObject(dc, font);
         try
         {

@@ -75,7 +75,7 @@ public class DesktopTests
             await Task.Delay(500); // It comes back after the screenshot above.
             var (frame, ring) = Count(observer);
             TestContext.Current.AddAttachment("highlight.png", observer.Capture(display).ToPng(), "image/png");
-            Assert.InRange(frame, display.Width, display.Width * 5); Assert.InRange(ring, 200, 2000);
+            Assert.InRange(frame, display.Width, display.Width * 5); Assert.InRange(ring, 800, 5000);
         }
         // The windows of the highlight do not count as windows, and the one below gets the mouse.
         Assert.DoesNotContain(desktop.GetWindows(), w => w.Title.Contains("TauSharp is"));
@@ -88,7 +88,7 @@ public class DesktopTests
         {
             var frame = on.Capture(display);
             int Yellow(Area a) { var n = 0; for (var y = a.Y; y < a.Y + a.Height; y++) for (var x = a.X; x < a.X + a.Width; x++) { var i = (y * frame.Width + x) * 4; if (frame.Bgrx[i] < 40 && frame.Bgrx[i + 1] is > 200 and < 245 && frame.Bgrx[i + 2] > 240) n++; } return n; }
-            return (Yellow(new(0, 0, display.Width, 5)), Yellow(new(display.Width / 2 - 30, display.Height / 2 - 30, 60, 60)));
+            return (Yellow(new(0, 0, display.Width, 5)), Yellow(new(display.Width / 2 - 50, display.Height / 2 - 50, 100, 100)));
         }
     }
 

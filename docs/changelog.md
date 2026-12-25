@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Computer use: when it is off, the agent asks you to allow it. Before, it did not know about it and helped itself with scripts
+- Computer use: threads of a project may use it when their conversation may, and ask otherwise. Before, they never could
+- Computer use: many clicks, keys and drawn lines in one step, with a look at the result at the end. The agent can also open programs and bring windows to the front
+- Computer use on Windows: the frame, its label and the ring around the pointer are larger, clicks stay visible for a moment, and the frame is around the window that the agent uses
+- Computer use: models that see the screen themselves get a sharper picture of very wide screens, and state positions in the picture that they see
+
 ## 0.1.2
 
 - Desktop app: mentions of a thread in a project's conversation, such as "Thread #8", are links that open it

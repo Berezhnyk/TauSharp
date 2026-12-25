@@ -20,6 +20,10 @@ public interface IDesktop : IDisposable
     string? ActiveWindow { get; }
     /// <summary>Visible windows with a title, front first. Empty when unknown.</summary>
     IReadOnlyList<WindowInfo> GetWindows();
+    /// <summary>Brings a window to the front and gives it the keyboard. False when the system refuses.</summary>
+    bool Activate(nint window);
+    /// <summary>Starts a program, or opens a file or address with its program.</summary>
+    void Launch(string what);
     /// <summary>Position of the mouse, or null when unknown.</summary>
     (int X, int Y)? Mouse { get; }
     void Move(int x, int y);
@@ -49,6 +53,16 @@ public interface IHighlight : IDisposable
 
 public static class Desktops
 {
+    /// <summary>Whether <see cref="Open"/> has a chance here.</summary>
+    public static bool MayWork => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 14393) || OperatingSystem.IsLinux() && Environment.GetEnvironmentVariable("DISPLAY") is { Length: > 0 };
+
+    /// <summary>Starts a program by its name, or opens a file or address.</summary>
+    public static void Start(string what)
+    {
+        try { using var _ = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(what) { UseShellExecute = true }); }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or FileNotFoundException or InvalidOperationException) { throw new InvalidOperationException($"\"{what}\" could not be opened: {e.Message}"); }
+    }
+
     public static IDesktop Open()
     {
         if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 14393)) return new WindowsDesktop();

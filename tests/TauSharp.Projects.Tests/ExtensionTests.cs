@@ -105,6 +105,7 @@ internal sealed class FakeHarness
                 case "SetActiveTools": h.Active = [.. (IEnumerable<string>)a![0]!]; return null;
                 case "AppendEntry": h.Entries.Add(new() { ["type"] = "custom", ["customType"] = (string)a![0]!, ["data"] = ((JsonNode?)a[1])?.DeepClone() }); return null;
                 case "SendMessage": lock (h.Sent) h.Sent.Add(((CustomMessageInput)a![0]!, (MessageDelivery)a[1]!, (bool)a[2]!)); return null;
+                case "get_Events": return Stub<IEventBus>.Of([]);
                 case "CreateAgentSessionAsync":
                     var worker = new Worker();
                     h.Started.Add((AgentSessionOptions)a![0]!);
