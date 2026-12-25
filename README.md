@@ -2,6 +2,10 @@
 
 A coding agent for the terminal and the desktop, written in C# for .NET 11. It is a port of [pi](https://github.com/earendil-works/pi): the same agent loop, tools, session files and modes, with extensions written in C#.
 
+## Install
+
+On Windows, run `tausharp-<version>-win-x64-setup.exe` from the [releases](https://github.com/Berezhnyk/TauSharp/releases). For macOS and Linux there are archives. The [quickstart](docs/quickstart.md) goes on from there.
+
 ## Build and run
 
 You need the [.NET 11 SDK](https://dotnet.microsoft.com/download).
