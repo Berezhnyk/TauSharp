@@ -72,6 +72,7 @@ public class DesktopTests
         if (!canExclude)
         {
             // Another program's screenshot shows what the user sees.
+            await Task.Delay(500); // It comes back after the screenshot above.
             var (frame, ring) = Count(observer);
             TestContext.Current.AddAttachment("highlight.png", observer.Capture(display).ToPng(), "image/png");
             Assert.InRange(frame, display.Width, display.Width * 5); Assert.InRange(ring, 200, 2000);
