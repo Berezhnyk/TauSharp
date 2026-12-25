@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TauSharp.Ai;
+using TauSharp.CodingAgent;
 using TauSharp.Desktop.Hosting;
 using TauSharp.Extensibility;
 using TauSharp.Projects;
@@ -136,6 +137,7 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
         }
         catch (Exception e)
         {
+            _harness.Log.Write(LogKind.Notice, e, "Opening a session");
             OpenError = e.Message;
             _opening = null;
         }
@@ -418,6 +420,7 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
         catch (OperationCanceledException) { }
         catch (Exception e)
         {
+            _harness.Log.Write(LogKind.Notice, e, "In a session");
             Items.Add(new NoticeItem(NotifyLevel.Error, e.Message));
             if (draft is not null && Draft.Length == 0) Draft = draft;
         }

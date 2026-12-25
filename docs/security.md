@@ -19,4 +19,4 @@ The first start in such a directory asks. `/trust` changes the answer, which is 
 
 Prompts, files the agent reads and command output go to the provider of the chosen model. At the start, TauSharp asks GitHub whether there is a new version; `--offline`, `TAUSHARP_SKIP_VERSION_CHECK=1` or the setting `updates.check` stops that. The desktop app also asks every few hours while it is open. Updates come from [GitHub](https://github.com/Berezhnyk/TauSharp/releases) over HTTPS and are checked against the checksum GitHub lists; they have no signature of their own. There is no telemetry.
 
-Credentials are in `~/.tausharp/agent/auth.json`, readable only by you but not encrypted. Session files contain everything the agent saw.
+Credentials are in `~/.tausharp/agent/auth.json`, readable only by you but not encrypted. Session files contain everything the agent saw. The [log](desktop.md#logs) has commands, file names and error messages, but no conversations, and credentials are left out.

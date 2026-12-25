@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TauSharp.Ai;
+using TauSharp.CodingAgent;
 using TauSharp.Desktop.Hosting;
 using TauSharp.Extensions.ComputerUse;
 
@@ -85,7 +86,7 @@ public sealed partial class ToggleSetting(IHarness harness, string path, string 
     }
 }
 
-public enum SettingsSection { Providers, Model, Appearance, Extensions, Computer, Shortcuts, Updates }
+public enum SettingsSection { Providers, Model, Appearance, Extensions, Computer, Shortcuts, Updates, Logs }
 
 public sealed partial class SettingsViewModel : ObservableObject, ILoginInteraction
 {
@@ -99,6 +100,7 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
     {
         (_harness, _state) = (harness, state);
         Updates = new(harness);
+        Logs = new(harness);
         Behavior =
         [
             new(harness, "compaction.enabled", "Summarize long conversations", "Frees up context by itself when a conversation gets close to the model's limit.", true),
@@ -115,7 +117,7 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
         RefreshModels();
     }
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsProviders), nameof(IsModel), nameof(IsAppearance), nameof(IsExtensions), nameof(IsComputer), nameof(IsShortcuts), nameof(IsUpdates))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsProviders), nameof(IsModel), nameof(IsAppearance), nameof(IsExtensions), nameof(IsComputer), nameof(IsShortcuts), nameof(IsUpdates), nameof(IsLogs))]
     public partial SettingsSection Section { get; set; }
     public bool IsProviders => Section == SettingsSection.Providers;
     public bool IsModel => Section == SettingsSection.Model;
@@ -124,7 +126,9 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
     public bool IsComputer => Section == SettingsSection.Computer;
     public bool IsShortcuts => Section == SettingsSection.Shortcuts;
     public bool IsUpdates => Section == SettingsSection.Updates;
+    public bool IsLogs => Section == SettingsSection.Logs;
     public UpdateViewModel Updates { get; }
+    public LogsViewModel Logs { get; }
 
     [RelayCommand]
     private async Task Show(SettingsSection section)
@@ -133,6 +137,7 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
         if (section == SettingsSection.Extensions) await LoadResourcesAsync();
         if (section == SettingsSection.Computer) ShowComputer();
         if (section == SettingsSection.Providers) await CheckLocalAsync();
+        if (section == SettingsSection.Logs) await Logs.LoadAsync();
     }
 
     // ---- Providers ----
@@ -186,7 +191,7 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
     public async Task LoadProvidersAsync()
     {
         try { await Task.Run(_harness.LoadProvidersAsync); }
-        catch (Exception) { return; /* A session shows what does not load. */ }
+        catch (Exception e) { _harness.Log.Handled("Loading extensions", e); return; /* A session shows what does not load. */ }
         RefreshProviders();
         await CheckLocalAsync();
     }
@@ -256,7 +261,7 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
             _ = _harness.Models.RefreshAsync([p.Id]);
         }
         catch (OperationCanceledException) { if (login == _login) LoginTitle = null; }
-        catch (Exception e) { if (login == _login) (LoginError, LoginDialog, LoginStatus) = (e.Message, null, null); }
+        catch (Exception e) { _harness.Log.Write(LogKind.Notice, e, $"Connecting {p.Name}"); if (login == _login) (LoginError, LoginDialog, LoginStatus) = (e.Message, null, null); }
     }
 
     [RelayCommand] private void CancelLogin() { LoginDialog?.Answer(null); _login?.Cancel(); LoginTitle = null; }
@@ -461,7 +466,7 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
                 if (all.Where(r => r.Kind == kind).Select(r => new ResourceRow(r, () => { CompareResources(); if (r.Kind == "extensions") _ = LoadProvidersAsync(); })).ToList() is { Count: > 0 } rows) Resources.Add(new(title, rows));
             if (_loaded is null) RememberResources();
         }
-        catch (Exception e) { ResourceError = e.Message; }
+        catch (Exception e) { _harness.Log.Write(LogKind.Notice, e, "Listing extensions"); ResourceError = e.Message; }
     }
 
     public event Action? ReloadRequested;

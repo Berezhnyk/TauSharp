@@ -34,6 +34,7 @@ static class Program
 
         var cwd = Environment.CurrentDirectory;
         var services = Host.CreateServices();
+        services.Log?.CaptureCrashes();
         var commands = new Commands(services, cwd);
         using (OnInterrupt(stop)) if (await commands.RunAsync(argv, stop.Token) is { } code) return code;
 

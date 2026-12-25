@@ -4,6 +4,7 @@
 
 - Desktop app: mentions of a thread in a project's conversation, such as "Thread #8", are links that open it
 - Desktop app: copied messages keep the text of their links
+- Desktop app: **Settings > Logs** shows failed requests and tools, slow steps, exceptions and errors that TauSharp worked around, and exports them as one text file. Credentials are left out
 - Desktop app: choosing a model no longer holds up the window when a provider has hundreds of models, and names that start with what you type come first
 
 ## 0.1.0

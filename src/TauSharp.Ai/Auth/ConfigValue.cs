@@ -25,6 +25,9 @@ public static class ConfigValue
         static string Fail(ref bool ok) { ok = false; return ""; }
     }
 
+    /// <summary>The value as far as it is known without running a command.</summary>
+    public static string? Known(string value) => value.StartsWith('!') ? Commands.GetValueOrDefault(value) : Resolve(value);
+
     public static string ResolveOrThrow(string value, string what, IReadOnlyDictionary<string, string>? env = null)
     {
         if (Resolve(value, env, false) is { } r) return r;

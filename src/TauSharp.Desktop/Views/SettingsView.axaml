@@ -15,8 +15,9 @@
         <Button Classes="row nav" Classes.on="{Binding IsComputer}" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:SettingsSection.Computer}" Content="Computer use" IsVisible="{x:Static vm:SettingsViewModel.CanUseComputer}" />
         <Button Classes="row nav" Classes.on="{Binding IsShortcuts}" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:SettingsSection.Shortcuts}" Content="Shortcuts" />
         <Button Classes="row nav" Classes.on="{Binding IsUpdates}" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:SettingsSection.Updates}" Content="Updates" />
+        <Button Classes="row nav" Classes.on="{Binding IsLogs}" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:SettingsSection.Logs}" Content="Logs" />
       </StackPanel>
-      <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
+      <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsLogs}">
         <Panel MaxWidth="680" Margin="24,4,40,48">
           <!-- Providers -->
           <StackPanel IsVisible="{Binding IsProviders}" Spacing="6">
@@ -224,6 +225,8 @@
           </StackPanel></Panel>
         </Panel>
       </ScrollViewer>
+      <!-- Its list scrolls by itself, because it can be long. -->
+      <v:LogsView Grid.Column="1" DataContext="{Binding Logs}" IsVisible="{Binding $parent[Grid].((vm:SettingsViewModel)DataContext).IsLogs}" Margin="24,4,40,24" />
     </Grid>
   </Grid>
 </UserControl>

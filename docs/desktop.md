@@ -45,6 +45,14 @@ When a newer [release](https://github.com/Berezhnyk/TauSharp/releases) exists, a
 
 The app and the `tausharp` command share one folder and are updated together, so close `tausharp` in your terminals first. An app that was built from source, or that may not write to its own folder, does not update itself. `tausharp update` does the same [in the terminal](cli.md#tausharp-update).
 
+## Logs
+
+**Settings > Logs**, or `/logs` in a session, shows what failed or took long, newest first: failed model requests and tools, answers and tools that took 30 seconds or more, warnings, exceptions, and errors that TauSharp worked around without a message. The terminal and project threads write to the same log. Click an event for its details.
+
+**Export logs** saves all events as one text file to read or to attach to an issue, with the slowest steps on top and the end of `mcp.log`, where MCP servers report.
+
+The log is in `logs/` in the agent directory, 6 MB at most. Your messages, the model's answers and the output of commands are not logged. Saved keys, and everything that looks like a key, token or password, are replaced by `[hidden]` before a line is written. Folder and file names, commands and error messages stay, and so does what MCP servers report, so check the file before you share it.
+
 ## Shortcuts
 
 `Ctrl` is `Cmd` on macOS, except for `Ctrl+Tab`.

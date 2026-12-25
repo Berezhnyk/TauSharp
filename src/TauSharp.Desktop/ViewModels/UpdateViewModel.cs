@@ -66,6 +66,7 @@ public sealed partial class UpdateViewModel : ObservableObject
     {
         if (Installation is null) return; // A build from source is updated from source.
         Error = Installation.TakeResult();
+        if (Error is not null) _harness.Log.Write(LogKind.Notice, LogLevel.Error, Error, "Updating");
         _checks.Start();
         await CheckQuietlyAsync();
         if (Error is not null) IsCardOpen = true;
@@ -93,7 +94,7 @@ public sealed partial class UpdateViewModel : ObservableObject
             Step = release is null ? UpdateStep.None : UpdateStep.Available;
             IsCardOpen = release is not null && release.Version != _later;
         }
-        catch (Exception e) when (e is HttpRequestException or JsonException) { Error = $"Could not look for updates: {e.Message}"; }
+        catch (Exception e) when (e is HttpRequestException or JsonException) { _harness.Log.Handled("Looking for updates", e); Error = $"Could not look for updates: {e.Message}"; }
         finally { IsChecking = false; }
     }
 
@@ -112,7 +113,7 @@ public sealed partial class UpdateViewModel : ObservableObject
             Continue(false);
         }
         catch (OperationCanceledException) { Step = UpdateStep.Available; }
-        catch (UpdateException e) { (Step, Error) = (UpdateStep.Available, e.Message); }
+        catch (UpdateException e) { _harness.Log.Write(LogKind.Notice, e, $"Updating to {release.Version}"); (Step, Error) = (UpdateStep.Available, e.Message); }
     }
 
     [RelayCommand] private void Cancel() { _download?.Cancel(); _idle.Stop(); Step = UpdateStep.Available; }

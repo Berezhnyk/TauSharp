@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -20,6 +21,8 @@ public sealed class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var harness = new Harness();
+            harness.Log.CaptureCrashes();
+            harness.Log.Write(CodingAgent.LogKind.App, CodingAgent.LogLevel.Info, $"TauSharp {CodingAgent.AppPaths.Version} started", RuntimeInformation.OSDescription);
             var window = Create(harness, DesktopState.Load(harness.AgentDir));
             desktop.MainWindow = window;
             if (StartFolder is { } folder) window.Opened += async (_, _) => await ((MainViewModel)window.DataContext!).NewSessionAsync(folder);
