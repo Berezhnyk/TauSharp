@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../TauSharp.Extensibility/TauSharp.Extensibility.csproj" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.13.0" />
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
+    <EmbeddedResource Include="Resources/themes/*.json" LogicalName="themes.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources/export/*" LogicalName="export.%(Filename)%(Extension)" />
+    <InternalsVisibleTo Include="TauSharp.Tests" />
+  </ItemGroup>
+</Project>

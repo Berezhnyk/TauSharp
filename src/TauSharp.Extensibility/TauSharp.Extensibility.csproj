@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../TauSharp.Ai/TauSharp.Ai.csproj" />
+    <ProjectReference Include="../TauSharp.Agent/TauSharp.Agent.csproj" />
+    <ProjectReference Include="../TauSharp.Tui/TauSharp.Tui.csproj" />
+  </ItemGroup>
+</Project>
