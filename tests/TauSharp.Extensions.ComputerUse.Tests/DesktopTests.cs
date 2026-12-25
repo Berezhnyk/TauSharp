@@ -104,7 +104,7 @@ public class DesktopTests
         }
 
         await using var h = await Harness.StartAsync(extensions: [new("computer-use", () => new ComputerUseExtension(open))], model: FauxApi.Model() with { Input = ["text"] }, mode: RunMode.Interactive,
-            prepare: h => new ComputerUseConfig { Mode = ComputerUseMode.Control, VisionModel = "faux/faux-2" }.Save(h.AgentDir));
+            prepare: h => new ComputerUseConfig { Mode = ComputerUseMode.Control, VisionModel = "faux/faux-2", OverviewSize = 640 }.Save(h.AgentDir)); // Small enough that every screen is read in two steps
         h.Model.Call("screen", []).ReplyWithRed()
             .Call("computer", new() { ["action"] = "click", ["target"] = "the red area" }).ReplyWithRed().ReplyWithRed()
             .Call("computer", new() { ["action"] = "type", ["text"] = Text + "x" })
