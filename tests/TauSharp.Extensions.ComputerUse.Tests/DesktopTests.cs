@@ -55,6 +55,43 @@ public class DesktopTests
         finally { program.Kill(true); }
     }
 
+    [Theory]
+    [InlineData(true)] [InlineData(false)]
+    public async Task The_highlight_is_visible_but_not_in_screenshots(bool canExclude)
+    {
+        if (!OperatingSystem.IsWindows() || !OnBuildServer) Assert.Skip("Draws on the screen, so it only runs on the Windows build server");
+        using WindowsDesktop desktop = new() { CanExcludeWindows = canExclude }, observer = new();
+        var display = desktop.GetDisplays()[0].Bounds;
+        desktop.Move(display.Width / 2, display.Height / 2);
+        await Task.Delay(300);
+        Assert.Equal((0, 0), Count(desktop));
+        var highlight = desktop.CreateHighlight()!;
+        highlight.Show(display, null, "TauSharp is using this screen", true);
+        await Task.Delay(700);
+        Assert.Equal((0, 0), Count(desktop));
+        if (!canExclude)
+        {
+            // Another program's screenshot shows what the user sees.
+            await Task.Delay(500); // It comes back after the screenshot above.
+            var (frame, ring) = Count(observer);
+            TestContext.Current.AddAttachment("highlight.png", observer.Capture(display).ToPng(), "image/png");
+            Assert.InRange(frame, display.Width, display.Width * 5); Assert.InRange(ring, 200, 2000);
+        }
+        // The windows of the highlight do not count as windows, and the one below gets the mouse.
+        Assert.DoesNotContain(desktop.GetWindows(), w => w.Title.Contains("TauSharp is"));
+        highlight.Hide();
+        await Task.Delay(300);
+        Assert.Equal((0, 0), Count(observer));
+
+        // Yellow pixels in the top rows and around the mouse
+        (int, int) Count(IDesktop on)
+        {
+            var frame = on.Capture(display);
+            int Yellow(Area a) { var n = 0; for (var y = a.Y; y < a.Y + a.Height; y++) for (var x = a.X; x < a.X + a.Width; x++) { var i = (y * frame.Width + x) * 4; if (frame.Bgrx[i] < 40 && frame.Bgrx[i + 1] is > 200 and < 245 && frame.Bgrx[i + 2] > 240) n++; } return n; }
+            return (Yellow(new(0, 0, display.Width, 5)), Yellow(new(display.Width / 2 - 30, display.Height / 2 - 30, 60, 60)));
+        }
+    }
+
     static async Task Run(Func<IDesktop> open, string typed)
     {
         // Wait until the red window is on the screen.
@@ -67,9 +104,9 @@ public class DesktopTests
         }
 
         await using var h = await Harness.StartAsync(extensions: [new("computer-use", () => new ComputerUseExtension(open))], model: FauxApi.Model() with { Input = ["text"] }, mode: RunMode.Interactive,
-            prepare: h => new ComputerUseConfig { Mode = ComputerUseMode.Control, VisionModel = "faux/faux-2" }.Save(h.AgentDir));
+            prepare: h => new ComputerUseConfig { Mode = ComputerUseMode.Control, VisionModel = "faux/faux-2", OverviewSize = 640 }.Save(h.AgentDir)); // Small enough that every screen is read in two steps
         h.Model.Call("screen", []).ReplyWithRed()
-            .Call("computer", new() { ["action"] = "click", ["target"] = "the red area" }).ReplyWithRed()
+            .Call("computer", new() { ["action"] = "click", ["target"] = "the red area" }).ReplyWithRed().ReplyWithRed()
             .Call("computer", new() { ["action"] = "type", ["text"] = Text + "x" })
             .Call("computer", new() { ["action"] = "key", ["text"] = "backspace" })
             .Call("computer", new() { ["action"] = "key", ["text"] = "enter" })

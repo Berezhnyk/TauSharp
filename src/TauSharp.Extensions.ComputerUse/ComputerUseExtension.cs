@@ -70,7 +70,9 @@ public sealed class ComputerUseExtension : IExtension
         _ => _computer?.IsActive == true ? "Using mouse and keyboard · Ctrl+Alt+Esc stops" : "Can use mouse and keyboard",
     });
 
-    void Release(IExtensionContext context) { if (_computer?.IsActive == true) { _computer.Release(); ShowStatus(context); } }
+    void Release(IExtensionContext context) { if (_computer is null) return; var wasActive = _computer.IsActive; _computer.Release(); if (wasActive) ShowStatus(context); }
+
+    static void Highlight(Computer machine, IExtensionContext context) { if (ComputerUseConfig.Load(context.AgentDir).Highlight) machine.Highlight(); }
 
     // ---- Reading the screen ----
 
@@ -92,7 +94,7 @@ public sealed class ComputerUseExtension : IExtension
     ToolDefinition DefineLook() => new()
     {
         Name = LookTool, Label = "Screen", ExecutionMode = ToolExecutionMode.Sequential, Annotations = new(ReadOnly: true),
-        Description = "Look at the user's screen. Returns what is on it and where. Positions are for the whole display, also when you look at a part of it.",
+        Description = "Look at the user's screen. Returns what is on it and where. Positions are for the whole display, also when you look at a window or a part. Always ask a question: only what matters for it is then read, which is much faster than a description of everything.",
         PromptSnippet = "Look at the user's screen",
         PromptGuidelines =
         [
@@ -101,6 +103,7 @@ public sealed class ComputerUseExtension : IExtension
         ],
         Parameters = S.Object(
             ("question", S.String("What you want to know, for example \"Is there an error message, and what does it say?\""), false),
+            ("window", S.String("A part of a window's title: look only at this window, and look for click targets there. It must be in front. Faster than the whole display."), false),
             ("x", S.Integer("With y, width and height: look closer at this part, for small text"), false), ("y", S.Integer(), false), ("width", S.Integer(), false), ("height", S.Integer(), false),
             ("display", S.Integer("Number of the display, from 1. Default is the one used last."), false)),
         Execute = LookAsync,
@@ -112,11 +115,14 @@ public sealed class ComputerUseExtension : IExtension
         var arguments = call.Arguments;
         var machine = Machine;
         if (arguments["display"].Int() is { } number) machine.SelectDisplay(number);
+        // Without a window, this looks at the display again.
+        var chosen = machine.SelectWindow(arguments["window"].Str() ?? "");
+        Highlight(machine, context);
         var (width, height) = machine.Size;
         int?[] part = [arguments["x"].Int(), arguments["y"].Int(), arguments["width"].Int(), arguments["height"].Int()];
         if (part.Any(p => p is null) && part.Any(p => p is not null)) throw new ArgumentException("A part of the screen needs x, y, width and height.");
         var zoomed = part[0] is not null;
-        var area = zoomed ? machine.ToDesktop(new(part[0]!.Value, part[1]!.Value, part[2]!.Value, part[3]!.Value)) : machine.Display.Bounds;
+        var area = zoomed ? machine.ToDesktop(new(part[0]!.Value, part[1]!.Value, part[2]!.Value, part[3]!.Value)) : machine.Watched;
         var frame = machine.Desktop.Capture(area);
         var window = machine.Desktop.ActiveWindow;
 
@@ -125,12 +131,18 @@ public sealed class ComputerUseExtension : IExtension
         if (displays.Count > 1) about.Append($", display {displays.ToList().IndexOf(machine.Display) + 1} of {displays.Count}");
         if (window is not null) about.Append($". Active window: {window}");
         about.Append('.');
+        if (chosen is not null)
+        {
+            var (left, top) = machine.FromCapture(area, new(0, 0)); var (right, bottom) = machine.FromCapture(area, new(1, 1));
+            about.Append($" You see the window \"{chosen.Title}\" from {left}, {top} to {right}, {bottom}; clicks use positions of the whole screen.");
+            if (machine.Desktop.GetWindows().FirstOrDefault()?.Id != chosen.Id) about.Append(" It is not in front, so other windows may cover it.");
+        }
+        else if (machine.Desktop.GetWindows() is { Count: > 0 } open) about.Append(" Windows, front first: ").AppendJoin("; ", open.Take(12).Select(w => w.Title)).Append('.');
         if (zoomed) about.Append($" You see the part from {part[0]}, {part[1]} to {part[0] + part[2]}, {part[1] + part[3]}, but clicks use positions of the whole screen.");
 
         if (reader is null) return new() { Content = [new TextContent(about.ToString()), new ImageContent(Convert.ToBase64String(Computer.Shrink(frame).ToPng()), "image/png")] };
 
-        call.OnUpdate(ToolResult.Text($"{reader.Model.Name} is reading the screen"));
-        var reading = await reader.LookAsync(frame, arguments["question"].Str(), window, ct);
+        var reading = await reader.LookAsync(frame, arguments["question"].Str(), window, doing => call.OnUpdate(ToolResult.Text($"{reader.Model.Name} {doing}")), ct);
         about.Append("\n\n").Append(reading.Text);
         if (reading.Findings.Count > 0) about.Append("\n\nPositions (x, y):");
         foreach (var finding in reading.Findings) { var (x, y) = machine.FromCapture(area, finding.Center); about.Append($"\n{x}, {y}  {finding.Label}"); }
@@ -185,6 +197,7 @@ public sealed class ComputerUseExtension : IExtension
             if (!hasStopKey) { context.UI.SetStatus(Status, "Using mouse and keyboard"); context.UI.Notify("Another program uses Ctrl+Alt+Esc, so it does not stop the agent. Stop it in this window.", NotifyLevel.Warning); }
         }
 
+        Highlight(machine, context);
         var done = action switch
         {
             "click" => await Click(MouseButton.Left, 1, "Clicked"),
@@ -208,7 +221,7 @@ public sealed class ComputerUseExtension : IExtension
             await machine.ClickAsync(at.X, at.Y, button, count, Held(), ct);
             return $"{verb} {at.Text}.";
         }
-        async Task<string> Move() { var at = await Position(""); machine.Desktop.Move(at.X, at.Y); return $"Moved the mouse to {at.Text}."; }
+        async Task<string> Move() { var at = await Position(""); await machine.MoveAsync(at.X, at.Y, ct); return $"Moved the mouse to {at.Text}."; }
         async Task<string> Drag()
         {
             var from = await Position("");
@@ -220,7 +233,7 @@ public sealed class ComputerUseExtension : IExtension
         {
             var direction = arguments["direction"].Str() ?? throw new ArgumentException("scroll needs a direction.");
             var amount = Math.Clamp(arguments["amount"].Int() ?? 3, 1, 50);
-            if (arguments["x"] is not null || arguments["target"] is not null) { var at = await Position(""); machine.Desktop.Move(at.X, at.Y); await Task.Delay(50, ct); }
+            if (arguments["x"] is not null || arguments["target"] is not null) { var at = await Position(""); await machine.MoveAsync(at.X, at.Y, ct); await Task.Delay(50, ct); }
             machine.Desktop.Scroll(direction switch { "left" => -amount, "right" => amount, _ => 0 }, direction switch { "up" => -amount, "down" => amount, _ => 0 });
             return $"Scrolled {direction} by {amount}.";
         }
@@ -244,10 +257,17 @@ public sealed class ComputerUseExtension : IExtension
             if (arguments[prefix + "x"].Num() is { } x && arguments[prefix + "y"].Num() is { } y) { var (px, py) = machine.ToDesktop(x, y); return (px, py, FormattableString.Invariant($"{x}, {y}")); }
             if (arguments[prefix + "target"].Str() is not { Length: > 0 } target) throw new ArgumentException($"{action} needs {prefix}x and {prefix}y, or {prefix}target.");
             var reader = GetReader(context) ?? new(context.Models, context.Model!, ComputerUseConfig.Load(context.AgentDir));
-            call.OnUpdate(ToolResult.Text($"{reader.Model.Name} is looking for {target}"));
-            var bounds = machine.Display.Bounds;
-            var reading = await reader.LocateAsync(machine.Desktop.Capture(bounds), target, ct);
+            void Progress(string doing) => call.OnUpdate(ToolResult.Text($"{reader.Model.Name} {doing}"));
+            var bounds = machine.Watched;
+            var reading = await reader.LocateAsync(machine.Desktop.Capture(bounds), target, Progress, ct);
             usage.Add(reading.Usage);
+            // It can be outside of the watched window, for example in a dialog that has opened.
+            if (reading.Findings.Count == 0 && bounds != machine.Display.Bounds)
+            {
+                bounds = machine.Display.Bounds;
+                reading = await reader.LocateAsync(machine.Desktop.Capture(bounds), target, Progress, ct);
+                usage.Add(reading.Usage);
+            }
             if (reading.Findings.FirstOrDefault() is not { } found) throw new InvalidOperationException($"\"{target}\" was not found on the screen, so nothing was done. Look at the screen, or describe it differently.");
             var (sx, sy) = machine.FromCapture(bounds, found.Center);
             var (dx, dy) = machine.ToDesktop(sx, sy);

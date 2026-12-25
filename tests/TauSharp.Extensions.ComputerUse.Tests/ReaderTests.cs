@@ -15,7 +15,7 @@ public class ReaderTests
               {"bbox_2d": [[500, 500]], "label": "C:\\Covers"},
               {"bbox_2d": [700, 7
             """, new(CoordinateStyle.Auto, 1600, 900), out var text);
-        Assert.Equal([new Finding("button \"Save\"", new(0.2, 0.3)), new Finding("C:\\Covers", new(0.5, 0.5))], found);
+        Assert.Equal([("button \"Save\"", new Place(0.2, 0.3), new Place(0.2, 0.2)), ("C:\\Covers", new(0.5, 0.5), new(0, 0))], found.Select(f => (f.Label, f.Center, new Place(Math.Round(f.Size.X, 6), Math.Round(f.Size.Y, 6)))));
         Assert.StartsWith("The editor shows {\"debug\": true} and an error.", text);
         Assert.DoesNotContain("Save", text);
     }
@@ -46,6 +46,13 @@ public class ReaderTests
 
         var half = new Frame(4, 2, [.. Enumerable.Range(0, 8).SelectMany(i => new byte[] { (byte)(i * 10), 0, 200, 0 })]).Resize(2, 1);
         Assert.Equal([25, 0, 200, 0, 45, 0, 200, 0], half.Bgrx);
+    }
+
+    [Fact]
+    public void Crops_a_part()
+    {
+        var frame = new Frame(4, 3, [.. Enumerable.Range(0, 12).SelectMany(i => new byte[] { (byte)i, 0, 0, 0 })]);
+        Assert.Equal([6, 7, 10, 11], frame.Crop(new(2, 1, 2, 2)).Bgrx.Where((_, i) => i % 4 == 0));
     }
 
     [Theory]

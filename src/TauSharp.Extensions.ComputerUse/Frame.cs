@@ -6,6 +6,14 @@ namespace TauSharp.Extensions.ComputerUse;
 /// <summary>A picture in memory: 4 bytes per pixel in the order blue, green, red, unused, without gaps between rows.</summary>
 public sealed record Frame(int Width, int Height, byte[] Bgrx)
 {
+    public Frame Crop(Area part)
+    {
+        if (part.X < 0 || part.Y < 0 || part.X + part.Width > Width || part.Y + part.Height > Height) throw new ArgumentOutOfRangeException(nameof(part));
+        var result = new byte[part.Width * part.Height * 4];
+        for (var y = 0; y < part.Height; y++) Bgrx.AsSpan(((part.Y + y) * Width + part.X) * 4, part.Width * 4).CopyTo(result.AsSpan(y * part.Width * 4));
+        return new(part.Width, part.Height, result);
+    }
+
     /// <summary>Scales down by averaging, which keeps small text readable. A larger size enlarges by repeating pixels.</summary>
     public Frame Resize(int width, int height)
     {

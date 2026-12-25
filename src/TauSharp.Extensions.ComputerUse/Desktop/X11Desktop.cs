@@ -80,6 +80,11 @@ sealed unsafe partial class X11Desktop : IDesktop
         return bytes.Length == 0 ? null : bytes;
     }
 
+    // A frame would be in the screenshots here, and X11 has no common way to leave it out.
+    public IHighlight? CreateHighlight() => null;
+    public IReadOnlyList<WindowInfo> GetWindows() => [];
+    public (int X, int Y)? Mouse => null;
+
     public void Move(int x, int y) { lock (_lock) { XTestFakeMotionEvent(_x, -1, x, y, 0); _ = XSync(_x, false); } }
 
     public void Button(MouseButton button, bool down) => Button(button switch { MouseButton.Left => 1, MouseButton.Middle => 2, _ => 3 }, down);

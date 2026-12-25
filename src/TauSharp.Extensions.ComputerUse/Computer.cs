@@ -17,6 +17,8 @@ sealed class Computer(Func<IDesktop> open) : IDisposable
     readonly Lazy<IDesktop> _desktop = new(open);
     int _display;
     IDisposable? _stopKey;
+    IHighlight? _highlight;
+    nint _window;
 
     public IDesktop Desktop => _desktop.Value;
     /// <summary>The display that positions refer to.</summary>
@@ -34,7 +36,45 @@ sealed class Computer(Func<IDesktop> open) : IDisposable
     {
         var displays = Desktop.GetDisplays();
         if (number < 1 || number > displays.Count) throw new ArgumentException(displays.Count == 1 ? "There is only display 1." : $"There are displays 1 to {displays.Count}.");
-        _display = number - 1;
+        (_display, _window) = (number - 1, 0);
+    }
+
+    /// <summary>Watches one window from now on. An empty title goes back to the display.</summary>
+    public WindowInfo? SelectWindow(string title)
+    {
+        if (string.IsNullOrWhiteSpace(title)) { _window = 0; return null; }
+        var windows = Desktop.GetWindows();
+        if (windows.Count == 0) throw new InvalidOperationException("Windows cannot be told apart on this system. Look at the whole screen.");
+        var window = windows.FirstOrDefault(w => w.Title.Equals(title, StringComparison.OrdinalIgnoreCase)) ?? windows.FirstOrDefault(w => w.Title.Contains(title, StringComparison.OrdinalIgnoreCase))
+            ?? throw new ArgumentException($"No window has \"{title}\" in its title. There are: {string.Join("; ", windows.Take(12).Select(w => w.Title))}");
+        int x = window.Bounds.X + window.Bounds.Width / 2, y = window.Bounds.Y + window.Bounds.Height / 2;
+        var displays = Desktop.GetDisplays().ToList();
+        _display = Math.Max(0, displays.FindIndex(d => x >= d.Bounds.X && x < d.Bounds.X + d.Bounds.Width && y >= d.Bounds.Y && y < d.Bounds.Y + d.Bounds.Height));
+        _window = window.Id;
+        return window;
+    }
+
+    /// <summary>The watched window, or null while the whole display is watched or when the window is gone.</summary>
+    public WindowInfo? Window => _window == 0 ? null : Desktop.GetWindows().FirstOrDefault(w => w.Id == _window);
+
+    /// <summary>The part of the desktop that is watched.</summary>
+    public Area Watched
+    {
+        get
+        {
+            var display = Display.Bounds;
+            if (Window?.Bounds is not { } w) return display;
+            int left = Math.Max(w.X, display.X), top = Math.Max(w.Y, display.Y), right = Math.Min(w.X + w.Width, display.X + display.Width), bottom = Math.Min(w.Y + w.Height, display.Y + display.Height);
+            return right - left < 16 || bottom - top < 16 ? display : new(left, top, right - left, bottom - top);
+        }
+    }
+
+    /// <summary>Shows the user what is watched, until <see cref="Release"/>.</summary>
+    public void Highlight()
+    {
+        var window = Window;
+        var what = window is null ? "screen" : "window";
+        (_highlight ??= Desktop.CreateHighlight())?.Show(Display.Bounds, window, IsActive ? $"TauSharp is using this {what}{(_stopKey is null ? "" : "  ·  Ctrl+Alt+Esc stops")}" : $"TauSharp is looking at this {what}", IsActive);
     }
 
     /// <summary>Turns a part of the display, in the model's positions, into one of the desktop.</summary>
@@ -85,14 +125,29 @@ sealed class Computer(Func<IDesktop> open) : IDisposable
 
     public void Release()
     {
+        _highlight?.Hide();
         IDisposable? key;
         lock (Gate) { if (_owner != this) return; _owner = null; (key, _stopKey) = (_stopKey, null); }
         key?.Dispose();
     }
 
+    /// <summary>Lets the mouse glide, so that the user can follow it.</summary>
+    public async Task MoveAsync(int x, int y, CancellationToken ct)
+    {
+        const int steps = 14;
+        if (_highlight is not null && Desktop.Mouse is { } from)
+            for (var i = 1; i < steps; i++)
+            {
+                var way = 1 - Math.Pow(1 - (double)i / steps, 3); // Slows down at the end
+                Desktop.Move((int)(from.X + (x - from.X) * way), (int)(from.Y + (y - from.Y) * way));
+                await Task.Delay(12, ct);
+            }
+        Desktop.Move(x, y);
+    }
+
     public async Task ClickAsync(int x, int y, MouseButton button, int count, IReadOnlyList<int> held, CancellationToken ct)
     {
-        Desktop.Move(x, y);
+        await MoveAsync(x, y, ct);
         await Task.Delay(50, ct); // Many programs only react to a click where they saw the mouse arrive.
         await HoldAsync(held, async () =>
         {
@@ -107,7 +162,7 @@ sealed class Computer(Func<IDesktop> open) : IDisposable
 
     public async Task DragAsync((int X, int Y) from, (int X, int Y) to, IReadOnlyList<int> held, CancellationToken ct)
     {
-        Desktop.Move(from.X, from.Y);
+        await MoveAsync(from.X, from.Y, ct);
         await Task.Delay(50, ct);
         await HoldAsync(held, async () =>
         {
@@ -152,5 +207,5 @@ sealed class Computer(Func<IDesktop> open) : IDisposable
         }
     }
 
-    public void Dispose() { Release(); if (_desktop.IsValueCreated) _desktop.Value.Dispose(); }
+    public void Dispose() { Release(); _highlight?.Dispose(); if (_desktop.IsValueCreated) _desktop.Value.Dispose(); }
 }

@@ -53,7 +53,7 @@ public class ExtensionTests
     public async Task The_vision_model_describes_the_screen_and_the_conversation_gets_no_picture()
     {
         await using var h = await Start(new FakeDesktop(), new() { Mode = ComputerUseMode.Look, VisionModel = LocalModel });
-        h.Model.Call("screen", new() { ["question"] = "Is there an error?" });
+        h.Model.Call("screen", new() { ["question"] = "Is there an error?" }).ReplyWithRed();
         h.Model.Reply((request, _) => FauxApi.Message(new TextContent("No error.\n" + Pictures.FindRed(request))));
         h.Model.Reply("fine");
         Assert.Equal("fine", await h.AskAsync("look"));
@@ -61,8 +61,10 @@ public class ExtensionTests
         // The square is at 1500 to 1600, 300 to 400 of 2560 x 1440, and the model works with 1280 x 720.
         Assert.Matches("""^Screen of 1280 x 720\. Active window: Editor\.\s+No error\.\s+Positions \(x, y\):\s+77[3-6], 17[3-6]  red area$""", Last(h));
         var requests = h.Model.Requests.ToArray();
-        Assert.Contains("Is there an error?", requests[1].OfType<UserMessage>().Single().Content.PlainText());
-        Assert.All(new[] { requests[0], requests[2] }, r => Assert.DoesNotContain(r, m => m is UserMessage u && u.Content.OfType<ImageContent>().Any() || m is ToolResultMessage t && t.Content.OfType<ImageContent>().Any()));
+        Assert.All(requests[1..3], r => Assert.Contains("Is there an error?", r.OfType<UserMessage>().Single().Content.PlainText()));
+        // First everything, reduced, and then a sharp part.
+        Assert.Equal([(1024, 576), (480, 300)], requests[1..3].Select(Pictures.SizeOf));
+        Assert.All(new[] { requests[0], requests[3] }, r => Assert.DoesNotContain(r, m => m is UserMessage u && u.Content.OfType<ImageContent>().Any() || m is ToolResultMessage t && t.Content.OfType<ImageContent>().Any()));
     }
 
     [Fact]
@@ -93,7 +95,7 @@ public class ExtensionTests
         var desktop = new FakeDesktop();
         await using var h = await Start(desktop, new() { Mode = ComputerUseMode.Control, VisionModel = LocalModel });
         h.Model.Call("computer", new() { ["action"] = "double_click", ["x"] = 640, ["y"] = 360, ["hold"] = "ctrl" })
-            .Call("computer", new() { ["action"] = "click", ["target"] = "the red square" }).ReplyWithRed()
+            .Call("computer", new() { ["action"] = "click", ["target"] = "the red square" }).ReplyWithRed().ReplyWithRed()
             .Call("computer", new() { ["action"] = "type", ["text"] = "Hello, this is a longer text" })
             .Call("computer", new() { ["action"] = "key", ["text"] = "ctrl+s" })
             .Call("computer", new() { ["action"] = "scroll", ["direction"] = "up", ["amount"] = 2 })
@@ -102,7 +104,7 @@ public class ExtensionTests
         Assert.All(Results(h), r => Assert.False(r.IsError, r.Content.PlainText()));
         Assert.Equal(["move 1281,721", "c down", "Left down", "Left up", "Left down", "Left up", "c up", "capture 0,0 2560x1440"], desktop.Log.Take(8));
         var click = desktop.Log[8][5..].Split(',').Select(int.Parse).ToArray();
-        Assert.InRange(click[0], 1540, 1560); Assert.InRange(click[1], 340, 360);
+        Assert.InRange(click[0], 1546, 1554); Assert.InRange(click[1], 346, 354);
         Assert.Equal(["Left down", "Left up", "type Hello, this is a lon", "type ger text", "c down", "s down", "s up", "c up", "scroll 0,-2"], desktop.Log.Skip(9));
         Assert.Null(desktop.Stop); // The stop key is free again after the run.
     }
@@ -112,10 +114,44 @@ public class ExtensionTests
     {
         var desktop = new FakeDesktop();
         await using var h = await Start(desktop, new() { Mode = ComputerUseMode.Control, VisionModel = LocalModel });
-        h.Model.Call("computer", new() { ["action"] = "click", ["target"] = "a unicorn" }).Reply("""{"found": false}""").Reply("ok");
+        h.Model.Call("computer", new() { ["action"] = "click", ["target"] = "a unicorn" }).Reply("""{"found": false}""").Reply("""{"found": false}""").Reply("ok");
         await h.AskAsync("go");
         Assert.Contains("was not found", Last(h));
         Assert.Equal(["capture 0,0 2560x1440"], desktop.Log);
+    }
+
+    [Fact]
+    public async Task Looks_at_the_whole_picture_when_the_reduced_one_does_not_show_the_target()
+    {
+        var desktop = new FakeDesktop();
+        await using var h = await Start(desktop, new() { Mode = ComputerUseMode.Control, VisionModel = LocalModel });
+        h.Model.Call("computer", new() { ["action"] = "click", ["target"] = "the red square" }).Reply("""{"found": false}""").ReplyWithRed().ReplyWithRed().Reply("ok");
+        await h.AskAsync("go");
+        Assert.False(Results(h).Single().IsError, Last(h));
+        Assert.Equal([(1024, 576), (1600, 900), (640, 400)], h.Model.Requests.ToArray()[1..4].Select(Pictures.SizeOf));
+    }
+
+    [Fact]
+    public async Task Watches_a_window_and_shows_it_to_the_user()
+    {
+        var desktop = new FakeDesktop { Windows = { new(7, "Report - Editor", new(1400, 200, 400, 300)), new(8, "Mail", new(0, 0, 900, 900)) } };
+        await using var h = await Start(desktop, new() { Mode = ComputerUseMode.Control, VisionModel = LocalModel });
+        List<string> shown = [];
+        h.Model.Call("screen", new() { ["window"] = "report", ["question"] = "What is red?" })
+            .Reply((request, _) => { shown.Add(desktop.Shown); return FauxApi.Message(new TextContent("A square. " + Pictures.FindRed(request))); })
+            .Call("computer", new() { ["action"] = "click", ["target"] = "the red square" })
+            .Reply((request, _) => { shown.Add(desktop.Shown); return FauxApi.Message(new TextContent(Pictures.FindRed(request))); })
+            // Not in the window, so the whole display is next.
+            .Call("computer", new() { ["action"] = "move", ["target"] = "the recycle bin" }).Reply("""{"found": false}""").Reply("""{"found": false}""").Reply("""{"found": false}""")
+            .Call("screen", new() { ["window"] = "nothing" }).Reply("ok");
+        await h.AskAsync("go");
+        Assert.Equal(["Report - Editor, no mouse: TauSharp is looking at this window", "Report - Editor, mouse: TauSharp is using this window  ·  Ctrl+Alt+Esc stops"], shown);
+        Assert.Equal(["capture 1400,200 400x300", "capture 1400,200 400x300"], desktop.Log.Take(2));
+        Assert.Equal(["capture 1400,200 400x300", "capture 0,0 2560x1440"], desktop.Log.TakeLast(2));
+        var click = desktop.Log[2][5..].Split(',').Select(int.Parse).ToArray();
+        Assert.InRange(click[0], 1546, 1554); Assert.InRange(click[1], 346, 354);
+        Assert.Contains("There are: Report - Editor; Mail", Last(h));
+        Assert.Equal("", desktop.Shown); // Gone after the run
     }
 
     [Fact]

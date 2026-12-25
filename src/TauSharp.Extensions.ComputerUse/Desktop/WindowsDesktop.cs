@@ -37,6 +37,7 @@ sealed unsafe partial class WindowsDesktop : IDesktop
     public Frame Capture(Area area)
     {
         using var _ = new PhysicalPixels();
+        using var hidden = _highlight?.HideForScreenshot();
         var screen = GetDC(0);
         var memory = CreateCompatibleDC(screen);
         nint bitmap = 0;
@@ -57,6 +58,40 @@ sealed unsafe partial class WindowsDesktop : IDesktop
         }
         finally { if (bitmap != 0) DeleteObject(bitmap); DeleteDC(memory); ReleaseDC(0, screen); }
     }
+
+    WindowsHighlight? _highlight;
+    /// <summary>False behaves like an older Windows, for tests.</summary>
+    internal bool CanExcludeWindows { get; init; } = true;
+    public IHighlight? CreateHighlight() => _highlight ??= new(CanExcludeWindows);
+
+    public IReadOnlyList<WindowInfo> GetWindows()
+    {
+        using var _ = new PhysicalPixels();
+        var windows = new List<WindowInfo>();
+        var shell = GetShellWindow();
+        var buffer = stackalloc char[512];
+        // From front to back
+        for (var window = GetTopWindow(0); window != 0; window = GetWindow(window, 2))
+        {
+            const int toolWindow = 0x80;
+            if (window == shell || !IsWindowVisible(window) || (GetWindowLongW(window, -20) & toolWindow) != 0) continue;
+            // Windows keeps the windows of other desktops and of sleeping apps "cloaked".
+            if (DwmGetWindowAttribute(window, 14, out int cloaked, sizeof(int)) == 0 && cloaked != 0) continue;
+            var title = new string(buffer, 0, GetWindowTextW(window, buffer, 512));
+            if (title.Length > 0 && BoundsOf(window) is { } bounds) windows.Add(new(window, title, bounds));
+        }
+        return windows;
+    }
+
+    /// <summary>Null when the window is closed, hidden or minimized.</summary>
+    internal static Area? BoundsOf(nint window)
+    {
+        if (!IsWindowVisible(window) || IsIconic(window)) return null;
+        if (DwmGetWindowAttribute(window, 9, out Rect r, sizeof(Rect)) != 0 && !GetWindowRect(window, out r)) return null;
+        return r.Right > r.Left && r.Bottom > r.Top ? new(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top) : null;
+    }
+
+    public (int X, int Y)? Mouse { get { using var _ = new PhysicalPixels(); return GetCursorPos(out var point) ? (point.X, point.Y) : null; } }
 
     public string? ActiveWindow
     {
@@ -79,20 +114,21 @@ sealed unsafe partial class WindowsDesktop : IDesktop
         using var _ = new PhysicalPixels();
         // SetCursorPos is exact; the event after it makes programs notice that the mouse has moved.
         if (!SetCursorPos(x, y)) throw new InvalidOperationException(Blocked);
-        Send(Mouse(0x0001));
+        Send(MouseEvent(0x0001));
     }
 
     public void Button(MouseButton button, bool down)
     {
+        _highlight?.Pressed = down;
         // The flags mean the physical buttons, so a left click of a left-handed user needs the other one.
         if (GetSystemMetrics(23) != 0) button = button switch { MouseButton.Left => MouseButton.Right, MouseButton.Right => MouseButton.Left, _ => button };
-        Send(Mouse(button switch { MouseButton.Left => down ? 0x0002u : 0x0004, MouseButton.Right => down ? 0x0008u : 0x0010, _ => down ? 0x0020u : 0x0040 }));
+        Send(MouseEvent(button switch { MouseButton.Left => down ? 0x0002u : 0x0004, MouseButton.Right => down ? 0x0008u : 0x0010, _ => down ? 0x0020u : 0x0040 }));
     }
 
     public void Scroll(int right, int down)
     {
-        if (down != 0) Send(Mouse(0x0800, -down * 120));
-        if (right != 0) Send(Mouse(0x1000, right * 120));
+        if (down != 0) Send(MouseEvent(0x0800, -down * 120));
+        if (right != 0) Send(MouseEvent(0x1000, right * 120));
     }
 
     static readonly Dictionary<string, int> Codes = new()
@@ -130,7 +166,7 @@ sealed unsafe partial class WindowsDesktop : IDesktop
         Send([.. inputs]);
     }
 
-    static Input Mouse(uint flags, int data = 0) => new() { Type = 0, Mouse = new() { Flags = flags, Data = data } };
+    static Input MouseEvent(uint flags, int data = 0) => new() { Type = 0, Mouse = new() { Flags = flags, Data = data } };
     static Input Keyboard(ushort key, ushort scan, uint flags) => new() { Type = 1, Keyboard = new() { Key = key, Scan = scan, Flags = flags } };
     static void Send(params ReadOnlySpan<Input> inputs)
     {
@@ -160,11 +196,12 @@ sealed unsafe partial class WindowsDesktop : IDesktop
         public void Dispose() { PostThreadMessageW(id, 0x0012, 0, 0); if (Thread.CurrentThread != thread) thread.Join(1000); }
     }
 
-    public void Dispose() { }
+    public void Dispose() => _highlight?.Dispose();
 
     // ---- Windows API ----
 
     [StructLayout(LayoutKind.Sequential)] struct Rect { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] struct Point { public int X, Y; }
     [StructLayout(LayoutKind.Sequential)] struct MonitorInfo { public int Size; public Rect Monitor, Work; public uint Flags; }
     [StructLayout(LayoutKind.Sequential)] struct BitmapInfoHeader { public int Size, Width, Height; public ushort Planes, BitCount; public uint Compression, ImageSize; public int XPerMeter, YPerMeter; public uint Used, Important; }
     [StructLayout(LayoutKind.Sequential)] struct MouseInput { public int X, Y, Data; public uint Flags, Time; public nint Extra; }
@@ -181,6 +218,16 @@ sealed unsafe partial class WindowsDesktop : IDesktop
     [LibraryImport("user32")] private static partial nint GetForegroundWindow();
     [LibraryImport("user32")] private static partial int GetWindowTextW(nint window, char* text, int count);
     [LibraryImport("user32")] private static partial uint GetWindowThreadProcessId(nint window, out uint process);
+    [LibraryImport("user32")] private static partial nint GetShellWindow();
+    [LibraryImport("user32")] private static partial nint GetTopWindow(nint parent);
+    [LibraryImport("user32")] private static partial nint GetWindow(nint window, uint relation);
+    [LibraryImport("user32")] private static partial int GetWindowLongW(nint window, int index);
+    [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool IsWindowVisible(nint window);
+    [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool IsIconic(nint window);
+    [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool GetWindowRect(nint window, out Rect bounds);
+    [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool GetCursorPos(out Point point);
+    [LibraryImport("dwmapi")] private static partial int DwmGetWindowAttribute(nint window, uint attribute, out Rect value, int size);
+    [LibraryImport("dwmapi")] private static partial int DwmGetWindowAttribute(nint window, uint attribute, out int value, int size);
     [LibraryImport("user32")] private static partial int GetSystemMetrics(int index);
     [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool SetCursorPos(int x, int y);
     [LibraryImport("user32")] private static partial uint SendInput(uint count, Input* inputs, int size);
