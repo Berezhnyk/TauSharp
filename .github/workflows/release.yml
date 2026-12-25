@@ -211,7 +211,9 @@ jobs:
             exit 0
           fi
           # What the app shows as new: this version's part of the changelog.
-          notes="$(awk -v heading="## $VERSION" '/^## / { on = $0 == heading; next } on' docs/changelog.md)"
+          section() { awk -v heading="## $1" '/^## / { on = $0 == heading; next } on' docs/changelog.md; }
+          notes="$(section "$VERSION")"
+          if [[ -z "$notes" ]]; then notes="$(section Unreleased)"; fi
           if [[ -n "$notes" ]]; then flags=(--notes "$notes"); else flags=(--generate-notes); fi
           if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
           gh release create "v$VERSION" --target "$GITHUB_SHA" --title "TauSharp $VERSION" "${flags[@]}" release/*
