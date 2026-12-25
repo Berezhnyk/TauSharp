@@ -410,6 +410,33 @@ public sealed class DeskTests
         Assert.Equal("Faux Small", d.Session.ModelName);
     });
 
+    [Fact]
+    public Task A_long_list_of_models_stays_quick() => TestApp.Run(async () =>
+    {
+        await using var d = new Desk(theme: AppTheme.Dark, prepare: d => d.Harness.Models.Credentials.ModifyAsync("openrouter", _ => Task.FromResult<Credential?>(Credential.ApiKey("test"))).GetAwaiter().GetResult());
+        await d.Main.NewSessionAsync(d.Cwd);
+        Assert.True(d.Harness.Models.Available.Count > 300);
+        d.Main.Settings.DefaultProvider = d.Main.Settings.ModelProviders.Single(c => c.Value == "openrouter");
+        d.Main.Settings.PickDefaultModelCommand.Execute(null);
+        var first = d.Main.PaletteItems[0];
+        Assert.EndsWith(", default", first.Detail);
+        // Names that start with the letters come before those that only contain them, such as "Claude".
+        d.Main.PaletteQuery = "de";
+        Assert.All(d.Main.PaletteItems.Take(5), i => Assert.StartsWith("DeepSeek", i.Title));
+        await d.ShotAsync("models-de");
+        d.Main.PaletteQuery = "claude de";
+        Assert.All(d.Main.PaletteItems, i => Assert.Contains("Claude", i.Title));
+        d.Main.PaletteQuery = "no such model";
+        Assert.Empty(d.Main.PaletteItems);
+        // Typing filters what was collected when the list opened. Building it again read the settings for every model.
+        d.Main.PaletteQuery = "";
+        Assert.Same(first, d.Main.PaletteItems[0]);
+        d.Main.PaletteQuery = "deepseek";
+        var pick = d.Main.PaletteItems[0].Title;
+        await d.Main.RunPalette(null);
+        Assert.Equal(pick, d.Main.Settings.DefaultModelName);
+    });
+
     [Theory]
     [InlineData("Thread #8 is on it.", "Thread #8=8")]
     [InlineData("I've redirected thread #7: it rebuilds.", "thread #7=7")]

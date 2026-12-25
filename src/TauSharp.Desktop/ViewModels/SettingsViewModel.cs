@@ -213,7 +213,12 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
         ProvidersChanged?.Invoke();
     }
 
-    private void MarkDefault() { foreach (var p in _allProviders) p.IsDefault = p.Id == DefaultModel?.Provider; }
+    private void MarkDefault()
+    {
+        // Finding the default reads the settings file, so once is enough.
+        var id = DefaultModel?.Provider;
+        foreach (var p in _allProviders) p.IsDefault = p.Id == id;
+    }
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsSigningIn))] public partial string? LoginTitle { get; set; }
     [ObservableProperty] public partial string? LoginStatus { get; set; }
