@@ -428,17 +428,18 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     [ObservableProperty] public partial string PaletteHint { get; set; } = "";
     [ObservableProperty] public partial int PaletteIndex { get; set; }
     public ObservableCollection<PaletteItem> PaletteItems { get; } = [];
-    private Func<IEnumerable<PaletteItem>> _source = () => [];
+    private List<PaletteItem> _found = [];
 
-    private void OpenPalette(string hint, Func<IEnumerable<PaletteItem>> source, string query = "")
+    private void OpenPalette(string hint, IEnumerable<PaletteItem> items, string query = "")
     {
-        (_source, PaletteHint) = (source, hint);
+        // Collected once: describing hundreds of models again for each letter would hold up typing.
+        (_found, PaletteHint) = ([.. items], hint);
         PaletteQuery = query;
         Filter();
         IsPalette = true;
     }
 
-    [RelayCommand] public void OpenPalette() => OpenPalette("Search sessions and commands", () =>
+    [RelayCommand] public void OpenPalette() => OpenPalette("Search sessions and commands",
     [
         .. Commands.Where(_ => Session?.Conversation is not null).Select(c => new PaletteItem(c.Description, "/" + c.Name, c.Icon, "Commands", () => { c.Run(this, Session!, ""); return Task.CompletedTask; })),
         new("Open a folder", null, "folder-open", "Commands", () => { PickFolderRequested?.Invoke(); return Task.CompletedTask; }),
@@ -451,36 +452,37 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     {
         if (Session is not { Conversation: not null } s) return;
         if (_harness.Models.Available.Count == 0) { _ = ShowProviders(); return; }
-        OpenPalette("Choose a model for this session", () =>
-        {
-            var current = s.Conversation.Session.Model;
-            var items = ModelItems(_harness.Models.Available, current, m => s.SetModelAsync(m)).ToList();
-            if (current is not null && current.Key != Settings.DefaultModel?.Key)
-                items.Insert(Math.Min(1, items.Count), new($"Use {Settings.Label(current)} for new sessions too", "Make default", "star", "Models", () => { Settings.MakeDefault(current); return Task.CompletedTask; }));
-            return items;
-        }, query ?? "");
+        var (current, standard) = (s.Conversation.Session.Model, Settings.DefaultModel);
+        var items = ModelItems(_harness.Models.Available, current, standard, m => s.SetModelAsync(m)).ToList();
+        if (current is not null && current.Key != standard?.Key)
+            items.Insert(Math.Min(1, items.Count), new($"Use {Settings.Label(current)} for new sessions too", "Make default", "star", "Models", () => { Settings.MakeDefault(current); return Task.CompletedTask; }));
+        OpenPalette("Choose a model for this session", items, query ?? "");
     }
 
-    private void PickDefaultModel(string provider) => OpenPalette($"Choose the default {_harness.Models.ProviderName(provider)} model", () =>
-        ModelItems(_harness.Models.Available.Where(m => m.Provider == provider), Settings.DefaultModel, m => { Settings.MakeDefault(m); return Task.CompletedTask; }));
+    private void PickDefaultModel(string provider)
+    {
+        var standard = Settings.DefaultModel;
+        OpenPalette($"Choose the default {_harness.Models.ProviderName(provider)} model",
+            ModelItems(_harness.Models.Available.Where(m => m.Provider == provider), standard, standard, m => { Settings.MakeDefault(m); return Task.CompletedTask; }));
+    }
 
-    private void PickVisionModel() => OpenPalette("Choose the model that reads the screen", () =>
+    private void PickVisionModel() => OpenPalette("Choose the model that reads the screen",
     [
         new("The conversation's model", "It gets the screenshots itself, if it takes pictures", Settings.VisionModel is null ? "check" : "message-square", "Models", () => { Settings.UseVisionModel(null); return Task.CompletedTask; }),
         .. Settings.VisionModels.Select(m => new PaletteItem(Settings.Label(m), $"{_harness.Models.ProviderName(m.Provider)}{(m.SupportsImages ? "" : ", may not take pictures")}", m.Key == Settings.VisionModel ? "check" : "cpu", "Models",
             () => { Settings.UseVisionModel(m); return Task.CompletedTask; })),
     ]);
 
-    private IEnumerable<PaletteItem> ModelItems(IEnumerable<Model> models, Model? current, Func<Model, Task> pick) =>
+    private IEnumerable<PaletteItem> ModelItems(IEnumerable<Model> models, Model? current, Model? standard, Func<Model, Task> pick) =>
         models.OrderBy(m => m.Key != current?.Key).ThenBy(m => m.Provider).ThenBy(m => m.Rank ?? 0).ThenBy(m => m.Name)
-            .Select(m => new PaletteItem(Settings.Label(m), $"{_harness.Models.ProviderName(m.Provider)}, {SessionViewModel.Tokens(m.ContextWindow)} context{(m.Label is { } l ? ", " + l : "")}{(m.Key == Settings.DefaultModel?.Key ? ", default" : "")}",
+            .Select(m => new PaletteItem(Settings.Label(m), $"{_harness.Models.ProviderName(m.Provider)}, {SessionViewModel.Tokens(m.ContextWindow)} context{(m.Label is { } l ? ", " + l : "")}{(m.Key == standard?.Key ? ", default" : "")}",
                 m.Key == current?.Key ? "check" : "cpu", "Models", () => pick(m)));
 
     [RelayCommand]
     private void OpenHistory(bool fork)
     {
         if (Session is not { Conversation: { } c } s) return;
-        OpenPalette(fork ? "Copy the conversation up to…" : "Go back to…", () => c.History.Reverse()
+        OpenPalette(fork ? "Copy the conversation up to…" : "Go back to…", c.History.Reverse()
             .Select(p => new PaletteItem(ToolText.OneLine(p.Text), p.IsCurrentBranch ? null : "Other branch", p.IsCurrentBranch ? "message-square" : "git-branch", "Messages", () => s.GoToAsync(p.EntryId, fork))));
     }
 
@@ -490,10 +492,37 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     {
         var words = PaletteQuery.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         PaletteItems.Clear();
-        foreach (var i in _source().Where(i => words.All(w => i.Title.Contains(w, StringComparison.OrdinalIgnoreCase) || i.Detail?.Contains(w, StringComparison.OrdinalIgnoreCase) == true)).Take(60)) PaletteItems.Add(i);
+        foreach (var (item, _) in _found.Select(i => (Item: i, Rank: Rank(i, words))).Where(f => f.Rank is not null).OrderBy(f => f.Rank).Take(60)) PaletteItems.Add(item);
         // The list drops its selection when it empties, so set it anew.
         PaletteIndex = -1;
         PaletteIndex = 0;
+    }
+
+    /// <summary>How well an item fits, lower is better, or null when a word is missing. "de" means DeepSeek before Claude.</summary>
+    private static int? Rank(PaletteItem item, string[] words)
+    {
+        var sum = 0;
+        foreach (var w in words)
+            switch ((Place(item.Title, w), Place(item.Detail, w)))
+            {
+                case ({ } title, var detail): sum += title < 2 ? title : detail < 2 ? 2 : 3; break;
+                case (null, { } detail): sum += detail < 2 ? 2 : 4; break;
+                default: return null;
+            }
+        return sum;
+    }
+
+    /// <summary>0 when the text starts with the word, 1 when one of its words does, 2 when it only contains it.</summary>
+    private static int? Place(string? text, string word)
+    {
+        int? place = null;
+        for (var at = -1; text is not null && (at = text.IndexOf(word, at + 1, StringComparison.OrdinalIgnoreCase)) >= 0;)
+        {
+            if (at == 0) return 0;
+            if (!char.IsLetterOrDigit(text[at - 1]) || char.IsUpper(text[at]) && char.IsLower(text[at - 1])) return 1;
+            place = 2;
+        }
+        return place;
     }
 
     [RelayCommand]
