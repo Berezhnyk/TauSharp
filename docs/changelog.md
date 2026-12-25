@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2
 
 - Desktop app: mentions of a thread in a project's conversation, such as "Thread #8", are links that open it
 - Desktop app: copied messages keep the text of their links
@@ -9,6 +9,13 @@
 - Computer use on Windows: a yellow frame and a label show which screen or window the agent is looking at, and a ring marks the pointer while the agent uses it
 - Computer use: the vision model gets a small picture first and then only the part that matters in full sharpness, which is much faster with local models
 - Computer use on Windows: the agent can look at a single window
+
+## 0.1.1
+
+First version with downloads.
+
+- Saving a setting on Windows no longer fails when another program has the file open for a moment
+- An MCP server that has stopped is reported clearly
 
 ## 0.1.0
 
