@@ -1,0 +1,139 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Chrome;
+using Avalonia.Input;
+using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
+using TauSharp.Desktop.ViewModels;
+
+namespace TauSharp.Desktop.Views;
+
+public sealed partial class MainWindow : Window
+{
+    private bool _closing;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        AddHandler(KeyDownEvent, OnKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+    }
+
+    /// <summary>Below this width the sidebar and the side panel would squeeze the conversation, so only one of them stays open.</summary>
+    private const double BothFit = 1080;
+
+    protected override void OnResized(WindowResizedEventArgs e)
+    {
+        base.OnResized(e);
+        if (DataContext is not MainViewModel main) return;
+        main.IsNarrow = ClientSize.Width < BothFit;
+        // A wide screen has room to spare beside the conversation, and thread texts read better with more of it.
+        main.PanelWidth = Math.Clamp(ClientSize.Width * 0.2, 348, 520);
+    }
+
+    // ---- Full screen ----
+
+    private WindowState _beforeFullScreen = WindowState.Normal;
+    private readonly List<Visual> _titleBars = [];
+
+    private void ToggleFullScreen()
+    {
+        if (WindowState == WindowState.FullScreen) { WindowState = _beforeFullScreen; return; }
+        _beforeFullScreen = WindowState == WindowState.Maximized ? WindowState.Maximized : WindowState.Normal;
+        WindowState = WindowState.FullScreen;
+    }
+    private void OnExitFullScreen(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => ToggleFullScreen();
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property != WindowStateProperty || ExitFullScreen is null) return;
+        var full = change.GetNewValue<WindowState>() == WindowState.FullScreen;
+        ExitFullScreen.IsVisible = full;
+        // Dragging a full screen window by its title bar would shrink it but leave it in the full screen state, without its buttons.
+        if (full && _titleBars.Count == 0) _titleBars.AddRange(this.GetVisualDescendants().Where(v => WindowDecorationProperties.GetElementRole(v) == WindowDecorationsElementRole.TitleBar));
+        foreach (var bar in _titleBars) WindowDecorationProperties.SetElementRole(bar, full ? WindowDecorationsElementRole.User : WindowDecorationsElementRole.TitleBar);
+        if (!full) _titleBars.Clear();
+    }
+
+    private MainViewModel Main => (MainViewModel)DataContext!;
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (DataContext is not MainViewModel main) return;
+        (Width, Height) = (Math.Max(MinWidth, main.State.Width), Math.Max(MinHeight, main.State.Height));
+        if (main.State.Maximized) WindowState = WindowState.Maximized;
+        main.PickFolderRequested += async () => await PickFolderAsync();
+        main.UrlRequested += async url => { if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https") await Launcher.LaunchUriAsync(uri); };
+        main.Settings.Updates.RestartRequested += Close;
+        main.Confirm = ConfirmAsync;
+        main.AttentionRequested += (_, _) => { if (!IsActive) Attention.Request(this); };
+    }
+
+    protected override async void OnOpened(EventArgs e) { base.OnOpened(e); await Main.StartAsync(); }
+
+    private async Task PickFolderAsync()
+    {
+        var picked = await StorageProvider.OpenFolderPickerAsync(new() { Title = "Open a folder" });
+        if (picked.FirstOrDefault()?.TryGetLocalPath() is { } path) await Main.NewSessionAsync(path);
+    }
+
+    private Task<bool> ConfirmAsync(string title, string text)
+    {
+        var answer = new TaskCompletionSource<bool>();
+        (ConfirmTitle.Text, ConfirmText.Text) = (title, text);
+        ConfirmYes.Content = title.Split(' ')[0];
+        void Done(bool yes) { ConfirmLayer.IsVisible = false; answer.TrySetResult(yes); }
+        ConfirmYes.Command = new CommunityToolkit.Mvvm.Input.RelayCommand(() => Done(true));
+        ConfirmNo.Command = new CommunityToolkit.Mvvm.Input.RelayCommand(() => Done(false));
+        ConfirmLayer.IsVisible = true;
+        ConfirmNo.Focus();
+        return answer.Task;
+    }
+
+    private void OnKey(object? sender, KeyEventArgs e)
+    {
+        var main = Main;
+        if (ConfirmLayer.IsVisible) { if (e.Key == Key.Escape) { ConfirmNo.Command?.Execute(null); e.Handled = true; } return; }
+        if (main.IsPalette) return;
+        var ctrl = e.KeyModifiers == (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control);
+        var handled = true;
+        if (ctrl && e.Key == Key.K) main.OpenPalette();
+        else if (ctrl && e.Key == Key.N) main.NewCommand.Execute(null);
+        else if (ctrl && e.Key == Key.O) main.PickFolderCommand.Execute(null);
+        else if (ctrl && e.Key == Key.B) main.ToggleSidebarCommand.Execute(null);
+        else if (ctrl && e.Key == Key.J) main.TogglePanelCommand.Execute(null);
+        else if (ctrl && e.Key == Key.OemComma) main.ShowSettingsCommand.Execute(null);
+        else if (ctrl && e.Key == Key.M) main.OpenModelsCommand.Execute(null);
+        else if (ctrl && e.Key == Key.T && main.Session is { ThinkingLevels.Count: > 1, Conversation: { } c } s)
+        {
+            var levels = s.ThinkingLevels;
+            s.SetThinkingCommand.Execute(levels[(levels.ToList().IndexOf(c.Session.ThinkingLevel) + 1) % levels.Count]);
+        }
+        else if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.Tab) main.ShowNext(1);
+        else if (e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift) && e.Key == Key.Tab) main.ShowNext(-1);
+        else if (e.Key == Key.F11) ToggleFullScreen();
+        else if (e.Key == Key.Escape && main.IsSettings) main.CloseSettingsCommand.Execute(null);
+        else if (e.Key == Key.Escape && main.Session is { IsRunning: true, NeedsYou: false, Completions.Count: 0 } running && !main.IsSettings) running.StopCommand.Execute(null);
+        else handled = false;
+        e.Handled = handled;
+    }
+
+    protected override async void OnClosing(WindowClosingEventArgs e)
+    {
+        base.OnClosing(e);
+        if (_closing) return;
+        e.Cancel = true;
+        var running = Main.Folders.SelectMany(f => f.All).Count(r => r.IsRunning) + Main.Projects.Count(p => p.IsWorking);
+        // The update has asked already.
+        var updating = Main.Settings.Updates.Step == UpdateStep.Restarting;
+        if (running > 0 && !updating && !await ConfirmAsync("Quit TauSharp?", "Agents are still working and stop. You can continue their sessions later.")) return;
+        (Main.State.Maximized, _closing) = (WindowState == WindowState.Maximized, true);
+        if (WindowState == WindowState.Normal) (Main.State.Width, Main.State.Height) = (Width, Height);
+        Main.State.Save();
+        // An extension that hangs on shutdown must not keep the window open.
+        await Task.WhenAny(Main.DisposeAsync().AsTask(), Task.Delay(TimeSpan.FromSeconds(5)));
+        Main.Settings.Updates.Launch();
+        Close();
+    }
+}

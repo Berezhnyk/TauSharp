@@ -1,0 +1,122 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!--
+    Design tokens. Views use these keys and no literal colors.
+    Signal is only ever a fill under OnSignal text. It marks one thing at a time: what runs, what waits for you, or the main action.
+  -->
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="Rail" Color="#ECECE9" />
+      <SolidColorBrush x:Key="Canvas" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Raised" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Sunken" Color="#F5F5F3" />
+      <SolidColorBrush x:Key="Hover" Color="#0F161615" />
+      <SolidColorBrush x:Key="Pressed" Color="#1C161615" />
+      <SolidColorBrush x:Key="Line" Color="#DEDEDA" />
+      <SolidColorBrush x:Key="LineStrong" Color="#8C8C85" />
+      <SolidColorBrush x:Key="Ink" Color="#161615" />
+      <SolidColorBrush x:Key="Ink2" Color="#4E4E49" />
+      <SolidColorBrush x:Key="Ink3" Color="#66665F" />
+      <SolidColorBrush x:Key="Signal" Color="#FFE600" />
+      <SolidColorBrush x:Key="SignalHover" Color="#F0D800" />
+      <SolidColorBrush x:Key="OnSignal" Color="#161615" />
+      <SolidColorBrush x:Key="Add" Color="#17692E" />
+      <SolidColorBrush x:Key="AddFill" Color="#E3F4E6" />
+      <SolidColorBrush x:Key="Remove" Color="#B0261A" />
+      <SolidColorBrush x:Key="RemoveFill" Color="#FCE9E6" />
+      <SolidColorBrush x:Key="Link" Color="#0B57B7" />
+      <SolidColorBrush x:Key="Selection" Color="#FFF07A" />
+      <SolidColorBrush x:Key="Scrim" Color="#66161615" />
+      <SolidColorBrush x:Key="MarkOff" Color="#C9C9C4" />
+      <!-- Switches: the base theme keeps a white knob, which disappears on a light track. -->
+      <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#161615" />
+      <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="#161615" />
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="ToggleSwitchFillOff" Color="#00FFFFFF" />
+      <SolidColorBrush x:Key="ToggleSwitchStrokeOff" Color="#8C8C85" />
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOff" Color="#66665F" />
+      <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#33332F" />
+      <SolidColorBrush x:Key="ToggleSwitchStrokeOnPointerOver" Color="#33332F" />
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="ToggleSwitchFillOffPointerOver" Color="#00FFFFFF" />
+      <SolidColorBrush x:Key="ToggleSwitchStrokeOffPointerOver" Color="#8C8C85" />
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOffPointerOver" Color="#66665F" />
+      <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#33332F" />
+      <SolidColorBrush x:Key="ToggleSwitchStrokeOnPressed" Color="#33332F" />
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="ToggleSwitchFillOffPressed" Color="#00FFFFFF" />
+      <SolidColorBrush x:Key="ToggleSwitchStrokeOffPressed" Color="#8C8C85" />
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOffPressed" Color="#66665F" />
+      <SolidColorBrush x:Key="CodeKeyword" Color="#9A2C7C" />
+      <SolidColorBrush x:Key="CodeString" Color="#17692E" />
+      <SolidColorBrush x:Key="CodeNumber" Color="#0B57B7" />
+      <SolidColorBrush x:Key="CodeType" Color="#8A4B00" />
+      <BoxShadows x:Key="Lift">0 1 2 0 #14000000, 0 12 32 -8 #33000000</BoxShadows>
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="Rail" Color="#111110" />
+      <SolidColorBrush x:Key="Canvas" Color="#1A1A19" />
+      <SolidColorBrush x:Key="Raised" Color="#242422" />
+      <SolidColorBrush x:Key="Sunken" Color="#131312" />
+      <SolidColorBrush x:Key="Hover" Color="#14F0F0EC" />
+      <SolidColorBrush x:Key="Pressed" Color="#24F0F0EC" />
+      <SolidColorBrush x:Key="Line" Color="#33332F" />
+      <SolidColorBrush x:Key="LineStrong" Color="#75756D" />
+      <SolidColorBrush x:Key="Ink" Color="#E4E4DF" />
+      <SolidColorBrush x:Key="Ink2" Color="#B4B4AC" />
+      <SolidColorBrush x:Key="Ink3" Color="#9A9A92" />
+      <SolidColorBrush x:Key="Signal" Color="#FFE600" />
+      <SolidColorBrush x:Key="SignalHover" Color="#FFF05C" />
+      <SolidColorBrush x:Key="OnSignal" Color="#161615" />
+      <SolidColorBrush x:Key="Add" Color="#7FD492" />
+      <SolidColorBrush x:Key="AddFill" Color="#17301D" />
+      <SolidColorBrush x:Key="Remove" Color="#FF9486" />
+      <SolidColorBrush x:Key="RemoveFill" Color="#3A1C18" />
+      <SolidColorBrush x:Key="Link" Color="#8CBBFF" />
+      <SolidColorBrush x:Key="Selection" Color="#6B6200" />
+      <SolidColorBrush x:Key="Scrim" Color="#99000000" />
+      <SolidColorBrush x:Key="MarkOff" Color="#55554F" />
+      <!-- Switches: the base theme keeps a white knob, which disappears on a light track. -->
+      <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#E4E4DF" />
+      <SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="#E4E4DF" />
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#1A1A19" />
+      <SolidColorBrush x:Key="ToggleSwitchFillOff" Color="#00FFFFFF" />
+      <SolidColorBrush x:Key="ToggleSwitchStrokeOff" Color="#75756D" />
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOff" Color="#B4B4AC" />
+      <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="ToggleSwitchStrokeOnPointerOver" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#1A1A19" />
+      <SolidColorBrush x:Key="ToggleSwitchFillOffPointerOver" Color="#00FFFFFF" />
+      <SolidColorBrush x:Key="ToggleSwitchStrokeOffPointerOver" Color="#75756D" />
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOffPointerOver" Color="#B4B4AC" />
+      <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="ToggleSwitchStrokeOnPressed" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#1A1A19" />
+      <SolidColorBrush x:Key="ToggleSwitchFillOffPressed" Color="#00FFFFFF" />
+      <SolidColorBrush x:Key="ToggleSwitchStrokeOffPressed" Color="#75756D" />
+      <SolidColorBrush x:Key="ToggleSwitchKnobFillOffPressed" Color="#B4B4AC" />
+      <SolidColorBrush x:Key="CodeKeyword" Color="#F29AD6" />
+      <SolidColorBrush x:Key="CodeString" Color="#9BD9A6" />
+      <SolidColorBrush x:Key="CodeNumber" Color="#8CBBFF" />
+      <SolidColorBrush x:Key="CodeType" Color="#F0BC7E" />
+      <BoxShadows x:Key="Lift">0 0 0 1 #40000000, 0 16 40 -8 #99000000</BoxShadows>
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+
+  <FontFamily x:Key="Sans">avares://tausharp-desktop/Assets/Fonts#Hanken Grotesk, Segoe UI, Inter, sans-serif</FontFamily>
+  <FontFamily x:Key="Mono">avares://tausharp-desktop/Assets/Fonts#JetBrains Mono, Cascadia Mono, Consolas, monospace</FontFamily>
+
+  <!-- Type scale. The app's text size setting replaces these at run time. -->
+  <x:Double x:Key="TextSmall">12.5</x:Double>
+  <x:Double x:Key="TextUi">14</x:Double>
+  <x:Double x:Key="TextBody">15</x:Double>
+  <x:Double x:Key="TextHeading">18</x:Double>
+  <x:Double x:Key="TextTitle">28</x:Double>
+  <x:Double x:Key="TextCode">13</x:Double>
+
+  <!-- The base theme fades hints below a readable contrast. -->
+  <x:Double x:Key="TextControlPlaceholderOpacity">1</x:Double>
+
+  <!-- Radius: controls 6, surfaces 10. Spacing follows 4, 8, 12, 16, 24, 40. -->
+  <CornerRadius x:Key="RadiusControl">6</CornerRadius>
+  <CornerRadius x:Key="RadiusSurface">10</CornerRadius>
+</ResourceDictionary>

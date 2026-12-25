@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:h="using:TauSharp.Desktop.Hosting" xmlns:c="using:TauSharp.Desktop.Controls"
+             x:Class="TauSharp.Desktop.Views.DialogView" x:DataType="h:DialogViewModel">
+  <Border Classes="sheet ask" Padding="16,12,16,16">
+    <StackPanel Spacing="10">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Classes="icon" Command="{Binding DismissCommand}" ToolTip.Tip="Dismiss" AutomationProperties.Name="Dismiss" VerticalAlignment="Top"><c:Icon NameKey="x" /></Button>
+        <Border DockPanel.Dock="Left" Classes="tag" Margin="0,0,10,0" VerticalAlignment="Center"><TextBlock Text="Asks you" /></Border>
+        <SelectableTextBlock Classes="strong" Text="{Binding Title}" TextWrapping="Wrap" VerticalAlignment="Center" />
+      </DockPanel>
+      <ScrollViewer MaxHeight="180" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"><SelectableTextBlock Classes="soft" Text="{Binding Message}" TextWrapping="Wrap" LineHeight="20" /></ScrollViewer>
+      <ScrollViewer MaxHeight="260" IsVisible="{Binding IsList}">
+        <ItemsControl ItemsSource="{Binding Choices}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate><DataTemplate x:DataType="h:DialogChoice"><Button Classes="choice" Command="{Binding Pick}"><TextBlock Text="{Binding Label}" TextWrapping="Wrap" /></Button></DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+      <ItemsControl ItemsSource="{Binding Choices}" IsVisible="{Binding IsConfirm}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate><DataTemplate x:DataType="h:DialogChoice"><Button Classes="outline" Classes.primary="{Binding IsPrimary}" MinWidth="72" HorizontalContentAlignment="Center" Command="{Binding Pick}" Content="{Binding Label}" /></DataTemplate></ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <DockPanel IsVisible="{Binding IsText}">
+        <Button DockPanel.Dock="Right" Classes="primary" Command="{Binding SubmitCommand}" Content="Continue" Margin="8,0,0,0" VerticalAlignment="Bottom" />
+        <Panel>
+          <TextBox x:Name="Line" Text="{Binding Text}" PlaceholderText="{Binding Placeholder}" PasswordChar="{Binding PasswordChar}" IsVisible="{Binding !IsMultiline}">
+            <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding SubmitCommand}" /><KeyBinding Gesture="Escape" Command="{Binding DismissCommand}" /></TextBox.KeyBindings>
+          </TextBox>
+          <TextBox x:Name="Area" Text="{Binding Text}" AcceptsReturn="True" TextWrapping="Wrap" Height="180" IsVisible="{Binding IsMultiline}" />
+        </Panel>
+      </DockPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

@@ -1,0 +1,212 @@
+using System.Text.Json.Nodes;
+using Avalonia.Media.Imaging;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using TauSharp.Agent;
+using TauSharp.Ai;
+using TauSharp.Desktop.Controls;
+using TauSharp.Desktop.Hosting;
+using TauSharp.Extensibility;
+
+namespace TauSharp.Desktop.ViewModels;
+
+public abstract class TranscriptItem : ObservableObject;
+
+public sealed class UserItem(string text, IReadOnlyList<Bitmap> images, bool isCommand = false) : TranscriptItem
+{
+    public string Text => text;
+    public IReadOnlyList<Bitmap> Images => images;
+    public bool IsCommand => isCommand;
+}
+
+public sealed partial class TextItem(string text) : TranscriptItem
+{
+    [ObservableProperty] public partial string Text { get; set; } = text;
+}
+
+public sealed partial class ThinkingItem(string text, bool isRunning) : TranscriptItem
+{
+    [ObservableProperty] public partial string Text { get; set; } = text;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Label), nameof(Gist))] public partial bool IsRunning { get; set; } = isRunning;
+    [ObservableProperty] public partial bool IsExpanded { get; set; }
+    public string Label => IsRunning ? "Thinking" : "Thought";
+    /// <summary>The first sentence, so that several of these rows can be told apart.</summary>
+    public string Gist => IsRunning ? "" : ToolText.FirstSentence(Text);
+}
+
+public sealed class NoticeItem(NotifyLevel level, string text, string? detail = null) : TranscriptItem
+{
+    public string Text => text;
+    public string? Detail => detail;
+    public bool IsError => level == NotifyLevel.Error;
+    public string Icon => level == NotifyLevel.Info ? "info" : "triangle-alert";
+}
+
+public enum ToolState { Waiting, Running, Done, Failed }
+
+public sealed partial class ToolItem : TranscriptItem
+{
+    private readonly string _cwd;
+    private JsonObject _args = [];
+
+    public ToolItem(string id, string name, JsonObject args, string cwd)
+    {
+        (Id, Name, _cwd) = (id, name, cwd);
+        SetArguments(args);
+    }
+
+    public string Id { get; }
+    public string Name { get; }
+    [ObservableProperty] public partial string Icon { get; private set; } = "wrench";
+    [ObservableProperty] public partial string Verb { get; private set; } = "";
+    [ObservableProperty] public partial string Target { get; private set; } = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsRunning), nameof(IsFailed))] public partial ToolState State { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasOutput), nameof(CanExpand))] public partial string Output { get; set; } = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasPatch), nameof(CanExpand))] public partial string? Patch { get; set; }
+    [ObservableProperty] public partial string? Summary { get; set; }
+    [ObservableProperty] public partial int Added { get; set; }
+    [ObservableProperty] public partial int Removed { get; set; }
+    [ObservableProperty] public partial bool IsExpanded { get; set; }
+    public bool IsRunning => State is ToolState.Running or ToolState.Waiting;
+    public bool IsFailed => State == ToolState.Failed;
+    public bool HasPatch => Patch is not null;
+    public bool HasOutput => Output.Length > 0 && Patch is null;
+    public bool CanExpand => HasPatch || HasOutput;
+    /// <summary>Full path of the file that this call changed.</summary>
+    public string? ChangedFile { get; private set; }
+
+    [RelayCommand] private void Toggle() => IsExpanded = !IsExpanded;
+
+    public void SetArguments(JsonObject args)
+    {
+        _args = args;
+        (Icon, Verb, Target) = ToolText.Describe(Name, args, _cwd);
+    }
+
+    public void SetResult(IReadOnlyList<ContentBlock> content, JsonNode? details, bool isError, long? ms)
+    {
+        State = isError ? ToolState.Failed : ToolState.Done;
+        Output = Clean(content.PlainText());
+        var patch = isError ? null : details.Get("patch").Str() ?? (Name == "write" ? ToolText.NewFilePatch(_args) : null);
+        if (patch is not null)
+        {
+            Patch = patch;
+            (Added, Removed) = UnifiedDiff.Count(patch);
+            if (_args["path"].Str() is { } path) ChangedFile = Path.GetFullPath(path, _cwd);
+        }
+        Summary = isError ? "Failed" : ms is >= 1000 ? Duration(ms.Value) : ToolText.Summary(Name, Output);
+    }
+
+    public void SetPartial(ToolResult partial) => Output = Clean(partial.Content.PlainText());
+
+    public static string Duration(long ms) => ms < 60_000 ? $"{ms / 1000.0:0.0} s" : $"{ms / 60_000} min {ms / 1000 % 60} s";
+
+    private static string Clean(string text)
+    {
+        text = DesktopUI.AnsiPattern().Replace(text, "").TrimEnd();
+        // The full output is in the session; a text block with megabytes of text would block the window.
+        return text.Length > 60_000 ? text[..30_000] + "\n\n[… middle left out …]\n\n" + text[^30_000..] : text;
+    }
+}
+
+public static class ToolText
+{
+    public static (string Icon, string Verb, string Target) Describe(string name, JsonObject args, string cwd)
+    {
+        string Path_() => args["path"].Str() is { Length: > 0 } p ? Shorten(p, cwd) : "";
+        return name switch
+        {
+            "read" => ("file-text", "Read", Path_() + Lines(args)),
+            "edit" => ("file-pen", "Edit", Path_()),
+            "write" => ("file-plus", "Write", Path_()),
+            "bash" or "powershell" => ("terminal", "Run", OneLine(args["command"].Str() ?? "")),
+            "grep" => ("search", "Search", $"{args["pattern"].Str()}{In(Path_())}"),
+            "find" => ("search", "Find", $"{args["pattern"].Str()}{In(Path_())}"),
+            "ls" => ("folder", "List", Path_() is { Length: > 0 } p ? p : "."),
+            _ when Known.TryGetValue(name, out var k) => (k.Icon, k.Verb, OneLine(string.Join(" ", k.Arguments.Select(Value).Where(v => v.Length > 0)))),
+            _ when name.Split("__") is ["mcp", var server, .. { Length: > 0 } tool] => ("plug", Sentence(server), OneLine($"{string.Join(' ', tool).Replace('_', ' ')} {First()}")),
+            _ => ("wrench", Sentence(name), First()),
+        };
+        string First() => OneLine(args.Select(a => a.Value.Str()).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v)) ?? "");
+        string Value(string key) => key == "thread" || key == "to_thread" ? args[key].Int() is { } id ? $"#{id}" : "" : args[key].Str() ?? "";
+        static string In(string path) => path.Length > 0 ? $" in {path}" : "";
+        static string Lines(JsonObject a) => a["offset"].Int() is { } from ? a["limit"].Int() is { } n ? $", lines {from} to {from + n - 1}" : $", from line {from}" : "";
+    }
+
+    /// <summary>Tools of the built-in extensions: the icon, what happens in plain words, and the arguments worth showing.</summary>
+    private static readonly Dictionary<string, (string Icon, string Verb, string[] Arguments)> Known = new()
+    {
+        ["project_start_thread"] = ("layers", "Start thread", ["title"]),
+        ["project_threads"] = ("layers", "Check the threads", []),
+        ["project_read_thread"] = ("layers", "Read thread", ["thread"]),
+        ["project_message_thread"] = ("message-square", "Write to thread", ["thread", "text"]),
+        ["project_manage_thread"] = ("layers", "Manage thread", ["thread", "action"]),
+        ["project_schedule"] = ("calendar-clock", "Schedule", ["action", "title"]),
+        ["project_update"] = ("pencil", "Update the project", ["goal"]),
+        ["project_message_project"] = ("message-square", "Write to project", ["project", "text"]),
+        ["project_memory"] = ("archive", "Project memory", ["action", "path"]),
+        ["project_files"] = ("folder", "Project files", ["action", "path"]),
+        ["thread_ask"] = ("circle-question-mark", "Ask you", ["question"]),
+        ["thread_report"] = ("check", "Report", ["summary"]),
+        ["thread_steps"] = ("list-checks", "Update the steps", []),
+        ["thread_message"] = ("message-square", "Write to thread", ["to_thread", "text"]),
+        ["codemode"] = ("terminal", "Run a script", ["code"]),
+        ["tool_search"] = ("search", "Look for tools", ["query"]),
+        ["list_mcp_resources"] = ("plug", "List MCP resources", ["server"]),
+        ["list_mcp_resource_templates"] = ("plug", "List MCP resource templates", ["server"]),
+        ["read_mcp_resource"] = ("plug", "Read MCP resource", ["uri"]),
+    };
+
+    /// <summary>The icon and the words for a tool, without its arguments.</summary>
+    public static (string Icon, string Verb) Label(string tool)
+    {
+        var (icon, verb, target) = Describe(tool, [], "");
+        return (icon, tool.StartsWith("mcp__") ? $"{verb} {target}".TrimEnd() : verb);
+    }
+
+    private static string Sentence(string name) => name.Replace('_', ' ').Replace('-', ' ').Trim() is { Length: > 0 } s ? char.ToUpperInvariant(s[0]) + s[1..] : name;
+
+    public static string FirstSentence(string text)
+    {
+        var line = text.Split('\n').Select(l => l.Trim(' ', '#', '*', '-', '>', '\r')).FirstOrDefault(l => l.Length > 0) ?? "";
+        var end = line.IndexOf(". ", StringComparison.Ordinal);
+        return OneLine((end > 0 ? line[..end] : line).Replace("**", "").Replace("`", ""));
+    }
+
+    public static string? Summary(string name, string output) => name switch
+    {
+        "read" => Count(output, "line"),
+        "grep" => output.StartsWith("No matches") ? "No matches" : Count(output, "match", "matches"),
+        "find" or "ls" => Count(output, "entry", "entries"),
+        _ => null,
+    };
+
+    private static string Count(string output, string one, string? many = null)
+    {
+        var n = output.Length == 0 ? 0 : output.Split('\n').Length;
+        return $"{n:N0} {(n == 1 ? one : many ?? one + "s")}";
+    }
+
+    public static string? NewFilePatch(JsonObject args)
+    {
+        if (args["content"].Str() is not { } content) return null;
+        var lines = content.TrimEnd('\n').Split('\n');
+        return $"@@ -0,0 +1,{lines.Length} @@\n" + string.Join('\n', lines.Select(l => "+" + l));
+    }
+
+    public static string OneLine(string s)
+    {
+        var line = string.Join(' ', s.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return line.Length > 300 ? line[..300] + "…" : line;
+    }
+
+    public static string Shorten(string path, string cwd)
+    {
+        try
+        {
+            var rel = Path.GetRelativePath(cwd, Path.GetFullPath(path, cwd));
+            return rel.StartsWith("..") ? path : rel;
+        }
+        catch (ArgumentException) { return path; }
+    }
+}

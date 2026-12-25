@@ -1,0 +1,229 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:TauSharp.Desktop.ViewModels" xmlns:v="using:TauSharp.Desktop.Views" xmlns:c="using:TauSharp.Desktop.Controls" xmlns:h="using:TauSharp.Desktop.Hosting" xmlns:ai="using:TauSharp.Ai"
+             x:Class="TauSharp.Desktop.Views.SettingsView" x:DataType="vm:MainViewModel">
+  <Grid RowDefinitions="44,*">
+    <Border Background="Transparent" WindowDecorationProperties.ElementRole="TitleBar">
+      <Button Classes="icon" Margin="8,0" HorizontalAlignment="Left" Command="{Binding CloseSettingsCommand}" WindowDecorationProperties.ElementRole="User" ToolTip.Tip="Back (Esc)" AutomationProperties.Name="Back"><c:Icon NameKey="chevron-left" /></Button>
+    </Border>
+    <Grid Grid.Row="1" ColumnDefinitions="200,*" MaxWidth="944" DataContext="{Binding Settings}" x:DataType="vm:SettingsViewModel">
+      <StackPanel Margin="12,4" Spacing="1">
+        <TextBlock Classes="heading" Text="Settings" Margin="8,0,0,12" />
+        <Button Classes="row nav" Classes.on="{Binding IsProviders}" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:SettingsSection.Providers}" Content="Providers" />
+        <Button Classes="row nav" Classes.on="{Binding IsModel}" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:SettingsSection.Model}" Content="Model and behavior" />
+        <Button Classes="row nav" Classes.on="{Binding IsAppearance}" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:SettingsSection.Appearance}" Content="Appearance" />
+        <Button Classes="row nav" Classes.on="{Binding IsExtensions}" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:SettingsSection.Extensions}" Content="Extensions" />
+        <Button Classes="row nav" Classes.on="{Binding IsComputer}" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:SettingsSection.Computer}" Content="Computer use" IsVisible="{x:Static vm:SettingsViewModel.CanUseComputer}" />
+        <Button Classes="row nav" Classes.on="{Binding IsShortcuts}" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:SettingsSection.Shortcuts}" Content="Shortcuts" />
+        <Button Classes="row nav" Classes.on="{Binding IsUpdates}" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:SettingsSection.Updates}" Content="Updates" />
+      </StackPanel>
+      <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
+        <Panel MaxWidth="680" Margin="24,4,40,48">
+          <!-- Providers -->
+          <StackPanel IsVisible="{Binding IsProviders}" Spacing="6">
+            <TextBlock Classes="heading" Text="Providers" />
+            <TextBlock Classes="soft" TextWrapping="Wrap" LineHeight="20" Margin="0,0,0,10" Text="Sign in, add an API key, or use models on your own computer. The terminal version uses the same ones." />
+            <Border Classes="sheet ask" Padding="16,12,16,16" Margin="0,0,0,12" IsVisible="{Binding IsSigningIn}">
+              <StackPanel Spacing="10">
+                <DockPanel><Button DockPanel.Dock="Right" Command="{Binding CancelLoginCommand}" Content="{Binding CancelLabel}" /><TextBlock Classes="strong" Text="{Binding LoginTitle, StringFormat='Connecting {0}'}" VerticalAlignment="Center" /></DockPanel>
+                <TextBlock Classes="soft" Text="{Binding LoginStatus}" TextWrapping="Wrap" IsVisible="{Binding LoginStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <SelectableTextBlock Classes="mono title" Text="{Binding LoginCode}" IsVisible="{Binding LoginCode, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <Button Classes="outline" Command="{Binding OpenLoginUrlCommand}" Content="Open the page again" IsVisible="{Binding LoginUrl, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <SelectableTextBlock Classes="remove" Text="{Binding LoginError}" TextWrapping="Wrap" IsVisible="{Binding LoginError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <ContentControl Content="{Binding LoginDialog}" IsVisible="{Binding LoginDialog, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <ContentControl.ContentTemplate><DataTemplate x:DataType="h:DialogViewModel"><v:DialogView Classes="nested" /></DataTemplate></ContentControl.ContentTemplate>
+                </ContentControl>
+              </StackPanel>
+            </Border>
+            <StackPanel IsVisible="{Binding HasConnected}" Margin="0,0,0,18">
+              <TextBlock Classes="small muted strong" Text="Connected" Margin="0,0,0,4" />
+              <ItemsControl ItemsSource="{Binding Connected}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ProviderRow">
+                    <Border Classes="settingRow"><DockPanel>
+                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+                        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,12,0" IsVisible="{Binding IsDefault}" ToolTip.Tip="New sessions start with a model of this provider"><c:Icon NameKey="check" Size="14" /><TextBlock Text="Default" VerticalAlignment="Center" /></StackPanel>
+                        <Button Classes="outline" Command="{Binding $parent[ScrollViewer].((vm:SettingsViewModel)DataContext).UseByDefaultCommand}" CommandParameter="{Binding}" Content="Use by default" IsVisible="{Binding CanBeDefault}" />
+                        <Button Command="{Binding $parent[ScrollViewer].((vm:SettingsViewModel)DataContext).SignOutCommand}" CommandParameter="{Binding}" Content="Disconnect" IsVisible="{Binding CanSignOut}" />
+                      </StackPanel>
+                      <StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding Name}" FontWeight="Medium" /><TextBlock Classes="small muted" Text="{Binding Status}" /></StackPanel>
+                    </DockPanel></Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            <StackPanel IsVisible="{Binding HasLocal}" Margin="0,0,0,18">
+              <DockPanel Margin="0,0,0,2">
+                <Button DockPanel.Dock="Right" Command="{Binding CheckLocalCommand}" Content="Check again" ToolTip.Tip="Look for running servers and their models" />
+                <TextBlock Classes="small muted strong" Text="Local models" VerticalAlignment="Bottom" Margin="0,0,0,4" />
+              </DockPanel>
+              <ItemsControl ItemsSource="{Binding Local}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ProviderRow">
+                    <Border Classes="settingRow"><DockPanel>
+                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+                        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,12,0" IsVisible="{Binding IsDefault}" ToolTip.Tip="New sessions start with a model of this provider"><c:Icon NameKey="check" Size="14" /><TextBlock Text="Default" VerticalAlignment="Center" /></StackPanel>
+                        <Button Classes="outline" Command="{Binding $parent[ScrollViewer].((vm:SettingsViewModel)DataContext).UseByDefaultCommand}" CommandParameter="{Binding}" Content="Use by default" IsVisible="{Binding CanUseNow}" />
+                        <Button Command="{Binding $parent[ScrollViewer].((vm:SettingsViewModel)DataContext).SignOutCommand}" CommandParameter="{Binding}" Content="Disconnect" IsVisible="{Binding CanSignOut}" />
+                        <Button Classes="outline" Classes.primary="{Binding IsReady}" Command="{Binding $parent[ScrollViewer].((vm:SettingsViewModel)DataContext).EnterKeyCommand}" CommandParameter="{Binding}" Content="{Binding ConnectLabel}" />
+                      </StackPanel>
+                      <StackPanel VerticalAlignment="Center" Margin="0,0,16,0"><TextBlock Text="{Binding Name}" FontWeight="Medium" /><TextBlock Classes="small muted" Text="{Binding LocalStatus}" TextWrapping="Wrap" /></StackPanel>
+                    </DockPanel></Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            <DockPanel Margin="0,0,0,2">
+              <TextBox DockPanel.Dock="Right" Text="{Binding ProviderFilter}" PlaceholderText="Find a provider" Width="200" />
+              <TextBlock Classes="small muted strong" Text="Available" VerticalAlignment="Bottom" />
+            </DockPanel>
+            <ItemsControl ItemsSource="{Binding Others}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ProviderRow">
+                  <Border Classes="settingRow"><DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+                      <Button Classes="outline" Command="{Binding $parent[ScrollViewer].((vm:SettingsViewModel)DataContext).SignInCommand}" CommandParameter="{Binding}" Content="{Binding SignInLabel}" IsVisible="{Binding CanSignIn}" />
+                      <Button Classes="outline" Command="{Binding $parent[ScrollViewer].((vm:SettingsViewModel)DataContext).EnterKeyCommand}" CommandParameter="{Binding}" Content="Add key" IsVisible="{Binding CanUseKey}" />
+                    </StackPanel>
+                    <StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding Name}" FontWeight="Medium" /><TextBlock Classes="small muted" Text="{Binding Status}" /></StackPanel>
+                  </DockPanel></Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <!-- Model and behavior -->
+          <StackPanel IsVisible="{Binding IsModel}" Spacing="6">
+            <TextBlock Classes="heading" Text="Model and behavior" />
+            <TextBlock Classes="soft" TextWrapping="Wrap" LineHeight="20" Margin="0,0,0,10" Text="Used by new sessions, here and in the terminal." />
+            <Border Classes="settingRow"><DockPanel>
+              <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding ModelProviders}" SelectedItem="{Binding DefaultProvider}" IsVisible="{Binding HasModels}" AutomationProperties.Name="Default provider" />
+              <Button DockPanel.Dock="Right" Classes="outline" Content="Connect a provider" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:SettingsSection.Providers}" IsVisible="{Binding !HasModels}" />
+              <TextBlock Text="Default provider" FontWeight="Medium" VerticalAlignment="Center" />
+            </DockPanel></Border>
+            <Border Classes="settingRow" IsVisible="{Binding HasModels}"><DockPanel>
+              <Button DockPanel.Dock="Right" x:Name="DefaultModelButton" Classes="picker" Command="{Binding PickDefaultModelCommand}" AutomationProperties.Name="Default model">
+                <DockPanel><c:Icon DockPanel.Dock="Right" Classes="muted" NameKey="chevron-down" Size="14" Margin="8,0,0,0" /><TextBlock Text="{Binding DefaultModelName}" TextTrimming="CharacterEllipsis" /></DockPanel>
+              </Button>
+              <StackPanel VerticalAlignment="Center"><TextBlock Text="Default model" FontWeight="Medium" /><TextBlock Classes="small muted" Text="{Binding DefaultNote}" /></StackPanel>
+            </DockPanel></Border>
+            <Border Classes="settingRow"><DockPanel>
+              <ComboBox DockPanel.Dock="Right" ItemsSource="{x:Static vm:SettingsViewModel.ThinkingChoices}" SelectedItem="{Binding DefaultThinking}" />
+              <StackPanel VerticalAlignment="Center"><TextBlock Text="Thinking" FontWeight="Medium" /><TextBlock Classes="small muted" Text="More thinking takes longer and costs more." /></StackPanel>
+            </DockPanel></Border>
+            <Border Classes="settingRow"><DockPanel>
+              <ComboBox DockPanel.Dock="Right" ItemsSource="{x:Static vm:SettingsViewModel.TrustChoices}" SelectedItem="{Binding ProjectTrust}" />
+              <StackPanel VerticalAlignment="Center" Margin="0,0,16,0"><TextBlock Text="New folders" FontWeight="Medium" /><TextBlock Classes="small muted" TextWrapping="Wrap" Text="A trusted folder may bring its own extensions and settings, which can run code." /></StackPanel>
+            </DockPanel></Border>
+            <ItemsControl ItemsSource="{Binding Behavior}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ToggleSetting">
+                  <Border Classes="settingRow"><DockPanel>
+                    <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding IsOn}" OnContent="" OffContent="" AutomationProperties.Name="{Binding Title}" />
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,16,0"><TextBlock Text="{Binding Title}" FontWeight="Medium" /><TextBlock Classes="small muted" Text="{Binding Description}" TextWrapping="Wrap" /></StackPanel>
+                  </DockPanel></Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <!-- Appearance -->
+          <StackPanel IsVisible="{Binding IsAppearance}" Spacing="6">
+            <TextBlock Classes="heading" Text="Appearance" Margin="0,0,0,10" />
+            <Border Classes="settingRow"><DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+                <Button Classes="segment" Classes.on="{Binding Theme, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static h:AppTheme.System}}" Command="{Binding SetThemeCommand}" CommandParameter="{x:Static h:AppTheme.System}" Content="System" />
+                <Button Classes="segment" Classes.on="{Binding Theme, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static h:AppTheme.Light}}" Command="{Binding SetThemeCommand}" CommandParameter="{x:Static h:AppTheme.Light}" Content="Light" />
+                <Button Classes="segment" Classes.on="{Binding Theme, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static h:AppTheme.Dark}}" Command="{Binding SetThemeCommand}" CommandParameter="{x:Static h:AppTheme.Dark}" Content="Dark" />
+              </StackPanel>
+              <TextBlock Text="Theme" FontWeight="Medium" VerticalAlignment="Center" />
+            </DockPanel></Border>
+            <Border Classes="settingRow"><DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+                <Button Classes="segment" Classes.on="{Binding TextSize, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static h:TextSize.Small}}" Command="{Binding SetTextSizeCommand}" CommandParameter="{x:Static h:TextSize.Small}" Content="Small" />
+                <Button Classes="segment" Classes.on="{Binding TextSize, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static h:TextSize.Normal}}" Command="{Binding SetTextSizeCommand}" CommandParameter="{x:Static h:TextSize.Normal}" Content="Normal" />
+                <Button Classes="segment" Classes.on="{Binding TextSize, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static h:TextSize.Large}}" Command="{Binding SetTextSizeCommand}" CommandParameter="{x:Static h:TextSize.Large}" Content="Large" />
+              </StackPanel>
+              <TextBlock Text="Text size" FontWeight="Medium" VerticalAlignment="Center" />
+            </DockPanel></Border>
+          </StackPanel>
+
+          <!-- Extensions -->
+          <StackPanel IsVisible="{Binding IsExtensions}" Spacing="6">
+            <TextBlock Classes="heading" Text="Extensions" />
+            <TextBlock Classes="soft" TextWrapping="Wrap" LineHeight="20" Text="Extensions add tools, commands and providers. Put your own in the extensions folder." />
+            <Button Classes="outline" Click="OnOpenFolder" Content="Open the TauSharp folder" Margin="0,4,0,12" />
+            <Border Classes="note" Margin="0,0,0,12" IsVisible="{Binding ResourcesChanged}">
+              <DockPanel><Button DockPanel.Dock="Right" Classes="outline" Command="{Binding ReloadSessionsCommand}" Content="Reload sessions" /><TextBlock Text="Sessions that are open keep the earlier selection until they reload." VerticalAlignment="Center" TextWrapping="Wrap" /></DockPanel>
+            </Border>
+            <SelectableTextBlock Classes="remove" Text="{Binding ResourceError}" TextWrapping="Wrap" IsVisible="{Binding ResourceError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <ItemsControl ItemsSource="{Binding Resources}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="22" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ResourceGroup">
+                  <StackPanel>
+                    <TextBlock Classes="small muted strong" Text="{Binding Title}" Margin="0,0,0,4" />
+                    <ItemsControl ItemsSource="{Binding Rows}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ResourceRow">
+                          <Border Classes="settingRow"><DockPanel>
+                            <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding IsEnabled}" OnContent="" OffContent="" AutomationProperties.Name="{Binding Title}" />
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0" ToolTip.Tip="{Binding Source}"><TextBlock Text="{Binding Title}" FontWeight="Medium" /><TextBlock Classes="small muted" Text="{Binding Description}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" /></StackPanel>
+                          </DockPanel></Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <!-- Computer use -->
+          <StackPanel IsVisible="{Binding IsComputer}" Spacing="6">
+            <TextBlock Classes="heading" Text="Computer use" />
+            <TextBlock Classes="soft" TextWrapping="Wrap" LineHeight="20" Margin="0,0,0,10" Text="The agent can look at your screen and use your mouse and keyboard. Type /computer in a conversation to allow or stop it there." />
+            <SelectableTextBlock Classes="remove" Text="{Binding ComputerError}" TextWrapping="Wrap" IsVisible="{Binding ComputerError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <Border Classes="settingRow"><DockPanel>
+              <ComboBox DockPanel.Dock="Right" ItemsSource="{x:Static vm:SettingsViewModel.ComputerChoices}" SelectedItem="{Binding ComputerMode}" AutomationProperties.Name="What new conversations may do" />
+              <StackPanel VerticalAlignment="Center" Margin="0,0,16,0"><TextBlock Text="New conversations may" FontWeight="Medium" /><TextBlock Classes="small muted" Text="Safest is nothing, until you allow it in one conversation." TextWrapping="Wrap" /></StackPanel>
+            </DockPanel></Border>
+            <Border Classes="settingRow"><DockPanel>
+              <Button DockPanel.Dock="Right" Classes="picker" Command="{Binding PickVisionModelCommand}" AutomationProperties.Name="Model that reads the screen">
+                <DockPanel><c:Icon DockPanel.Dock="Right" Classes="muted" NameKey="chevron-down" Size="14" Margin="8,0,0,0" /><TextBlock Text="{Binding VisionModelName}" TextTrimming="CharacterEllipsis" /></DockPanel>
+              </Button>
+              <StackPanel VerticalAlignment="Center" Margin="0,0,16,0"><TextBlock Text="Model that reads the screen" FontWeight="Medium" /><TextBlock Classes="small muted" Text="{Binding VisionModelNote}" TextWrapping="Wrap" /></StackPanel>
+            </DockPanel></Border>
+            <TextBlock Classes="soft" TextWrapping="Wrap" LineHeight="20" Margin="0,12,0,0" Text="Not every model that takes pictures can say where things are. Type /computer test in a conversation to check the one you chose. The Qwen VL models are made for it." />
+            <TextBlock Classes="soft" TextWrapping="Wrap" LineHeight="20" Margin="0,6,0,0" Text="With mouse and keyboard, the agent acts in every open program without asking before each click. Stay at the computer while it works. Ctrl+Alt+Esc stops it from any window." />
+          </StackPanel>
+
+          <!-- Shortcuts -->
+          <StackPanel IsVisible="{Binding IsShortcuts}" Spacing="6">
+            <TextBlock Classes="heading" Text="Shortcuts" Margin="0,0,0,10" />
+            <ItemsControl ItemsSource="{Binding ShortcutRows}">
+              <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ShortcutRow"><DockPanel Margin="0,5"><Border DockPanel.Dock="Right" Classes="key"><TextBlock Classes="small" Text="{Binding Keys}" /></Border><TextBlock Text="{Binding What}" /></DockPanel></DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <!-- Updates -->
+          <Panel IsVisible="{Binding IsUpdates}"><StackPanel DataContext="{Binding Updates}" x:DataType="vm:UpdateViewModel" Spacing="6">
+            <TextBlock Classes="heading" Text="Updates" Margin="0,0,0,10" />
+            <Border Classes="settingRow"><DockPanel>
+              <Button DockPanel.Dock="Right" Classes="outline" Command="{Binding CheckCommand}" Content="Check now" />
+              <StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding Version, StringFormat='TauSharp {0}'}" FontWeight="Medium" /><TextBlock Classes="small muted" Text="{Binding Status}" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" /></StackPanel>
+            </DockPanel></Border>
+            <Border Classes="settingRow" DataContext="{Binding Automatic}" x:DataType="vm:ToggleSetting"><DockPanel>
+              <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding IsOn}" OnContent="" OffContent="" AutomationProperties.Name="{Binding Title}" />
+              <StackPanel VerticalAlignment="Center" Margin="0,0,16,0"><TextBlock Text="{Binding Title}" FontWeight="Medium" /><TextBlock Classes="small muted" Text="{Binding Description}" TextWrapping="Wrap" /></StackPanel>
+            </DockPanel></Border>
+            <v:UpdateCard Margin="0,16,0,0" />
+            <StackPanel IsVisible="{Binding HasUpdate}" Spacing="10" Margin="0,18,0,0">
+              <TextBlock Classes="small muted strong" Text="What is new" />
+              <c:MarkdownView Classes="compact" Text="{Binding Release.Notes}" />
+            </StackPanel>
+          </StackPanel></Panel>
+        </Panel>
+      </ScrollViewer>
+    </Grid>
+  </Grid>
+</UserControl>

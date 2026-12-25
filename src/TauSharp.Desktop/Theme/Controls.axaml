@@ -1,0 +1,159 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:v="using:TauSharp.Desktop.Views" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="using:TauSharp.Desktop.Controls">
+  <!-- Base -->
+  <Style Selector="Window">
+    <Setter Property="FontFamily" Value="{DynamicResource Sans}" />
+    <Setter Property="FontSize" Value="{DynamicResource TextUi}" />
+    <Setter Property="Background" Value="{DynamicResource Canvas}" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+  </Style>
+  <Style Selector="SelectableTextBlock">
+    <Setter Property="SelectionBrush" Value="{DynamicResource Selection}" />
+    <Setter Property="SelectionForegroundBrush" Value="{DynamicResource Ink}" />
+  </Style>
+
+  <!-- Text -->
+  <Style Selector=":is(TextBlock).small"><Setter Property="FontSize" Value="{DynamicResource TextSmall}" /></Style>
+  <Style Selector=":is(TextBlock).muted"><Setter Property="Foreground" Value="{DynamicResource Ink3}" /></Style>
+  <Style Selector=":is(TextBlock).soft"><Setter Property="Foreground" Value="{DynamicResource Ink2}" /></Style>
+  <Style Selector=":is(TextBlock).strong"><Setter Property="FontWeight" Value="SemiBold" /></Style>
+  <Style Selector=":is(TextBlock).title">
+    <Setter Property="FontSize" Value="{DynamicResource TextTitle}" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="LetterSpacing" Value="-0.4" />
+  </Style>
+  <Style Selector=":is(TextBlock).heading">
+    <Setter Property="FontSize" Value="{DynamicResource TextHeading}" /><Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector=":is(TextBlock).mono"><Setter Property="FontFamily" Value="{DynamicResource Mono}" /><Setter Property="FontSize" Value="{DynamicResource TextCode}" /></Style>
+  <Style Selector=":is(TextBlock).add"><Setter Property="Foreground" Value="{DynamicResource Add}" /></Style>
+  <Style Selector=":is(TextBlock).remove"><Setter Property="Foreground" Value="{DynamicResource Remove}" /></Style>
+
+  <!-- Markdown -->
+  <Style Selector=":is(TextBlock).md"><Setter Property="FontSize" Value="{DynamicResource TextBody}" /><Setter Property="LineHeight" Value="24" /></Style>
+  <Style Selector=":is(TextBlock).h2"><Setter Property="FontSize" Value="{DynamicResource TextHeading}" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Margin" Value="0,10,0,0" /></Style>
+  <Style Selector=":is(TextBlock).h3"><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Margin" Value="0,6,0,0" /></Style>
+  <Style Selector="TextBlock.marker"><Setter Property="Foreground" Value="{DynamicResource Ink3}" /></Style>
+  <Style Selector="Run.code">
+    <Setter Property="FontFamily" Value="{DynamicResource Mono}" /><Setter Property="FontSize" Value="{DynamicResource TextCode}" /><Setter Property="Background" Value="{DynamicResource Sunken}" />
+  </Style>
+  <Style Selector="Border.rule"><Setter Property="Background" Value="{DynamicResource Line}" /></Style>
+  <Style Selector="Border.quote"><Setter Property="Padding" Value="16,10" /><Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" /><Setter Property="Background" Value="{DynamicResource Sunken}" /></Style>
+  <Style Selector="Border.cell"><Setter Property="Padding" Value="0,8,24,8" /><Setter Property="BorderThickness" Value="0,0,0,1" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /></Style>
+  <Style Selector="Border.cellHeader"><Setter Property="Padding" Value="0,4,24,6" /><Setter Property="BorderThickness" Value="0,0,0,1" /><Setter Property="BorderBrush" Value="{DynamicResource Ink}" /></Style>
+  <Style Selector="Border.cellHeader :is(TextBlock)"><Setter Property="FontWeight" Value="SemiBold" /></Style>
+  <Style Selector="TextBlock.link"><Setter Property="Foreground" Value="{DynamicResource Link}" /><Setter Property="TextDecorations" Value="Underline" /></Style>
+  <Style Selector="Button.inlineLink"><Setter Property="Padding" Value="0" /><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /><Setter Property="MinHeight" Value="0" /><Setter Property="FontSize" Value="{DynamicResource TextBody}" /></Style>
+  <Style Selector="Button.inlineLink:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="Transparent" /></Style>
+
+  <!-- Code and diffs -->
+  <Style Selector=":is(Border).codeBlock"><Setter Property="Background" Value="{DynamicResource Sunken}" /><Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" /><Setter Property="ClipToBounds" Value="True" /></Style>
+  <Style Selector=":is(TextBlock).codeText"><Setter Property="FontFamily" Value="{DynamicResource Mono}" /><Setter Property="FontSize" Value="{DynamicResource TextCode}" /><Setter Property="LineHeight" Value="20" /></Style>
+  <Style Selector="TextBlock.lineNo"><Setter Property="Foreground" Value="{DynamicResource Ink3}" /></Style>
+  <Style Selector="Border.addedRow"><Setter Property="Background" Value="{DynamicResource AddFill}" /></Style>
+  <Style Selector="Border.removedRow"><Setter Property="Background" Value="{DynamicResource RemoveFill}" /></Style>
+  <Style Selector=":is(TextBlock).added"><Setter Property="Foreground" Value="{DynamicResource Add}" /></Style>
+  <Style Selector=":is(TextBlock).removed"><Setter Property="Foreground" Value="{DynamicResource Remove}" /></Style>
+  <Style Selector="Run.tokKeyword"><Setter Property="Foreground" Value="{DynamicResource CodeKeyword}" /></Style>
+  <Style Selector="Run.tokString"><Setter Property="Foreground" Value="{DynamicResource CodeString}" /></Style>
+  <Style Selector="Run.tokNumber"><Setter Property="Foreground" Value="{DynamicResource CodeNumber}" /></Style>
+  <Style Selector="Run.tokType"><Setter Property="Foreground" Value="{DynamicResource CodeType}" /></Style>
+  <Style Selector="Run.tokComment"><Setter Property="Foreground" Value="{DynamicResource Ink3}" /></Style>
+
+  <!-- Buttons: quiet by default, .primary once per view, .icon for icons, .row for list rows, .outline next to a primary one -->
+  <Style Selector="Button">
+    <Setter Property="Background" Value="Transparent" /><Setter Property="Foreground" Value="{DynamicResource Ink}" /><Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" /><Setter Property="Padding" Value="12,0" /><Setter Property="MinHeight" Value="32" />
+    <Setter Property="VerticalContentAlignment" Value="Center" /><Setter Property="FontWeight" Value="Medium" /><Setter Property="FontSize" Value="{DynamicResource TextUi}" />
+    <Setter Property="RenderTransform" Value="{x:Null}" />
+  </Style>
+  <Style Selector="Button:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Hover}" /><Setter Property="Foreground" Value="{DynamicResource Ink}" /></Style>
+  <Style Selector="Button:pressed"><Setter Property="RenderTransform" Value="{x:Null}" /></Style>
+  <Style Selector="Button:pressed /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Pressed}" /><Setter Property="Foreground" Value="{DynamicResource Ink}" /></Style>
+  <Style Selector="Button:disabled /template/ ContentPresenter"><Setter Property="Background" Value="Transparent" /><Setter Property="Foreground" Value="{DynamicResource Ink3}" /></Style>
+  <Style Selector="Button.icon"><Setter Property="Padding" Value="0" /><Setter Property="Width" Value="32" /><Setter Property="Height" Value="32" /><Setter Property="HorizontalContentAlignment" Value="Center" /><Setter Property="Foreground" Value="{DynamicResource Ink2}" /></Style>
+  <Style Selector="Button.row"><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="Padding" Value="8,0" /><Setter Property="FontWeight" Value="Normal" /></Style>
+  <Style Selector="Button.row.selected"><Setter Property="Background" Value="{DynamicResource Canvas}" /><Setter Property="FontWeight" Value="Medium" /></Style>
+  <Style Selector="Button.row.selected:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Canvas}" /></Style>
+  <Style Selector="Button.outline"><Setter Property="BorderThickness" Value="1" /><Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" /></Style>
+  <Style Selector="Button.outline:pointerover /template/ ContentPresenter"><Setter Property="BorderBrush" Value="{DynamicResource Ink}" /></Style>
+  <Style Selector="Button.primary"><Setter Property="Background" Value="{DynamicResource Signal}" /><Setter Property="Foreground" Value="{DynamicResource OnSignal}" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
+  <Style Selector="Button.primary:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource SignalHover}" /><Setter Property="Foreground" Value="{DynamicResource OnSignal}" /></Style>
+  <Style Selector="Button.primary:pressed /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource SignalHover}" /><Setter Property="Foreground" Value="{DynamicResource OnSignal}" /></Style>
+  <Style Selector="Button.primary:disabled /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Hover}" /><Setter Property="Foreground" Value="{DynamicResource Ink3}" /></Style>
+  <Style Selector="Button.choice"><Setter Property="BorderThickness" Value="1" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="MinHeight" Value="36" /><Setter Property="Padding" Value="12,6" /></Style>
+  <Style Selector="Button.segment"><Setter Property="BorderThickness" Value="1" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="MinWidth" Value="96" /><Setter Property="HorizontalContentAlignment" Value="Center" /></Style>
+  <Style Selector="Button.segment.on"><Setter Property="BorderBrush" Value="{DynamicResource Ink}" /><Setter Property="Background" Value="{DynamicResource Pressed}" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
+  <!-- Looks like a drop-down, and opens a searchable list -->
+  <Style Selector="Button.picker"><Setter Property="Width" Value="240" /><Setter Property="MinHeight" Value="34" /><Setter Property="Padding" Value="12,0,10,0" /><Setter Property="FontWeight" Value="Normal" /><Setter Property="Background" Value="{DynamicResource Raised}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /></Style>
+  <!-- Focus is always visible for keyboard users. -->
+  <Style Selector=":is(Button), ListBoxItem, ToggleSwitch, ComboBox">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate><Border BorderThickness="2" BorderBrush="{DynamicResource Ink}" CornerRadius="7" Margin="-1" /></FocusAdornerTemplate>
+    </Setter>
+  </Style>
+
+  <!-- Inputs -->
+  <Style Selector="TextBox">
+    <Setter Property="Background" Value="{DynamicResource Raised}" /><Setter Property="Foreground" Value="{DynamicResource Ink}" /><Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" /><Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" /><Setter Property="Padding" Value="10,7" /><Setter Property="MinHeight" Value="34" /><Setter Property="FontSize" Value="{DynamicResource TextUi}" />
+    <Setter Property="CaretBrush" Value="{DynamicResource Ink}" /><Setter Property="SelectionBrush" Value="{DynamicResource Selection}" /><Setter Property="SelectionForegroundBrush" Value="{DynamicResource Ink}" /><Setter Property="PlaceholderForeground" Value="{DynamicResource Ink3}" />
+  </Style>
+  <Style Selector="TextBox /template/ Border#PART_BorderElement"><Setter Property="Background" Value="{Binding $parent[TextBox].Background}" /></Style>
+  <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement"><Setter Property="Background" Value="{DynamicResource Raised}" /><Setter Property="BorderBrush" Value="{DynamicResource Ink2}" /></Style>
+  <Style Selector="TextBox:focus /template/ Border#PART_BorderElement"><Setter Property="Background" Value="{DynamicResource Raised}" /><Setter Property="BorderBrush" Value="{DynamicResource Ink}" /><Setter Property="BorderThickness" Value="1" /></Style>
+  <Style Selector="TextBox.bare"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /></Style>
+  <Style Selector="TextBox.bare:pointerover /template/ Border#PART_BorderElement, TextBox.bare:focus /template/ Border#PART_BorderElement"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /></Style>
+  <Style Selector="ComboBox"><Setter Property="Width" Value="240" /><Setter Property="MinHeight" Value="34" /><Setter Property="Background" Value="{DynamicResource Raised}" /><Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" /><Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" /></Style>
+
+  <!-- The caret stands before the hint, not on its first letter. -->
+  <Style Selector="TextBox /template/ TextBlock#PART_Placeholder"><Setter Property="Margin" Value="2,0,0,0" /></Style>
+
+  <!-- Surfaces -->
+  <Style Selector="Border.sheet"><Setter Property="Background" Value="{DynamicResource Raised}" /><Setter Property="CornerRadius" Value="{DynamicResource RadiusSurface}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="BorderThickness" Value="1" /></Style>
+  <Style Selector="Border.floating"><Setter Property="BoxShadow" Value="{DynamicResource Lift}" /></Style>
+  <Style Selector="Border.tag"><Setter Property="Background" Value="{DynamicResource Signal}" /><Setter Property="CornerRadius" Value="4" /><Setter Property="Padding" Value="6,1" /><Setter Property="VerticalAlignment" Value="Center" /></Style>
+  <Style Selector="Border.tag TextBlock"><Setter Property="Foreground" Value="{DynamicResource OnSignal}" /><Setter Property="FontSize" Value="{DynamicResource TextSmall}" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
+  <Style Selector="Border.key"><Setter Property="Background" Value="{DynamicResource Sunken}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="4" /><Setter Property="Padding" Value="6,1" /></Style>
+  <Style Selector="c|Icon.muted"><Setter Property="Foreground" Value="{DynamicResource Ink3}" /></Style>
+  <Style Selector="c|Icon.failed"><Setter Property="Foreground" Value="{DynamicResource Remove}" /></Style>
+  <Style Selector="ListBox"><Setter Property="Background" Value="Transparent" /><Setter Property="Padding" Value="0" /></Style>
+  <Style Selector="ListBoxItem"><Setter Property="Padding" Value="10,7" /><Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" /></Style>
+  <Style Selector="ListBoxItem:selected /template/ ContentPresenter, ListBoxItem:selected:focus /template/ ContentPresenter, ListBoxItem:selected:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Pressed}" /><Setter Property="Foreground" Value="{DynamicResource Ink}" /></Style>
+  <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Hover}" /></Style>
+  <Style Selector="TabItem"><Setter Property="FontSize" Value="{DynamicResource TextUi}" /><Setter Property="FontWeight" Value="Medium" /><Setter Property="MinHeight" Value="36" /><Setter Property="Padding" Value="0" /><Setter Property="Margin" Value="0,0,18,0" /><Setter Property="Foreground" Value="{DynamicResource Ink3}" /></Style>
+  <Style Selector="TabItem:selected"><Setter Property="Foreground" Value="{DynamicResource Ink}" /></Style>
+  <Style Selector="TabItem:selected /template/ Border#PART_SelectedPipe"><Setter Property="Background" Value="{DynamicResource Ink}" /></Style>
+
+  <!-- Views -->
+  <Style Selector="Border.user"><Setter Property="Background" Value="{DynamicResource Rail}" /><Setter Property="CornerRadius" Value="{DynamicResource RadiusSurface}" /><Setter Property="Padding" Value="16,11,8,11" /><Setter Property="Margin" Value="0,20,0,10" /></Style>
+  <Style Selector="Border.user Button.onHover"><Setter Property="Opacity" Value="0" /></Style>
+  <Style Selector="Border.user:pointerover Button.onHover, Border.user Button.onHover:focus, Border.user Button.onHover:flyout-open"><Setter Property="Opacity" Value="1" /></Style>
+  <Style Selector=":is(Button).step"><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="Padding" Value="8,0" /><Setter Property="Margin" Value="-8,0" /><Setter Property="FontWeight" Value="Normal" /><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /><Setter Property="MinHeight" Value="32" /></Style>
+  <Style Selector="ToggleButton.step:checked /template/ ContentPresenter, ToggleButton.step:pointerover /template/ ContentPresenter, ToggleButton.step:pressed /template/ ContentPresenter"><Setter Property="Background" Value="Transparent" /><Setter Property="Foreground" Value="{DynamicResource Ink}" /></Style>
+  <Style Selector="Border.composer"><Setter Property="Background" Value="{DynamicResource Raised}" /><Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="12" /></Style>
+  <Style Selector="Border.composer:focus-within"><Setter Property="BorderBrush" Value="{DynamicResource Ink}" /></Style>
+  <Style Selector="Button.toEnd"><Setter Property="Background" Value="{DynamicResource Raised}" /></Style>
+  <!-- While a question waits, it has the strong outline and the message box steps back. -->
+  <Style Selector="Border.composer.waiting:focus-within"><Setter Property="BorderBrush" Value="{DynamicResource Line}" /></Style>
+  <Style Selector="Border.ask"><Setter Property="BorderBrush" Value="{DynamicResource Ink}" /></Style>
+  <Style Selector="v|DialogView.nested Border.ask"><Setter Property="BorderThickness" Value="0" /><Setter Property="Padding" Value="0" /></Style>
+  <Style Selector="v|DialogView.nested Border.tag, v|DialogView.nested Button.icon"><Setter Property="IsVisible" Value="False" /></Style>
+  <Style Selector="Border.settingRow"><Setter Property="Padding" Value="0,10" /><Setter Property="MinHeight" Value="56" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="BorderThickness" Value="0,0,0,1" /></Style>
+  <!-- Something to know, without a question. It stays quieter than .ask. -->
+  <Style Selector="Border.note"><Setter Property="Background" Value="{DynamicResource Sunken}" /><Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" /><Setter Property="Padding" Value="14,8,8,8" /></Style>
+  <!-- What only the sidebar's update card has. -->
+  <Style Selector="v|UpdateCard:not(.aside) Panel.aside"><Setter Property="IsVisible" Value="False" /></Style>
+  <Style Selector="v|UpdateCard.aside Border.note"><Setter Property="Background" Value="{DynamicResource Canvas}" /></Style>
+  <Style Selector="Border.settingRow ToggleSwitch"><Setter Property="MinWidth" Value="0" /></Style>
+  <Style Selector="Button.nav.on"><Setter Property="Background" Value="{DynamicResource Pressed}" /><Setter Property="FontWeight" Value="Medium" /></Style>
+  <Style Selector="Border.stepMark"><Setter Property="Width" Value="9" /><Setter Property="Height" Value="9" /><Setter Property="BorderThickness" Value="1" /><Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" /><Setter Property="HorizontalAlignment" Value="Left" /><Setter Property="Margin" Value="2,6,0,0" /></Style>
+  <Style Selector="Border.stepMark.current"><Setter Property="Background" Value="{DynamicResource Signal}" /><Setter Property="BorderBrush" Value="{DynamicResource Ink}" /></Style>
+  <Style Selector="c|MarkdownView.compact :is(TextBlock).md"><Setter Property="FontSize" Value="{DynamicResource TextUi}" /><Setter Property="LineHeight" Value="20" /></Style>
+
+  <Style Selector="c|Icon, c|WorkingMark"><Setter Property="VerticalAlignment" Value="Center" /></Style>
+  <Style Selector=":is(Button).step, ToggleButton.step"><Setter Property="VerticalContentAlignment" Value="Center" /></Style>
+  <Style Selector="Border.settingRow ToggleSwitch"><Setter Property="Margin" Value="0,0,-12,0" /></Style>
+  <!-- Rows that open in place -->
+  <Style Selector="Expander.plain /template/ ToggleButton#ExpanderHeader"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /><Setter Property="Padding" Value="0" /><Setter Property="MinHeight" Value="34" /></Style>
+  <Style Selector="Expander.plain /template/ ToggleButton#ExpanderHeader:pointerover /template/ Border#ToggleButtonBackground"><Setter Property="Background" Value="{DynamicResource Hover}" /></Style>
+  <Style Selector="Expander.plain /template/ Border#ExpanderContent"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /><Setter Property="Padding" Value="0,4,0,12" /></Style>
+  <Style Selector="Expander.plain"><Setter Property="MinHeight" Value="0" /></Style>
+</Styles>

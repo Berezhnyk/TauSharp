@@ -1,0 +1,45 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:TauSharp.Desktop.ViewModels" xmlns:v="using:TauSharp.Desktop.Views" xmlns:c="using:TauSharp.Desktop.Controls"
+        x:Class="TauSharp.Desktop.Views.MainWindow" x:DataType="vm:MainViewModel"
+        Title="{Binding WindowTitle}" Icon="/Assets/tausharp.ico" Width="1280" Height="820" MinWidth="760" MinHeight="480"
+        ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="44"
+        WindowDrawnDecorations.TitleBarDecorations="MinimizeButton,MaximizeButton,CloseButton">
+  <Panel>
+    <Grid ColumnDefinitions="Auto,*">
+      <v:SidebarView Width="272" IsVisible="{Binding SidebarOpen}" />
+      <Panel Grid.Column="1" Background="{DynamicResource Canvas}">
+        <v:SessionView DataContext="{Binding Session}" IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).HasSession}" />
+        <v:StartView IsVisible="{Binding IsStart}" />
+        <v:SettingsView IsVisible="{Binding IsSettings}" />
+      </Panel>
+    </Grid>
+
+    <!-- Problem that belongs to no session -->
+    <Border Classes="sheet floating" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="24" Padding="14,8" MaxWidth="640">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Classes="icon" Command="{Binding DismissProblemCommand}" AutomationProperties.Name="Dismiss"><c:Icon NameKey="x" /></Button>
+        <c:Icon Classes="failed" NameKey="triangle-alert" Margin="0,0,10,0" />
+        <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" VerticalAlignment="Center" />
+      </DockPanel>
+    </Border>
+
+    <!-- The system's window buttons are gone in full screen, so this is the way back that a mouse can find. -->
+    <Button x:Name="ExitFullScreen" Classes="icon" IsVisible="False" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,8,0" Click="OnExitFullScreen" ToolTip.Tip="Leave full screen (F11)" AutomationProperties.Name="Leave full screen"><c:Icon NameKey="minimize-2" /></Button>
+
+    <v:PaletteView IsVisible="{Binding IsPalette}" />
+
+    <!-- Confirmation. It is modal because it always precedes a loss. -->
+    <Panel x:Name="ConfirmLayer" IsVisible="False" Background="{DynamicResource Scrim}">
+      <Border Classes="sheet floating" Width="440" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Spacing="10">
+          <TextBlock x:Name="ConfirmTitle" Classes="heading" TextWrapping="Wrap" />
+          <TextBlock x:Name="ConfirmText" Classes="soft" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button x:Name="ConfirmNo" Content="Cancel" />
+            <Button x:Name="ConfirmYes" Classes="outline" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Panel>
+  </Panel>
+</Window>

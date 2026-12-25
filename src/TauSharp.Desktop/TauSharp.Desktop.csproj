@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <IsPackable>false</IsPackable>
+    <AssemblyName>tausharp-desktop</AssemblyName>
+    <RootNamespace>TauSharp.Desktop</RootNamespace>
+    <Description>TauSharp desktop app.</Description>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets/tausharp.ico</ApplicationIcon>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+  </PropertyGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="Assets/**" />
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <!-- The core uses SkiaSharp 4, and Avalonia.Skia asks for the Linux library of version 3. -->
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="4.159.0" />
+    <PackageReference Include="Markdig" Version="1.8.0" />
+    <ProjectReference Include="../TauSharp.Hosting/TauSharp.Hosting.csproj" />
+    <ProjectReference Include="../TauSharp.Projects/TauSharp.Projects.csproj" />
+    <InternalsVisibleTo Include="TauSharp.Desktop.Tests" />
+  </ItemGroup>
+</Project>

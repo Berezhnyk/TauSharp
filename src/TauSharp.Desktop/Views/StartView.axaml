@@ -1,0 +1,16 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:TauSharp.Desktop.ViewModels" xmlns:c="using:TauSharp.Desktop.Controls"
+             x:Class="TauSharp.Desktop.Views.StartView" x:DataType="vm:MainViewModel">
+  <Panel>
+    <Border Height="44" VerticalAlignment="Top" Background="Transparent" WindowDecorationProperties.ElementRole="TitleBar" />
+    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="460" Spacing="10" IsVisible="{Binding !IsLoading}">
+      <Image Source="/Assets/tausharp.png" Width="56" Height="56" HorizontalAlignment="Left" Margin="0,0,0,10" />
+      <TextBlock Classes="title" Text="Which folder are you working in?" TextWrapping="Wrap" />
+      <TextBlock Classes="soft" TextWrapping="Wrap" LineHeight="22" Text="TauSharp reads and changes files in the folder you choose, and runs commands there." />
+      <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,14,0,0">
+        <Button Classes="primary" Command="{Binding PickFolderCommand}" Content="Open a folder" Height="38" Padding="16,0" />
+        <Button Classes="outline" Command="{Binding ShowProvidersCommand}" Content="Connect a model" Height="38" Padding="16,0" IsVisible="{Binding !HasProvider}" />
+      </StackPanel>
+    </StackPanel>
+  </Panel>
+</UserControl>

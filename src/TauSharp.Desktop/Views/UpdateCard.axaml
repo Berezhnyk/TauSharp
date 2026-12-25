@@ -1,0 +1,25 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:TauSharp.Desktop.ViewModels" xmlns:c="using:TauSharp.Desktop.Controls"
+             x:Class="TauSharp.Desktop.Views.UpdateCard" x:DataType="vm:UpdateViewModel">
+  <StackPanel Spacing="8">
+    <Border x:Name="Card" Classes="note" Padding="12,10" IsVisible="{Binding HasUpdate}">
+      <StackPanel Spacing="8">
+        <DockPanel>
+          <Panel DockPanel.Dock="Right" Classes="aside"><Button Classes="icon" Width="24" Height="24" MinHeight="24" Command="{Binding LaterCommand}" IsVisible="{Binding IsAvailable}" ToolTip.Tip="Not now" AutomationProperties.Name="Not now"><c:Icon NameKey="x" Size="14" /></Button></Panel>
+          <TextBlock Classes="strong" Text="{Binding Title}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        </DockPanel>
+        <TextBlock Classes="small soft" Text="{Binding Reason, StringFormat='{}{0} The update waits.'}" TextWrapping="Wrap" IsVisible="{Binding IsWaiting}" />
+        <ProgressBar Value="{Binding Percent}" Maximum="100" Height="6" MinWidth="0" CornerRadius="3" Foreground="{DynamicResource Ink}" Background="{DynamicResource Line}" IsVisible="{Binding IsDownloading}" />
+        <WrapPanel>
+          <Button x:Name="Install" Classes="outline" Command="{Binding InstallCommand}" Content="Update and restart" IsVisible="{Binding CanInstall}" />
+          <Button Classes="outline" Click="OnOpenPage" Content="Open the download page" IsVisible="{Binding MustDownload}" />
+          <Button Classes="outline" Command="{Binding RestartNowCommand}" Content="Restart now" IsVisible="{Binding IsWaiting}" />
+          <Button Command="{Binding CancelCommand}" Content="Cancel" IsVisible="{Binding IsWaiting}" />
+          <Button Command="{Binding CancelCommand}" Content="Cancel" IsVisible="{Binding IsDownloading}" />
+          <Panel Classes="aside"><Button Click="OnWhatIsNew" Content="What is new" Margin="-12,0,0,0" IsVisible="{Binding IsAvailable}" /></Panel>
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+    <SelectableTextBlock Classes="small remove" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" Margin="12,0" />
+  </StackPanel>
+</UserControl>

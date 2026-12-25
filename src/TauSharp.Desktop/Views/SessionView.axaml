@@ -1,0 +1,208 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:TauSharp.Desktop.ViewModels" xmlns:v="using:TauSharp.Desktop.Views" xmlns:c="using:TauSharp.Desktop.Controls" xmlns:h="using:TauSharp.Desktop.Hosting" xmlns:ai="using:TauSharp.Ai"
+             x:Class="TauSharp.Desktop.Views.SessionView" x:DataType="vm:SessionViewModel" DragDrop.AllowDrop="True">
+  <UserControl.DataTemplates>
+    <DataTemplate x:DataType="vm:UserItem">
+      <Border Classes="user">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Classes="icon onHover" VerticalAlignment="Top" Margin="0,-6" ToolTip.Tip="Go back to this message" AutomationProperties.Name="Go back to this message">
+            <c:Icon NameKey="undo-2" Size="15" />
+            <Button.Flyout>
+              <MenuFlyout>
+                <MenuItem Header="Edit and try again from here" Click="OnEditHere" />
+                <MenuItem Header="Copy up to here into a new session" Click="OnForkHere" />
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+          <StackPanel Spacing="8">
+            <SelectableTextBlock Classes="md" Text="{Binding Text}" TextWrapping="Wrap" IsVisible="{Binding Text.Length}" />
+            <ItemsControl ItemsSource="{Binding Images}" IsVisible="{Binding Images.Count}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate><DataTemplate><Border CornerRadius="6" ClipToBounds="True" Margin="0,0,8,0"><Image Source="{Binding}" MaxHeight="180" MaxWidth="280" /></Border></DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+    </DataTemplate>
+    <DataTemplate x:DataType="vm:TextItem"><c:MarkdownView Text="{Binding Text}" Margin="0,8" /></DataTemplate>
+    <DataTemplate x:DataType="vm:ThinkingItem">
+      <StackPanel>
+        <ToggleButton Classes="step" IsChecked="{Binding IsExpanded}">
+          <DockPanel>
+            <Panel DockPanel.Dock="Right" Width="13" Margin="12,0,0,0" VerticalAlignment="Center"><c:Icon Classes="muted" NameKey="chevron-right" Size="13" IsVisible="{Binding !IsExpanded}" /><c:Icon Classes="muted" NameKey="chevron-down" Size="13" IsVisible="{Binding IsExpanded}" /></Panel>
+            <c:Icon Classes="muted" NameKey="brain" Margin="0,0,10,0" />
+            <TextBlock Classes="soft" Text="{Binding Label}" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <TextBlock Classes="muted" Text="{Binding Gist}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          </DockPanel>
+        </ToggleButton>
+        <SelectableTextBlock Classes="soft" Text="{Binding Text}" TextWrapping="Wrap" LineHeight="21" Margin="26,2,0,10" IsVisible="{Binding IsExpanded}" />
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:DataType="vm:ToolItem">
+      <StackPanel>
+        <Button Classes="step" Command="{Binding ToggleCommand}">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0">
+              <c:WorkingMark IsVisible="{Binding IsRunning}" VerticalAlignment="Center" />
+              <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasPatch}">
+                <TextBlock Classes="mono add" Text="{Binding Added, StringFormat='+{0}'}" VerticalAlignment="Center" /><TextBlock Classes="mono remove" Text="{Binding Removed, StringFormat='−{0}'}" VerticalAlignment="Center" />
+              </StackPanel>
+              <TextBlock Classes="small muted" Text="{Binding Summary}" VerticalAlignment="Center" IsVisible="{Binding !HasPatch}" Classes.remove="{Binding IsFailed}" />
+              <Panel Width="13" VerticalAlignment="Center" Opacity="{Binding CanExpand, Converter={x:Static v:Converters.OneOrZero}}">
+                <c:Icon Classes="muted" NameKey="chevron-right" Size="13" IsVisible="{Binding !IsExpanded}" /><c:Icon Classes="muted" NameKey="chevron-down" Size="13" IsVisible="{Binding IsExpanded}" />
+              </Panel>
+            </StackPanel>
+            <c:Icon Classes="muted" Classes.failed="{Binding IsFailed}" NameKey="{Binding Icon}" Margin="0,0,10,0" />
+            <TextBlock Classes="soft" Text="{Binding Verb}" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <TextBlock Classes="mono" Text="{Binding Target}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding Target}" ToolTip.ShowDelay="800" />
+          </DockPanel>
+        </Button>
+        <Panel Margin="26,4,0,10" IsVisible="{Binding IsExpanded}">
+          <c:DiffView Patch="{Binding Patch}" IsVisible="{Binding HasPatch}" MaxHeight="460" />
+          <Border Classes="codeBlock" IsVisible="{Binding HasOutput}" MaxHeight="340">
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" Padding="14,10"><SelectableTextBlock Classes="codeText" Text="{Binding Output}" /></ScrollViewer>
+          </Border>
+        </Panel>
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:DataType="vm:NoticeItem">
+      <DockPanel Margin="0,8">
+        <c:Icon DockPanel.Dock="Left" Classes="muted" Classes.failed="{Binding IsError}" NameKey="{Binding Icon}" VerticalAlignment="Top" Margin="0,2,10,0" />
+        <SelectableTextBlock Classes="soft" Text="{Binding Text}" TextWrapping="Wrap" LineHeight="20" ToolTip.Tip="{Binding Detail}" />
+      </DockPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <Grid RowDefinitions="44,*">
+    <!-- Title bar -->
+    <Grid x:Name="Header" ColumnDefinitions="Auto,*,Auto" Background="Transparent" WindowDecorationProperties.ElementRole="TitleBar">
+      <Button Classes="icon" Margin="8,0,0,0" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).ToggleSidebarCommand}" WindowDecorationProperties.ElementRole="User" ToolTip.Tip="Show or hide the sidebar (Ctrl B)" AutomationProperties.Name="Show or hide the sidebar"><c:Icon NameKey="panel-left" /></Button>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" Margin="8,0" IsHitTestVisible="False">
+        <TextBlock Classes="strong" Text="{Binding Title}" TextTrimming="CharacterEllipsis" MaxWidth="520" VerticalAlignment="Center" />
+        <TextBlock Classes="muted" Text="{Binding FolderName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+      </StackPanel>
+      <Button Grid.Column="2" x:Name="PanelToggle" Classes="icon" Margin="0,0,8,0" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).TogglePanelCommand}" WindowDecorationProperties.ElementRole="User" ToolTip.Tip="Show or hide the side panel (Ctrl J)" AutomationProperties.Name="Show or hide the side panel"><c:Icon NameKey="panel-right" /></Button>
+    </Grid>
+
+    <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+      <Grid RowDefinitions="*,Auto">
+        <!-- Transcript -->
+        <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel MaxWidth="780" Margin="32,8,32,24">
+            <Button Classes="outline" HorizontalAlignment="Center" Margin="0,8,0,16" Command="{Binding ShowOlderCommand}" IsVisible="{Binding OlderCount}" Content="{Binding OlderCount, StringFormat='Show {0} earlier items'}" />
+            <ItemsControl x:Name="Transcript" ItemsSource="{Binding Items}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="2" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            </ItemsControl>
+            <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,12,0,0" IsVisible="{Binding IsRunning}">
+              <c:WorkingMark VerticalAlignment="Center" />
+              <TextBlock Classes="muted" Text="{Binding UI.WorkingMessage, TargetNullValue=Working}" VerticalAlignment="Center" />
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- Empty session -->
+        <StackPanel IsVisible="{Binding IsNew}" VerticalAlignment="Center" MaxWidth="780" Margin="32" Spacing="8">
+          <TextBlock Classes="title" Text="{Binding Heading}" TextWrapping="Wrap" />
+          <TextBlock Classes="soft" Text="{Binding Subheading}" TextWrapping="Wrap" />
+        </StackPanel>
+        <Button x:Name="ToEnd" Classes="outline toEnd" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,10" Click="OnToEnd" IsVisible="False" Content="Jump to latest" />
+
+        <!-- Bottom: questions, then the message box -->
+        <StackPanel Grid.Row="1" MaxWidth="814" Margin="15,0,15,16" Spacing="8">
+          <ItemsControl ItemsSource="{Binding UI.Widgets}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="h:WidgetLine">
+                <Border Classes="codeBlock" Padding="14,8" Margin="0,0,0,4" IsVisible="{Binding Key, Converter={x:Static v:Converters.IsNotProjectWidget}}"><SelectableTextBlock Classes="codeText" Text="{Binding Text}" TextWrapping="Wrap" /></Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <Border Classes="sheet" Padding="16,14" IsVisible="{Binding OpenError, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Classes="outline" Command="{Binding RetryCommand}" Content="Try again" VerticalAlignment="Top" />
+              <StackPanel Spacing="4"><TextBlock Classes="strong" Text="This session could not be opened" /><SelectableTextBlock Classes="soft" Text="{Binding OpenError}" TextWrapping="Wrap" /></StackPanel>
+            </DockPanel>
+          </Border>
+
+          <ContentControl Content="{Binding CurrentDialog}" IsVisible="{Binding NeedsYou}">
+            <ContentControl.ContentTemplate><DataTemplate x:DataType="h:DialogViewModel"><v:DialogView /></DataTemplate></ContentControl.ContentTemplate>
+          </ContentControl>
+
+          <!-- Completion list -->
+          <Border Classes="sheet floating" IsVisible="{Binding Completions.Count}" Padding="4">
+            <ListBox x:Name="CompletionList" ItemsSource="{Binding Completions}" SelectedIndex="{Binding CompletionIndex}" Tapped="OnCompletionTapped" Focusable="False">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:Completion">
+                  <DockPanel><TextBlock Classes="mono" Text="{Binding Label}" VerticalAlignment="Center" /><TextBlock Classes="small muted" Text="{Binding Detail}" Margin="16,0,0,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" /></DockPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </Border>
+
+          <!-- What the agent may do outside this window -->
+          <Border Classes="note" IsVisible="{Binding UI.ComputerAccess, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Classes="outline" Command="{Binding EndComputerAccessCommand}" Content="Turn off" />
+              <Border DockPanel.Dock="Left" Classes="stepMark current" VerticalAlignment="Center" Margin="0,0,10,0" />
+              <TextBlock Text="{Binding UI.ComputerAccess}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </DockPanel>
+          </Border>
+
+          <!-- Queue -->
+          <Border Classes="codeBlock" Padding="14,6,6,6" IsVisible="{Binding Queue.Count}">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Command="{Binding EditQueueCommand}" Content="Take back" VerticalAlignment="Top" />
+              <ItemsControl ItemsSource="{Binding Queue}" VerticalAlignment="Center">
+                <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:QueuedText"><StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Classes="small muted" Text="Up next" VerticalAlignment="Center" /><TextBlock Classes="soft" Text="{Binding Text}" TextTrimming="CharacterEllipsis" MaxLines="1" MaxWidth="560" /></StackPanel></DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </DockPanel>
+          </Border>
+
+          <Border x:Name="Composer" Classes="composer" Classes.waiting="{Binding NeedsYou}">
+            <StackPanel>
+              <ItemsControl ItemsSource="{Binding Attachments}" IsVisible="{Binding Attachments.Count}" Margin="14,12,14,0">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:Attachment">
+                    <Panel Margin="0,0,8,0" ToolTip.Tip="{Binding Name}">
+                      <Border CornerRadius="6" ClipToBounds="True" BorderBrush="{DynamicResource Line}" BorderThickness="1"><Image Source="{Binding Preview}" Width="64" Height="64" Stretch="UniformToFill" /></Border>
+                      <Button Classes="icon" Width="22" Height="22" MinHeight="22" Background="{DynamicResource Raised}" HorizontalAlignment="Right" VerticalAlignment="Top" Command="{Binding Remove}" AutomationProperties.Name="Remove image"><c:Icon NameKey="x" Size="12" /></Button>
+                    </Panel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBox x:Name="Input" Classes="bare" Text="{Binding Draft}" CaretIndex="{Binding Caret, Mode=TwoWay}" PlaceholderText="{Binding Hint}" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="280" Padding="16,14,16,6" FontSize="{DynamicResource TextBody}" AutomationProperties.Name="Message" />
+              <DockPanel Margin="8,2,8,8">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+                  <Button Classes="outline" Command="{Binding StopCommand}" IsVisible="{Binding IsRunning}" ToolTip.Tip="Stop (Esc)"><StackPanel Orientation="Horizontal" Spacing="8"><c:Icon NameKey="square" Size="12" /><TextBlock Text="Stop" VerticalAlignment="Center" /></StackPanel></Button>
+                  <Button Classes="primary icon" Command="{Binding SendCommand}" ToolTip.Tip="Send (Enter)" AutomationProperties.Name="Send"><c:Icon NameKey="arrow-up" Size="17" /></Button>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                  <Button Classes="icon" Click="OnAttach" ToolTip.Tip="Add files or images" AutomationProperties.Name="Add files or images"><c:Icon NameKey="paperclip" /></Button>
+                  <Button Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).OpenModelsCommand}" CommandParameter="{x:Null}" Padding="8,0" ToolTip.Tip="Choose a model (Ctrl M)"><StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Classes="soft" Text="{Binding ModelName}" /><TextBlock Classes="muted" Text="{Binding ModelProvider}" IsVisible="{Binding ModelProvider, Converter={x:Static ObjectConverters.IsNotNull}}" /></StackPanel></Button>
+                  <Button Padding="8,0" IsVisible="{Binding ThinkingLevels.Count, Converter={x:Static v:Converters.MoreThanOne}}" ToolTip.Tip="How long the model thinks before it acts (Ctrl T)">
+                    <TextBlock Classes="muted" Text="{Binding ThinkingName, StringFormat='Thinking: {0}'}" />
+                    <Button.Flyout>
+                      <Flyout Placement="TopEdgeAlignedLeft">
+                        <ItemsControl ItemsSource="{Binding ThinkingLevels}" MinWidth="160">
+                          <ItemsControl.ItemTemplate><DataTemplate x:DataType="ai:ThinkingLevel"><Button Classes="row" Content="{Binding Converter={x:Static v:Converters.ThinkingName}}" Click="OnThinking" /></DataTemplate></ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </Flyout>
+                    </Button.Flyout>
+                  </Button>
+                  <TextBlock Classes="small muted" Text="Opening" IsVisible="{Binding IsOpening}" VerticalAlignment="Center" Margin="8,0" />
+                  <ItemsControl ItemsSource="{Binding UI.Statuses}" VerticalAlignment="Center">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="12" Margin="8,0" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate><DataTemplate x:DataType="h:WidgetLine"><TextBlock Classes="small muted" Text="{Binding Text}" MaxWidth="220" TextTrimming="CharacterEllipsis" /></DataTemplate></ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </DockPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Grid>
+
+      <v:SidePanel Grid.Column="1" Width="{Binding PanelWidth, FallbackValue=348, x:DataType=vm:MainViewModel}" DataContext="{Binding $parent[Window].DataContext}" IsVisible="{Binding PanelOpen, FallbackValue=False, x:DataType=vm:MainViewModel}" />
+    </Grid>
+  </Grid>
+</UserControl>

@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:TauSharp.Desktop.ViewModels" xmlns:c="using:TauSharp.Desktop.Controls"
+             x:Class="TauSharp.Desktop.Views.PaletteView" x:DataType="vm:MainViewModel">
+  <Panel>
+    <Border Background="{DynamicResource Scrim}" PointerPressed="OnScrim" />
+    <Border Classes="sheet floating" Width="620" MaxHeight="480" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,90,0,40">
+      <DockPanel>
+        <TextBox x:Name="Query" DockPanel.Dock="Top" Classes="bare" Text="{Binding PaletteQuery}" PlaceholderText="{Binding PaletteHint}" Padding="18,14" FontSize="{DynamicResource TextBody}" />
+        <Border DockPanel.Dock="Top" Classes="rule" Height="1" />
+        <Panel>
+          <TextBlock Classes="muted" Text="Nothing matches" Margin="18,16" IsVisible="{Binding !PaletteItems.Count}" />
+          <ListBox x:Name="List" ItemsSource="{Binding PaletteItems}" SelectedIndex="{Binding PaletteIndex}" Margin="6" IsVisible="{Binding PaletteItems.Count}" Tapped="OnTapped">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:PaletteItem">
+                <DockPanel>
+                  <c:Icon Classes="muted" NameKey="{Binding Icon}" Margin="2,0,12,0" />
+                  <TextBlock DockPanel.Dock="Right" Classes="small muted" Text="{Binding Detail}" VerticalAlignment="Center" Margin="16,0,2,0" />
+                  <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </DockPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Panel>
+      </DockPanel>
+    </Border>
+  </Panel>
+</UserControl>

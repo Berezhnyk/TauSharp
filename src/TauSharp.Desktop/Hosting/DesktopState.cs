@@ -1,0 +1,50 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using TauSharp.Ai;
+
+namespace TauSharp.Desktop.Hosting;
+
+public enum AppTheme { System, Light, Dark }
+public enum TextSize { Small, Normal, Large }
+
+/// <summary>What only the desktop app remembers, in <c>desktop.json</c> next to the shared settings.</summary>
+public sealed class DesktopState
+{
+    [JsonConverter(typeof(JsonStringEnumConverter<AppTheme>))] public AppTheme Theme { get; set; }
+    [JsonConverter(typeof(JsonStringEnumConverter<TextSize>))] public TextSize TextSize { get; set; } = TextSize.Normal;
+    public double Width { get; set; } = 1280;
+    public double Height { get; set; } = 820;
+    public bool Maximized { get; set; }
+    public bool PanelOpen { get; set; } = true;
+    /// <summary>Folders the user opened, latest first.</summary>
+    public List<string> Folders { get; set; } = [];
+    /// <summary>Session file of each project's coordinator, by project id.</summary>
+    public Dictionary<string, string> Coordinators { get; set; } = [];
+
+    [JsonIgnore] public string? Path { get; private set; }
+
+    public static DesktopState Load(string agentDir)
+    {
+        var path = System.IO.Path.Combine(agentDir, "desktop.json");
+        DesktopState state;
+        try { state = File.Exists(path) ? JsonSerializer.Deserialize<DesktopState>(File.ReadAllText(path)) ?? new() : new(); }
+        // A damaged file only costs the window size and similar, so start fresh.
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { state = new(); }
+        state.Path = path;
+        return state;
+    }
+
+    public void Save()
+    {
+        if (Path is null) return;
+        try { AtomicFile.WriteAllText(Path, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true })); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* The app works without it. */ }
+    }
+
+    public void Remember(string folder)
+    {
+        Folders.RemoveAll(f => string.Equals(f, folder, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal));
+        Folders.Insert(0, folder);
+        Save();
+    }
+}

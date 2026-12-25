@@ -1,0 +1,110 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:TauSharp.Desktop.ViewModels" xmlns:c="using:TauSharp.Desktop.Controls" xmlns:v="using:TauSharp.Desktop.Views"
+             x:Class="TauSharp.Desktop.Views.SidebarView" x:DataType="vm:MainViewModel" Background="{DynamicResource Rail}">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" x:Name="DragStrip" Height="44" Background="Transparent" WindowDecorationProperties.ElementRole="TitleBar">
+      <StackPanel x:Name="Brand" Orientation="Horizontal" Spacing="9" Margin="14,0,0,0" VerticalAlignment="Center">
+        <Image Source="/Assets/tausharp.png" Width="20" Height="20" />
+        <TextBlock Classes="strong" Text="TauSharp" VerticalAlignment="Center" />
+      </StackPanel>
+    </Border>
+
+    <StackPanel DockPanel.Dock="Top" Margin="8,4,8,8" Spacing="2">
+      <Button Classes="row" Command="{Binding NewCommand}" CommandParameter="{x:Null}">
+        <DockPanel><TextBlock DockPanel.Dock="Right" Classes="small muted" Text="Ctrl N" VerticalAlignment="Center" /><c:Icon NameKey="plus" Margin="2,0,10,0" /><TextBlock Text="New session" VerticalAlignment="Center" /></DockPanel>
+      </Button>
+      <Button Classes="row" Command="{Binding OpenPaletteCommand}">
+        <DockPanel><TextBlock DockPanel.Dock="Right" Classes="small muted" Text="Ctrl K" VerticalAlignment="Center" /><c:Icon NameKey="search" Margin="2,0,10,0" /><TextBlock Text="Search" VerticalAlignment="Center" /></DockPanel>
+      </Button>
+    </StackPanel>
+
+    <Border DockPanel.Dock="Bottom" Padding="8">
+      <Button Classes="row" Command="{Binding ShowSettingsCommand}">
+        <DockPanel>
+          <Border DockPanel.Dock="Right" Classes="tag" IsVisible="{Binding !HasProvider}"><TextBlock Text="Connect a model" /></Border>
+          <c:Icon NameKey="settings" Margin="2,0,10,0" /><TextBlock Text="Settings" VerticalAlignment="Center" />
+        </DockPanel>
+      </Button>
+    </Border>
+
+    <v:UpdateCard DockPanel.Dock="Bottom" Classes="aside" Margin="8,8,8,0" DataContext="{Binding Settings.Updates}" IsVisible="{Binding IsCardOpen}" x:DataType="vm:UpdateViewModel" />
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="8,4,8,16" Spacing="18">
+        <!-- Projects -->
+        <StackPanel Spacing="1">
+          <DockPanel Margin="10,0,0,2">
+            <Button DockPanel.Dock="Right" Classes="icon" Width="28" Height="28" MinHeight="28" Command="{Binding NameProjectCommand}" ToolTip.Tip="New project" AutomationProperties.Name="New project"><c:Icon NameKey="plus" Size="14" /></Button>
+            <TextBlock Classes="small muted strong" Text="Projects" VerticalAlignment="Center" />
+          </DockPanel>
+          <TextBox x:Name="ProjectName" Text="{Binding NewProjectName}" PlaceholderText="Project name" IsVisible="{Binding IsNamingProject}" Margin="2,0,2,4">
+            <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding CreateProjectCommand}" /><KeyBinding Gesture="Escape" Command="{Binding CancelProjectCommand}" /></TextBox.KeyBindings>
+          </TextBox>
+          <TextBlock Classes="small muted" Margin="10,0,8,0" TextWrapping="Wrap" Text="Several agents on one goal, with shared memory." IsVisible="{Binding !Projects.Count}" />
+          <ItemsControl ItemsSource="{Binding Projects}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ProjectRow">
+                <Button Classes="row" Classes.selected="{Binding IsSelected}" Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).OpenProjectCommand}" CommandParameter="{Binding}">
+                  <DockPanel>
+                    <Border DockPanel.Dock="Right" Classes="tag" IsVisible="{Binding Waiting}" Margin="4,0,0,0" ToolTip.Tip="Threads that wait for your answer"><TextBlock Text="{Binding Waiting}" /></Border>
+                    <c:WorkingMark DockPanel.Dock="Right" IsVisible="{Binding IsWorking}" Margin="6,0" />
+                    <c:Icon Classes="muted" NameKey="layers" Margin="2,0,10,0" />
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  </DockPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <!-- Folders with their sessions -->
+        <ItemsControl ItemsSource="{Binding Folders}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="16" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:FolderGroup">
+              <StackPanel Spacing="1">
+                <DockPanel Margin="10,0,0,2" ToolTip.Tip="{Binding Path}">
+                  <Button DockPanel.Dock="Right" Classes="icon" Width="28" Height="28" MinHeight="28" ToolTip.Tip="New session here" AutomationProperties.Name="New session in this folder"
+                          Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).NewCommand}" CommandParameter="{Binding Path}"><c:Icon NameKey="plus" Size="14" /></Button>
+                  <TextBlock Classes="small muted strong" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </DockPanel>
+                <ItemsControl ItemsSource="{Binding Rows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SessionRow">
+                      <Panel>
+                        <Button Classes="row" Classes.selected="{Binding IsSelected}" IsVisible="{Binding !IsRenaming}" ToolTip.Tip="{Binding Title}" ToolTip.ShowDelay="900"
+                                Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}">
+                          <Button.ContextMenu>
+                            <ContextMenu>
+                              <MenuItem Header="Rename" Click="OnRename" IsEnabled="{Binding Saved, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                              <MenuItem Header="Close" Click="OnClose" IsEnabled="{Binding IsOpen}" />
+                              <Separator />
+                              <MenuItem Header="Delete" Click="OnDelete" />
+                            </ContextMenu>
+                          </Button.ContextMenu>
+                          <DockPanel>
+                            <Border DockPanel.Dock="Right" Classes="tag" IsVisible="{Binding NeedsYou}" Margin="6,0,0,0"><TextBlock Text="Asks you" /></Border>
+                            <c:WorkingMark DockPanel.Dock="Right" IsVisible="{Binding IsRunning}" Margin="6,0,2,0" />
+                            <TextBlock DockPanel.Dock="Right" Classes="small muted" Text="{Binding When}" VerticalAlignment="Center" Margin="8,0,2,0">
+                              <TextBlock.IsVisible><MultiBinding Converter="{x:Static BoolConverters.And}"><Binding Path="!IsRunning" /><Binding Path="!NeedsYou" /></MultiBinding></TextBlock.IsVisible>
+                            </TextBlock>
+                            <Border Width="7" Height="7" Background="{DynamicResource Ink}" CornerRadius="4" Margin="0,0,7,0" VerticalAlignment="Center" IsVisible="{Binding IsUnread}" ToolTip.Tip="Finished since you last looked" />
+                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="2,0,0,0" />
+                          </DockPanel>
+                        </Button>
+                        <TextBox Text="{Binding Title, Mode=OneTime}" IsVisible="{Binding IsRenaming}" KeyDown="OnRenameKey" LostFocus="OnRenameLeft" PropertyChanged="OnRenameShown" />
+                      </Panel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Classes="row" Command="{Binding MoreCommand}" IsVisible="{Binding HiddenCount}"><TextBlock Classes="small muted" Text="{Binding HiddenCount, StringFormat='Show {0} more'}" Margin="2,0" VerticalAlignment="Center" /></Button>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Button Classes="row" Command="{Binding PickFolderCommand}"><StackPanel Orientation="Horizontal" Spacing="10"><c:Icon Classes="muted" NameKey="folder-open" Margin="2,0,0,0" /><TextBlock Classes="soft" Text="Open a folder" VerticalAlignment="Center" /></StackPanel></Button>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>
