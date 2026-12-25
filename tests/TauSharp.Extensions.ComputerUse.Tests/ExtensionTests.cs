@@ -197,15 +197,19 @@ public class ExtensionTests
     [Fact]
     public async Task A_model_that_writes_longer_than_it_looks_gets_one_larger_picture()
     {
-        ScreenReader.WritesLongerThanItLooks["faux/faux-1"] = true;
+        const string model = "faux/faux-1";
         var desktop = new FakeDesktop();
-        await using var h = await Start(desktop, new() { Mode = ComputerUseMode.Control, VisionModel = "faux/faux-1" });
-        h.Model.Call("screen", new() { ["question"] = "Where is the red square?" }).ReplyWithRed()
-            .Call("computer", new() { ["action"] = "move", ["target"] = "the red square" }).ReplyWithRed().Reply("ok");
+        await using var h = await Start(desktop, new() { Mode = ComputerUseMode.Control, VisionModel = model });
+        // Set before each request, because a slow build server is measured as well.
+        ScreenReader.WritesLongerThanItLooks[model] = true;
+        h.Model.Call("screen", new() { ["question"] = "Where is the red square?" }).ReplyWithRed().Reply("ok");
+        await h.AskAsync("look");
+        ScreenReader.WritesLongerThanItLooks[model] = true;
+        h.Model.Call("computer", new() { ["action"] = "move", ["target"] = "the red square" }).ReplyWithRed().Reply("ok");
         await h.AskAsync("go");
         Assert.All(Results(h), r => Assert.False(r.IsError, r.Content.PlainText()));
         var requests = h.Model.Requests.ToArray();
-        Assert.Equal([(2400, 1350), (2400, 1350)], new[] { requests[1], requests[3] }.Select(Pictures.SizeOf));
+        Assert.Equal([(2400, 1350), (2400, 1350)], new[] { requests[1], requests[4] }.Select(Pictures.SizeOf));
         var to = desktop.Log.Last()[5..].Split(',').Select(int.Parse).ToArray();
         Assert.InRange(to[0], 1544, 1556); Assert.InRange(to[1], 344, 356);
     }
