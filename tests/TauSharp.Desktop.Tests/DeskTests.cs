@@ -249,7 +249,7 @@ public sealed class DeskTests
         };
         for (var i = 0; i < 12; i++) d.Model.Reply((messages, _) => Next(messages));
 
-        d.Window.KeyPressQwerty(PhysicalKey.N, RawInputModifiers.Control | RawInputModifiers.Shift);
+        d.Window.KeyPressQwerty(PhysicalKey.N, (OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control) | RawInputModifiers.Shift);
         await d.Until(() => d.Main.Session is { IsConversation: true, IsOpening: false }, "the conversation");
         Assert.Empty(d.Main.Folders);
         await d.ShotAsync("conversation-new");

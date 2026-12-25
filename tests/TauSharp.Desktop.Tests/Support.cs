@@ -107,7 +107,7 @@ public sealed class Desk : IAsyncDisposable
 /// <summary>Answers like LM Studio.</summary>
 public sealed class LocalServer : IDisposable
 {
-    private readonly HttpListener _listener = new();
+    private readonly HttpListener _listener;
     public string Url { get; }
 
     public LocalServer()
@@ -115,7 +115,8 @@ public sealed class LocalServer : IDisposable
         for (; ; )
         {
             Url = $"http://127.0.0.1:{Random.Shared.Next(20000, 60000)}";
-            _listener.Prefixes.Clear();
+            // A listener that could not start is disposed.
+            _listener = new();
             _listener.Prefixes.Add(Url + "/");
             try { _listener.Start(); break; } catch (HttpListenerException) { /* The port is taken. */ }
         }
