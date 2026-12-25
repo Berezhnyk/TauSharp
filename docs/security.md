@@ -1,0 +1,22 @@
+# Security
+
+The agent runs commands and changes files with your permissions, and **does not ask first**. Text in files, web pages and command output can mislead a model into doing harm. Only the limits of your user account, container or virtual machine hold it back.
+
+- For work with untrusted content or without supervision, run TauSharp in a container or virtual machine with only the files and credentials it needs.
+- Use version control, and look at changes before you publish them.
+- Extensions and packages run inside TauSharp with the same permissions. Install only what you trust.
+- `--tools read,grep,find,ls` gives an agent that can only read. The example extensions `permission-gate.cs` and `protected-paths.cs` ask or refuse in some cases. They catch mistakes, not a determined attack.
+
+## Project trust
+
+A repository can contain settings and extensions for TauSharp, and extensions are programs. They are only loaded when you trust the directory. This concerns `.tausharp/` with `settings.json`, `mcp.json`, `extensions`, `skills`, `prompts`, `themes`, `SYSTEM.md` and `APPEND_SYSTEM.md`, and `.agents/skills`.
+
+The first start in such a directory asks. `/trust` changes the answer, which is saved in `trust.json` and also holds for directories below. Without a terminal, nothing is loaded unless you decided earlier, use `--approve`, or set `defaultProjectTrust` to `always`.
+
+`AGENTS.md` and `CLAUDE.md` are read without trust, because they are only text for the model. `--no-context-files` leaves them out. Trust says nothing about what the agent may do later.
+
+## Data
+
+Prompts, files the agent reads and command output go to the provider of the chosen model. At the start, TauSharp asks GitHub whether there is a new version; `--offline`, `TAUSHARP_SKIP_VERSION_CHECK=1` or the setting `updates.check` stops that. The desktop app also asks every few hours while it is open. Updates come from [GitHub](https://github.com/Berezhnyk/TauSharp/releases) over HTTPS and are checked against the checksum GitHub lists; they have no signature of their own. There is no telemetry.
+
+Credentials are in `~/.tausharp/agent/auth.json`, readable only by you but not encrypted. Session files contain everything the agent saw.

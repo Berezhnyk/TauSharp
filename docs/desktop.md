@@ -1,0 +1,70 @@
+# Desktop app
+
+`tausharp-desktop` is a window on the same agent as the `tausharp` command. Both use the same sessions, settings, sign-ins and extensions, so you can start in one and continue in the other. A release archive holds both programs. It runs on Windows, macOS and Linux.
+
+```sh
+tausharp-desktop path/to/folder
+```
+
+Without a folder, the app starts with your earlier sessions. From the source code, run `dotnet run --project src/TauSharp.Desktop`.
+
+## Sessions
+
+The sidebar lists sessions by folder. Several can be open and run at the same time. The yellow **Asks you** label marks a session that waits for an answer.
+
+- While the agent works, **Enter** sends a message that reaches it before its next step, and **Alt+Enter** sends one for when it is done. **Take back** returns waiting messages to the message box.
+- `/` lists commands, `@` lists files, and `!` runs a shell command yourself. Paste or drop images and files into the message box.
+- Point at one of your messages and use its arrow button to edit it and try again, or to copy the conversation up to there into a new session.
+- The side panel shows the files that the session changed, its context use, tokens and cost. The cost is what the provider reports, or an estimate from list prices where it reports none; the panel says which.
+
+## Projects
+
+Open or create a [project](projects.md) in the sidebar. The conversation is with the coordinator. The side panel shows the threads, their questions to you, and the project's rules, memory, files and schedule. **Usage** adds up the conversation and all threads.
+
+Threads are grouped by state, so working, failed, interrupted, stopped and finished ones are easy to tell apart. Open a thread to see how long it has worked, the command or tool that runs now, and its latest steps. After two minutes without anything new, the thread says so: the command may just take long, or it may wait for something, such as a window to be closed. **Stop** ends it and keeps the work, and **Continue** starts it again.
+
+## Settings
+
+Settings has providers and sign-in, the default provider and model for new sessions, appearance, extensions and shortcuts. Everything except the look of the app is stored in the [shared settings](settings.md). Theme, text size, window size and open folders are in `desktop.json` in the agent directory.
+
+### Local models
+
+**Providers** lists LM Studio, Ollama, llama.cpp and any other OpenAI-compatible server under **Local models**, and says which of them run now. Press **Connect** and confirm the address; most servers need no key. Load a model in the server, press **Check again**, and choose it like any other model. If the group is missing, turn on the **Local models** extension.
+
+### Computer use
+
+**Computer use** sets what new conversations may do with your screen, mouse and keyboard, and which model reads the screen. While a conversation may use them, a line above its message box says so, with a button that turns it off. See [Computer use](computer-use.md).
+
+## Updates
+
+When a newer [release](https://github.com/Berezhnyk/TauSharp/releases) exists, a card appears above **Settings**. **Update and restart** downloads it, closes the app, replaces the files and opens the app again. You can keep working during the download. If an agent still works or a message is not sent yet, the update waits, or restarts at once when you say so. Your sessions are saved and stay in the sidebar.
+
+**Settings > Updates** shows the installed version and what is new, looks for updates when you ask, and turns the automatic check off.
+
+The app and the `tausharp` command share one folder and are updated together, so close `tausharp` in your terminals first. An app that was built from source, or that may not write to its own folder, does not update itself. `tausharp update` does the same [in the terminal](cli.md#tausharp-update).
+
+## Shortcuts
+
+`Ctrl` is `Cmd` on macOS, except for `Ctrl+Tab`.
+
+| Keys | Action |
+|---|---|
+| Ctrl+K | Search sessions and commands |
+| Ctrl+N | New session |
+| Ctrl+O | Open a folder |
+| Ctrl+Tab | Next open session |
+| Ctrl+B | Show or hide the sidebar |
+| Ctrl+J | Show or hide the side panel |
+| Ctrl+M | Choose a model |
+| Ctrl+T | Next thinking level |
+| Ctrl+, | Settings |
+| F11 | Full screen on or off |
+| Shift+Enter | New line |
+| Esc | Stop the agent |
+
+The app does not read `keybindings.json`.
+
+## Limits
+
+- What an extension draws itself in the terminal, such as an overlay or its own editor, does not show in the app. That includes the model manager of [llama.cpp](llama-cpp.md), `/llama`; use it in the terminal. Questions, notices, status and text widgets of extensions do show.
+- The macOS archive holds a plain program, not an app bundle.

@@ -1,0 +1,18 @@
+# Changelog
+
+## 0.1.0
+
+First version: a port of [pi](https://github.com/earendil-works/pi) to C# and .NET 11.
+
+- Terminal interface, `--print`, JSON and RPC modes, HTML export
+- Sessions in pi's file format, with branches, summaries and compaction
+- 42 providers, image and decision models, prompt cache warming
+- Extensions in C#, as source files or assemblies; skills, prompt templates, themes; packages from NuGet, npm and git
+- Built-in extensions: MCP, codemode, tool search, local models (LM Studio, Ollama and others), llama.cpp, projects, computer use
+- Updates from GitHub releases, in the desktop app and with `tausharp update`
+
+Different from pi:
+
+- pi's TypeScript extensions do not run. Its skills, prompt templates, themes, `models.json`, `mcp.json` and session files do.
+- Account sign-in is built in for OpenRouter and ChatGPT. Others need your own client id in `models.json`.
+- Not included: the Radius gateway, sign-in with Google AI Ultra, Anthropic workload identity, WebSocket transport, and model lists from pi's server
