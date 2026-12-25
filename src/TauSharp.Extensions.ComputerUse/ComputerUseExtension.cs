@@ -212,7 +212,15 @@ public sealed class ComputerUseExtension : IExtension
         var reading = await reader.LookAsync(frame, question, active, doing => call.OnUpdate(ToolResult.Text($"{reader.Model.Name} {doing}")), ct);
         about.Append("\n\n").Append(reading.Text);
         if (reading.Findings.Count > 0) about.Append("\n\nPositions (x, y):");
-        foreach (var finding in reading.Findings) { var (x, y) = machine.FromCapture(area, finding.Center); about.Append($"\n{x}, {y}  {finding.Label}"); }
+        foreach (var finding in reading.Findings)
+        {
+            var (x, y) = machine.FromCapture(area, finding.Center);
+            about.Append($"\n{x}, {y}  {finding.Label}");
+            // The edges matter for areas, for example to draw in one.
+            var (left, top) = machine.FromCapture(area, new(finding.Center.X - finding.Size.X / 2, finding.Center.Y - finding.Size.Y / 2));
+            var (right, bottom) = machine.FromCapture(area, new(finding.Center.X + finding.Size.X / 2, finding.Center.Y + finding.Size.Y / 2));
+            if (right - left >= 100 && bottom - top >= 100) about.Append($" (from {left}, {top} to {right}, {bottom})");
+        }
         return new() { Content = [new TextContent(about.ToString())], Usage = reading.Usage };
 
         void AppendRange()

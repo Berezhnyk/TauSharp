@@ -125,9 +125,13 @@ sealed unsafe partial class WindowsDesktop : IDesktop
     public void Move(int x, int y)
     {
         using var _ = new PhysicalPixels();
-        // SetCursorPos is exact; the event after it makes programs notice that the mouse has moved.
-        if (!SetCursorPos(x, y)) throw new InvalidOperationException(Blocked);
-        Send(MouseEvent(0x0001));
+        // Programs that read the pointer's own messages, such as the Paint of Windows 11, see no movement when only the cursor is set.
+        // So this sends movements as a mouse does. Windows wants them as 65536ths of all displays together, rounded up to hit the pixel.
+        int left = GetSystemMetrics(76), top = GetSystemMetrics(77), width = Math.Max(1, GetSystemMetrics(78)), height = Math.Max(1, GetSystemMetrics(79));
+        static int Part(int at, int size) => (int)(((long)at * 65536 + size - 1) / size);
+        const uint moveAbsoluteOnAllDisplays = 0x0001 | 0x8000 | 0x4000;
+        Send(new Input { Type = 0, Mouse = new() { X = Part(x - left, width), Y = Part(y - top, height), Flags = moveAbsoluteOnAllDisplays } });
+        if (GetCursorPos(out var now) && (now.X != x || now.Y != y) && !SetCursorPos(x, y)) throw new InvalidOperationException(Blocked);
     }
 
     public void Button(MouseButton button, bool down)

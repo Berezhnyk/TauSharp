@@ -55,6 +55,52 @@ public class DesktopTests
         finally { program.Kill(true); }
     }
 
+    /// <summary>Newer programs, such as the Paint of Windows 11, read the messages of the pointer instead of those of the mouse.</summary>
+    [Fact]
+    public async Task A_drawn_line_reaches_a_Windows_program_that_reads_the_pointer()
+    {
+        if (!OperatingSystem.IsWindows() || !OnBuildServer) Assert.Skip("Moves the mouse, so it only runs on the Windows build server");
+        using var dir = new TempDir();
+        var script = dir.Write("pointer.ps1", $$"""
+            Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition @'
+            using System; using System.IO; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Windows.Forms;
+            public class PointerForm : Form {
+                [DllImport("user32")] public static extern bool EnableMouseInPointer(bool on);
+                List<string> points = new List<string>(); bool down;
+                protected override void WndProc(ref Message m) {
+                    if (m.Msg >= 0x245 && m.Msg <= 0x247) {
+                        long at = m.LParam.ToInt64();
+                        if (m.Msg == 0x246) { down = true; points.Clear(); }
+                        if (down) points.Add((short)(at & 0xFFFF) + "," + (short)(at >> 16 & 0xFFFF));
+                        if (m.Msg == 0x247 && down) { down = false; File.WriteAllLines(@"{{dir["points"]}}.new", points.ToArray()); File.Move(@"{{dir["points"]}}.new", @"{{dir["points"]}}"); }
+                        return;
+                    }
+                    base.WndProc(ref m);
+                }
+            }
+            '@
+            [PointerForm]::EnableMouseInPointer($true) | Out-Null
+            $form = New-Object PointerForm
+            $form.Text = 'Pointer test'; $form.TopMost = $true; $form.StartPosition = 'Manual'; $form.Location = '200,150'; $form.ClientSize = '600,400'
+            [Windows.Forms.Application]::Run($form)
+            """);
+        using var program = Process.Start("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-STA", "-File", script]);
+        try
+        {
+            using var computer = new Computer(Desktops.Open);
+            for (var i = 0; computer.Desktop.GetWindows().All(w => w.Title != "Pointer test"); i++) { Assert.True(i < 150, "The test window did not appear"); await Task.Delay(200); }
+            await Task.Delay(500);
+            await computer.DragAsync([(300, 300), (500, 300), (500, 450)], [], careful: false, CancellationToken.None);
+            for (var i = 0; !File.Exists(dir["points"]) && i < 50; i++) await Task.Delay(100);
+            Assert.True(File.Exists(dir["points"]), "The program saw no pointer");
+            var points = File.ReadAllLines(dir["points"]);
+            Assert.True(points.Distinct().Count() >= 8, "The program saw only " + string.Join("  ", points));
+            Assert.Equal(("300,300", "500,450"), (points[0], points[^1]));
+            Assert.Contains("500,300", points);
+        }
+        finally { program.Kill(true); }
+    }
+
     [Theory]
     [InlineData(true)] [InlineData(false)]
     public async Task The_highlight_is_visible_but_not_in_screenshots(bool canExclude)

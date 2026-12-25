@@ -7,6 +7,8 @@
 - Computer use: many clicks, keys and drawn lines in one step, with a look at the result at the end. The agent can also open programs and bring windows to the front
 - Computer use on Windows: the frame, its label and the ring around the pointer are larger, clicks stay visible for a moment, and the frame is around the window that the agent uses
 - Computer use: models that see the screen themselves get a sharper picture of very wide screens, and state positions in the picture that they see
+- Computer use on Windows: lines and drags work in programs that ignored them, such as the Paint of Windows 11
+- Computer use: fewer requests to the vision model when writing takes it longer than looking, and answers with the edges of large areas
 - An installer for Windows, `tausharp-<version>-win-x64-setup.exe`: start menu, `PATH`, and removal in the Windows settings. An installed app still updates itself
 
 ## 0.1.2

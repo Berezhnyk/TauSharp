@@ -195,6 +195,31 @@ public class ExtensionTests
     }
 
     [Fact]
+    public async Task A_model_that_writes_longer_than_it_looks_gets_one_larger_picture()
+    {
+        ScreenReader.WritesLongerThanItLooks["faux/faux-1"] = true;
+        var desktop = new FakeDesktop();
+        await using var h = await Start(desktop, new() { Mode = ComputerUseMode.Control, VisionModel = "faux/faux-1" });
+        h.Model.Call("screen", new() { ["question"] = "Where is the red square?" }).ReplyWithRed()
+            .Call("computer", new() { ["action"] = "move", ["target"] = "the red square" }).ReplyWithRed().Reply("ok");
+        await h.AskAsync("go");
+        Assert.All(Results(h), r => Assert.False(r.IsError, r.Content.PlainText()));
+        var requests = h.Model.Requests.ToArray();
+        Assert.Equal([(2400, 1350), (2400, 1350)], new[] { requests[1], requests[3] }.Select(Pictures.SizeOf));
+        var to = desktop.Log.Last()[5..].Split(',').Select(int.Parse).ToArray();
+        Assert.InRange(to[0], 1544, 1556); Assert.InRange(to[1], 344, 356);
+    }
+
+    [Fact]
+    public async Task States_the_edges_of_a_large_area()
+    {
+        await using var h = await Start(new FakeDesktop(), new() { Mode = ComputerUseMode.Look, VisionModel = LocalModel, OverviewSize = 0 });
+        h.Model.Call("screen", new() { ["question"] = "Where is the canvas?" }).Reply("""In the middle. {"bbox_2d": [250, 250, 750, 500], "label": "canvas"}""").Reply("ok");
+        await h.AskAsync("look");
+        Assert.Contains("640, 270  canvas (from 320, 180 to 960, 360)", Last(h));
+    }
+
+    [Fact]
     public async Task A_missing_vision_model_never_sends_the_picture_elsewhere()
     {
         var desktop = new FakeDesktop();

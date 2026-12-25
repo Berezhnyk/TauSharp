@@ -45,6 +45,8 @@ Large pictures cost a local model a lot of time, so it gets as little as it need
 
 If the small version is not enough to find something, the model gets the large picture. The agent can also look at a single window, which leaves out everything else on the screen. `overviewSize` sets the size of the small version; `0` always sends the whole picture at `imageSize`.
 
+TauSharp measures where the time goes. With a fast graphics card, or a model that thinks before every answer, writing takes longer than looking. Then the model gets one larger picture instead of two small ones, up to one and a half times `imageSize`. A vision model that does not think, such as Qwen3-VL Instruct, answers fastest.
+
 To click, a model must know where things are, and many vision models only describe. After you choose one, TauSharp shows it a test picture and tells you whether it finds things. The Qwen VL models are trained for this. The test also finds out how the model counts positions, which differs between models.
 
 ## Settings
