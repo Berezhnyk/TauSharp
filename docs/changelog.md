@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Desktop app: drag the edge of the sidebar or the side panel to change its width. Double-click the edge to reset it
+- An installer for Windows, `tausharp-<version>-win-x64-setup.exe`: start menu, `PATH`, and removal in the Windows settings. An installed app still updates itself
 
 ## 0.1.2
 
