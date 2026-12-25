@@ -50,6 +50,8 @@ public sealed partial class ProjectRow : ObservableObject
     [ObservableProperty] public partial string Name { get; set; } = "";
     [ObservableProperty] public partial int Waiting { get; set; }
     [ObservableProperty] public partial bool IsWorking { get; set; }
+    /// <summary>The coordinator itself asks something, for example because a message from elsewhere woke it.</summary>
+    [ObservableProperty] public partial bool NeedsYou { get; set; }
     [ObservableProperty] public partial bool IsSelected { get; set; }
 }
 
@@ -68,6 +70,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public MainViewModel(IHarness harness, DesktopState state)
     {
         (_harness, State) = (harness, state);
+        Conversations = new(harness.Conversations.FilesDirectory);
         Settings = new(harness, state);
         Settings.Updates.Interruption = Interruption;
         Settings.UrlRequested += u => UrlRequested?.Invoke(u);
@@ -87,6 +90,10 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public DesktopState State { get; }
     public SettingsViewModel Settings { get; }
     public ObservableCollection<FolderGroup> Folders { get; } = [];
+    /// <summary>Sessions that were started without a folder.</summary>
+    public FolderGroup Conversations { get; }
+    /// <summary>All sessions in the sidebar.</summary>
+    public IEnumerable<SessionRow> AllRows => Conversations.All.Concat(Folders.SelectMany(f => f.All));
     public ObservableCollection<ProjectRow> Projects { get; } = [];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSession), nameof(IsStart), nameof(WindowTitle))] public partial SessionViewModel? Session { get; private set; }
     [ObservableProperty] public partial ProjectViewModel? Project { get; private set; }
@@ -155,13 +162,14 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     private void Arrange(IReadOnlyList<SavedSession> saved)
     {
-        var rows = Folders.SelectMany(f => f.All).ToList();
+        var rows = AllRows.ToList();
         var coordinators = State.Coordinators.Values.ToHashSet();
-        var folders = saved.Select(s => s.Cwd).Concat(_open.Select(s => s.Cwd)).Concat(State.Folders).Distinct().ToList();
+        var folders = saved.Select(s => s.Cwd).Concat(_open.Select(s => s.Cwd)).Concat(State.Folders).Append(Conversations.Path).Distinct().ToList();
         var next = new List<(FolderGroup Group, DateTimeOffset Latest)>();
         foreach (var folder in folders)
         {
-            var group = Folders.FirstOrDefault(f => f.Path == folder) ?? new FolderGroup(folder);
+            var outside = folder == Conversations.Path;
+            var group = outside ? Conversations : Folders.FirstOrDefault(f => f.Path == folder) ?? new FolderGroup(folder);
             var all = new List<SessionRow>();
             foreach (var s in _open.Where(o => o.Cwd == folder && !_coordinators.ContainsValue(o) && !saved.Any(x => x.File == o.File)).Reverse())
                 all.Add(rows.FirstOrDefault(r => r.Open == s) ?? Track(new SessionRow { Cwd = folder, Title = s.Title, When = "", Open = s }));
@@ -176,10 +184,11 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
                 all.Add(row);
             }
             // A folder whose sessions are gone stays only while the user has it open or picked it.
-            if (all.Count == 0 && !State.Folders.Contains(folder)) continue;
+            if (all.Count == 0 && !outside && !State.Folders.Contains(folder)) continue;
             group.All.Clear();
             group.All.AddRange(all);
             group.Apply();
+            if (outside) continue;
             next.Add((group, all.Any(r => r.Saved is null) ? DateTimeOffset.MaxValue : all.FirstOrDefault()?.Saved?.UpdatedAt ?? DateTimeOffset.MinValue));
         }
         var sorted = next.OrderByDescending(n => n.Latest).Select(n => n.Group).ToList();
@@ -203,7 +212,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     private void MarkSelected()
     {
-        foreach (var r in Folders.SelectMany(f => f.All)) { r.IsSelected = r.Open is not null && r.Open == Session && !IsSettings; if (r.IsSelected) r.IsUnread = false; }
+        foreach (var r in AllRows) { r.IsSelected = r.Open is not null && r.Open == Session && !IsSettings; if (r.IsSelected) r.IsUnread = false; }
         foreach (var p in Projects) p.IsSelected = Session is not null && _coordinators.GetValueOrDefault(p.Id) == Session && !IsSettings;
     }
     partial void OnIsSettingsChanged(bool value) => MarkSelected();
@@ -218,11 +227,25 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
             {
                 if (Projects.FirstOrDefault(r => r.Id == p.Id) is not { } row) Projects.Add(row = new() { Id = p.Id });
                 var threads = p.ListThreads();
-                (row.Name, row.Waiting, row.IsWorking) = (p.Project.Name, threads.Count(t => t.State == TauSharp.Projects.ThreadState.WaitingOnYou), threads.Any(t => t.State == TauSharp.Projects.ThreadState.Working));
+                var coordinator = _coordinators.GetValueOrDefault(p.Id);
+                (row.Name, row.Waiting, row.NeedsYou) = (p.Project.Name, threads.Count(t => t.State == TauSharp.Projects.ThreadState.WaitingOnYou), coordinator?.NeedsYou == true);
+                row.IsWorking = coordinator?.IsRunning == true || threads.Any(t => t.State == TauSharp.Projects.ThreadState.Working);
+                if (coordinator is null && HasProvider && !p.Project.Paused && p.ReadEvents().Select(e => e.Event).LastOrDefault(e => e.Type == TauSharp.Projects.EventTypes.FromOutside) is { } mail && IsWaiting(p.Id, mail.At)) _ = OpenProjectAsync(row, false);
             }
+            if (!HasProvider) return;
+            foreach (var c in _harness.Conversations.List())
+                if (_harness.Conversations.ReadMail(c.Id) is [.., var last] && IsWaiting(c.Id, last.Mail.At) && AllRows.FirstOrDefault(r => r.Saved?.File == c.SessionFile) is { Open: null } closed) _ = OpenAsync(closed, false);
         }
         catch (Exception e) when (e is IOException or TauSharp.Projects.ProjectException or System.Text.Json.JsonException) { /* Being written; the next tick reads again. */ }
     }
+
+    private readonly HashSet<(string Id, DateTimeOffset At)> _woken = [];
+
+    /// <summary>
+    /// Whether a message found nobody to take it. A conversation that is open in another program takes its messages
+    /// at once, so one that lies for a while means that it is closed. Each message opens it at most once.
+    /// </summary>
+    private bool IsWaiting(string id, DateTimeOffset at) => DateTimeOffset.UtcNow - at > TimeSpan.FromSeconds(4) && _woken.Add((id, at));
 
     // ---- Opening ----
 
@@ -233,7 +256,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         s.Saved += () => _ = LoadAsync();
         s.Settled += x =>
         {
-            if (x != Session) foreach (var r in Folders.SelectMany(f => f.All).Where(r => r.Open == x)) r.IsUnread = true;
+            if (x != Session) foreach (var r in AllRows.Where(r => r.Open == x)) r.IsUnread = true;
             AttentionRequested?.Invoke(x, "is done");
         };
         s.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(s.NeedsYou) && s.NeedsYou) AttentionRequested?.Invoke(s, "has a question for you"); };
@@ -251,9 +274,10 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     public async Task NewSessionAsync(string cwd)
     {
-        State.Remember(cwd);
+        if (cwd == Conversations.Path) Directory.CreateDirectory(cwd);
+        else State.Remember(cwd);
         // One empty session per folder is enough.
-        var s = _open.FirstOrDefault(o => o.Cwd == cwd && o.IsNew && !_sides.ContainsKey(o)) ?? Add(cwd, null, "New session");
+        var s = _open.FirstOrDefault(o => o.Cwd == cwd && o.IsNew && !_sides.ContainsKey(o)) ?? Add(cwd, null, cwd == Conversations.Path ? "New conversation" : "New session");
         Show(s);
         _ = LoadAsync();
         await s.OpenAsync();
@@ -262,37 +286,46 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     [RelayCommand]
     private Task New(string? cwd)
     {
-        cwd ??= Session?.Cwd ?? Folders.FirstOrDefault()?.Path;
+        cwd ??= CurrentFolder;
         if (cwd is null || !Directory.Exists(cwd)) { PickFolderRequested?.Invoke(); return Task.CompletedTask; }
         return NewSessionAsync(cwd);
     }
 
+    /// <summary>The folder that new sessions and projects start in.</summary>
+    private string? CurrentFolder => Session is { IsConversation: false } s ? s.Cwd : Folders.FirstOrDefault()?.Path;
+
+    [RelayCommand] private Task NewConversation() => NewSessionAsync(Conversations.Path);
+
     [RelayCommand] private void PickFolder() => PickFolderRequested?.Invoke();
 
     [RelayCommand]
-    private async Task Open(SessionRow row)
+    private Task Open(SessionRow row) => OpenAsync(row, true);
+
+    /// <param name="show">False opens it in the background, to take a message.</param>
+    private async Task OpenAsync(SessionRow row, bool show)
     {
         if (row.Open is null)
         {
             row.Open = Add(row.Cwd, row.Saved!.File, row.Title);
             Track(row);
         }
-        Show(row.Open);
+        if (show) Show(row.Open);
         await row.Open.OpenAsync();
     }
 
     [RelayCommand]
-    private async Task OpenProject(ProjectRow row)
+    private Task OpenProject(ProjectRow row) => OpenProjectAsync(row, true);
+
+    private async Task OpenProjectAsync(ProjectRow row, bool show)
     {
-        if (_coordinators.TryGetValue(row.Id, out var known)) { Show(known); return; }
+        if (_coordinators.TryGetValue(row.Id, out var known)) { if (show) Show(known); return; }
         if (_harness.Projects.Find(row.Id) is not { } store) return;
         var file = State.Coordinators.GetValueOrDefault(row.Id) is { } f && File.Exists(f) ? f : null;
         var s = Add(store.Project.Directories.FirstOrDefault(Directory.Exists) ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), file, store.Project.Name, store.Project.Name);
         _coordinators[row.Id] = s;
         var side = _sides[s] = new(store, s);
         side.ThreadOpened += () => PanelOpen = true;
-        PanelOpen = true;
-        Show(s);
+        if (show) { PanelOpen = true; Show(s); }
         await s.OpenAsync();
         // A saved coordinator session opens its project by itself.
         if (file is null && s.Conversation is { } c) await s.RunAsync(() => c.SubmitAsync($"/project open {store.Project.Name}", [], TauSharp.Extensibility.MessageDelivery.Steer));
@@ -307,7 +340,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     private async Task CreateProject()
     {
         if (NewProjectName.Trim() is not { Length: > 0 } name) return;
-        var cwd = Session?.Cwd ?? Folders.FirstOrDefault()?.Path;
+        var cwd = CurrentFolder;
         if (cwd is null) { PickFolderRequested?.Invoke(); return; }
         try
         {
@@ -403,7 +436,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     private static readonly Command[] Commands =
     [
-        new("new", "plus", "Start a new session in this folder", (m, s, a) => _ = m.NewSessionAsync(s.Cwd)),
+        new("new", "plus", "Start a new session here", (m, s, a) => _ = m.NewSessionAsync(s.Cwd)),
         new("resume", "history", "Find an earlier session", (m, _, _) => m.OpenPalette()),
         new("model", "cpu", "Choose a model", (m, s, q) => m.OpenModels(q)),
         new("login", "log-in", "Connect a provider", (m, _, _) => _ = m.ShowProviders()),
@@ -445,8 +478,10 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     [RelayCommand] public void OpenPalette() => OpenPalette("Search sessions and commands",
     [
         .. Commands.Where(_ => Session?.Conversation is not null).Select(c => new PaletteItem(c.Description, "/" + c.Name, c.Icon, "Commands", () => { c.Run(this, Session!, ""); return Task.CompletedTask; })),
+        new("Start a conversation without a folder", null, "message-square", "Commands", NewConversation),
         new("Open a folder", null, "folder-open", "Commands", () => { PickFolderRequested?.Invoke(); return Task.CompletedTask; }),
         .. Projects.Select(p => new PaletteItem(p.Name, "Project", "layers", "Projects", () => OpenProject(p))),
+        .. Conversations.All.Select(r => new PaletteItem(r.Title, "Conversation", "message-square", "Sessions", () => Open(r))),
         .. Folders.SelectMany(f => f.All.Select(r => new PaletteItem(r.Title, f.Name, "message-square", "Sessions", () => Open(r)))),
     ]);
 

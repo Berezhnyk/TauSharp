@@ -59,14 +59,14 @@ internal sealed class RunningProject
     public Conversation Owner { get; }
 
     /// <summary>Opens a project for a conversation. Returns null when another process has it open.</summary>
-    public static async Task<RunningProject?> OpenAsync(ProjectStore store, ProjectCatalog catalog, Conversation owner, IExtensionApi tau, IExtensionContext context)
+    public static async Task<RunningProject?> OpenAsync(ProjectStore store, ProjectCatalog catalog, ConversationDirectory conversations, Conversation owner, IExtensionApi tau, IExtensionContext context)
     {
         await Gate.WaitAsync();
         try
         {
             if (Open.TryGetValue(store.Root, out var running))
                 return running.Owner == owner ? running : throw new ProjectException($"\"{store.Project.Name}\" is open in another conversation.");
-            var sessions = new InProcessSessions(store);
+            var sessions = new InProcessSessions(store, catalog, conversations);
             sessions.Use(tau, context);
             var host = await ProjectHost.OpenAsync(store, new HostOptions { Sessions = sessions, Catalog = catalog, PullRequests = new GitHubCli(), OnError = sessions.ReportError });
             if (host is null) return null;

@@ -258,16 +258,6 @@ public sealed class ProjectHost : IAsyncDisposable
     /// <summary>Applies new settings to waiting threads.</summary>
     public Task SettingsChangedAsync() => On(() => { Pump(); return Task.CompletedTask; });
 
-    /// <summary>Leaves a message for another project. The caller is responsible for the person's consent.</summary>
-    public void MessageProject(ProjectStore target, string text)
-    {
-        if (!Store.Project.Settings.AllowProjectMessages) throw new ProjectException("Messages between projects are turned off for this project.");
-        if (!target.Project.Settings.AllowProjectMessages) throw new ProjectException($"\"{target.Project.Name}\" does not accept messages from other projects.");
-        if (target.Root == Store.Root) throw new ProjectException("That is this project.");
-        if (string.IsNullOrWhiteSpace(text)) throw new ProjectException("The message is empty.");
-        target.AppendEvent(new ProjectEvent { Type = EventTypes.FromProject, FromProject = Store.Project.Name, Text = text });
-    }
-
     /// <summary>Connects the coordinating conversation. Messages that arrived in between are delivered then.</summary>
     public IDisposable Attach(ICoordinatorSink sink)
     {
@@ -621,14 +611,14 @@ public sealed class ProjectHost : IAsyncDisposable
 
     // Messages
 
-    private PendingMessage NewMessage(Author from, string? name, string text) =>
-        new(Guid.NewGuid().ToString("N")[..12], from, name, text, _options.Time.GetUtcNow());
+    private PendingMessage NewMessage(Author from, string? name, string text, string? replyTo = null) =>
+        new(Guid.NewGuid().ToString("N")[..12], from, name, text, _options.Time.GetUtcNow(), replyTo);
 
-    private void Queue(int id, Author from, string? name, string text, bool clearQuestions)
+    private void Queue(int id, Author from, string? name, string text, bool clearQuestions, string? replyTo = null)
     {
         Store.UpdateThread(id, t => t with
         {
-            Pending = [.. t.Pending, NewMessage(from, name, text)],
+            Pending = [.. t.Pending, NewMessage(from, name, text, replyTo)],
             Decisions = clearQuestions ? [.. t.Decisions.Where(d => d.Kind == DecisionKind.Prompt)] : t.Decisions,
             State = _live.GetValueOrDefault(id) is { Busy: true } ? t.State : ThreadState.Queued,
         });
@@ -685,9 +675,14 @@ public sealed class ProjectHost : IAsyncDisposable
                 Queue(to, Author.Thread, from.Label, e.Text ?? "", clearQuestions: false);
                 Pump();
                 break;
-            case EventTypes.FromProject:
-                if (Store.Project.Settings.AllowProjectMessages)
-                    Store.AddToInbox(new(Text.Envelope("project_event", e.Text ?? "", ("type", "project_message"), ("project", e.FromProject)), true));
+            case EventTypes.FromOutside when Store.Project.Settings.AllowProjectMessages:
+                Store.UpdateProject(p => p.With(p.Contacts.Received(e.From, e.Hops)));
+                if (e.ToThread is { } target && Store.TryGetThread(target) is { State: not ThreadState.Suggested })
+                {
+                    Queue(target, Author.Outside, e.FromName, e.Text ?? "", clearQuestions: false, replyTo: e.From);
+                    Pump();
+                }
+                else Store.AddToInbox(new(Text.Envelope("project_event", e.Text ?? "", ("type", "outside_message"), ("from", e.FromName), ("reply_to", e.From)), true));
                 break;
         }
     }

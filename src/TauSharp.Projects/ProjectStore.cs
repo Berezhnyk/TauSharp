@@ -374,7 +374,7 @@ public sealed class ProjectStore
 
     private static void WriteJson<T>(string path, T value) => WriteAtomic(path, JsonSerializer.Serialize(value, Json.Pretty));
 
-    private static T? ReadJson<T>(string path) where T : class
+    internal static T? ReadJson<T>(string path) where T : class
     {
         for (var attempt = 0; ; attempt++)
         {
@@ -401,7 +401,7 @@ public sealed class ProjectStore
     }
 }
 
-/// <summary>Held by the one process that runs a project's threads.</summary>
+/// <summary>Held by the one process that runs a project's threads, or that shows a conversation.</summary>
 public sealed class ProjectHostLock : IDisposable
 {
     private readonly FileStream _stream;

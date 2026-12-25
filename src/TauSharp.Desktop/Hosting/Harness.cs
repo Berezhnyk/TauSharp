@@ -19,6 +19,7 @@ public sealed class Harness : IHarness
         Services = Host.CreateServices(agentDir);
         configure?.Invoke(Services);
         Projects = new(Path.Combine(Services.AgentDir, "projects"));
+        Conversations = ConversationDirectory.In(Services.AgentDir);
     }
 
     public AgentServices Services { get; }
@@ -27,6 +28,7 @@ public sealed class Harness : IHarness
     public EventLog Log => Services.Log!;
     public string ExportLog(DateTimeOffset now) => LogExport.Text(Services, Log, now);
     public ProjectCatalog Projects { get; }
+    public ConversationDirectory Conversations { get; }
 
     public IReadOnlyList<SavedSession> ListSessions(string? cwd = null)
     {
@@ -44,7 +46,11 @@ public sealed class Harness : IHarness
         else SessionStore.Open(session.File).SetName(name);
     }
 
-    public void DeleteSession(SavedSession session) => File.Delete(session.File);
+    public void DeleteSession(SavedSession session)
+    {
+        foreach (var c in Conversations.List().Where(c => c.SessionFile == session.File)) Conversations.Remove(c.Id);
+        File.Delete(session.File);
+    }
 
     public async Task<IConversation> OpenAsync(string cwd, string? file, IExtensionUI ui, Func<string, Task<bool>> askTrust)
     {

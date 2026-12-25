@@ -6,7 +6,7 @@ using HarnessSession = TauSharp.Extensibility.IAgentSession;
 namespace TauSharp.Extensions.Projects;
 
 /// <summary>Runs each thread as an agent session inside this process.</summary>
-internal sealed class InProcessSessions(ProjectStore store) : IAgentSessionFactory
+internal sealed class InProcessSessions(ProjectStore store, ProjectCatalog catalog, ConversationDirectory conversations) : IAgentSessionFactory
 {
     private volatile Tuple<IExtensionApi, IExtensionContext>? _current;
 
@@ -29,7 +29,14 @@ internal sealed class InProcessSessions(ProjectStore store) : IAgentSessionFacto
             Name = request.Title,
             Model = model,
             ThinkingLevel = thinking,
-            CustomTools = [.. ProjectTools.ForThread(store, request.ThreadId).Select(ToolAdapter.ToDefinition)],
+            CustomTools =
+            [
+                .. ProjectTools.ForThread(store, request.ThreadId)
+                    .Append(OutsideTools.Look(catalog, conversations))
+                    // The question appears on the thread, where the person answers it.
+                    .Append(OutsideTools.Message(catalog, conversations, () => Correspondent.Of(store, request.ThreadId), (title, options, cancel) => ui.SelectAsync(title, options, new DialogOptions(Cancel: cancel))))
+                    .Select(ToolAdapter.ToDefinition),
+            ],
             AppendSystemPrompt = request.SystemPrompt,
             UI = ui,
         }, ct);

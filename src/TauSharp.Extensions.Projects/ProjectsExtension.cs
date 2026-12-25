@@ -10,20 +10,22 @@ namespace TauSharp.Extensions.Projects;
 
 /// <summary>
 /// Adds projects to TauSharp: a conversation that coordinates threads, with shared memory. A session becomes
-/// the coordinator with <c>/project open</c>, <c>/project new</c> or <c>--project</c>; other sessions
-/// only get the commands.
+/// the coordinator with <c>/project open</c>, <c>/project new</c> or <c>--project</c>. Other sessions get
+/// the commands, and can look into projects and exchange messages with them.
 /// </summary>
 public sealed partial class ProjectsExtension : IExtension, ICoordinatorSink, ICoordinatorContext, ICommandUi
 {
     private const string EntryType = "project";
     private const string ViewType = "project-view";
     private const string EventType = "project-event";
+    private const string MailType = "conversation-message";
     /// <summary>The coordinator hands changes to threads, so it goes without the built-in tools that make them.</summary>
     private static readonly string[] Withheld = ["bash", "edit", "write"];
 
     private IExtensionApi _tau = null!;
     private IExtensionContext? _context;
     private ProjectCatalog _catalog = null!;
+    private Mailbox? _mailbox;
     /// <summary>The project this session coordinates, or null in an ordinary session.</summary>
     private RunningProject? _project;
     private Conversation _conversation = new();
@@ -41,6 +43,7 @@ public sealed partial class ProjectsExtension : IExtension, ICoordinatorSink, IC
         tau.RegisterFlag("project", FlagType.String, "Open this project, by name, as its coordinator");
         tau.RegisterEntryRenderer(ViewType, (data, theme) => new TextBlock((string?)data?["text"] ?? ""));
         tau.RegisterMessageRenderer(EventType, (view, theme) => new TextBlock(EventHeadlines(view), s => theme.Fg("muted", s)));
+        tau.RegisterMessageRenderer(MailType, (view, theme) => new TextBlock($"Message from “{(string?)view.Details?["from"]}”:\n{(string?)view.Details?["text"]}", s => theme.Fg("muted", s)));
         tau.RegisterCommand("project", new()
         {
             Description = "Coordinate threads that share instructions and memory",
@@ -58,10 +61,11 @@ public sealed partial class ProjectsExtension : IExtension, ICoordinatorSink, IC
         tau.On<SessionStartEvent>(OnSessionStartAsync);
         tau.On<SessionShutdownEvent>(OnSessionShutdownAsync);
         tau.On<InputEvent>(OnInputAsync);
-        tau.On<BeforeAgentStartEvent>((e, _) =>
+        tau.On<BeforeAgentStartEvent>((e, context) =>
         {
             // A named section: the harness sends only what changed, so new memory doesn't resend the whole prompt.
             if (_project is { } p) e.SystemPrompt.Sections["project_coordinator"] = Prompts.Coordinator(p.Host.Store);
+            else if (Text.IsInside(_mailbox!.Conversations.FilesDirectory, context.Cwd)) e.SystemPrompt.Sections["conversation"] = Prompts.WithoutFolder(context.Cwd);
             return Task.CompletedTask;
         });
         return Task.CompletedTask;
@@ -73,6 +77,10 @@ public sealed partial class ProjectsExtension : IExtension, ICoordinatorSink, IC
     {
         _context = context;
         _catalog = new(Path.Combine(context.AgentDir, "projects"));
+        _mailbox = new(ConversationDirectory.In(context.AgentDir), context.Session, Deliver);
+        _tau.RegisterTool(ToolAdapter.ToDefinition(OutsideTools.Look(_catalog, _mailbox.Conversations)));
+        // Without a person nobody could allow a message, and without a lasting conversation no answer would arrive.
+        if (context.HasUI) _tau.RegisterTool(ToolAdapter.ToDefinition(OutsideTools.Message(_catalog, _mailbox.Conversations, Self, ((ICoordinatorContext)this).ChooseAsync)));
         var previous = Conversation.Continue(e, context.Session);
         if (previous is not null) _conversation = previous;
         // Threads outlive /new and /reload, but the API that starts their sessions belongs to the current session.
@@ -85,13 +93,32 @@ public sealed partial class ProjectsExtension : IExtension, ICoordinatorSink, IC
             wanted = LastProject(context);
         if (_conversation.Projects.Where(p => p.Host.Store.Id != wanted).Select(p => p.Host.Store.Project.Name).ToList() is { Count: > 0 } others)
             context.UI.Notify($"Still running in the background: {string.Join(", ", others)}. /project open <name> returns to it.");
-        if (string.IsNullOrEmpty(wanted)) return;
+        if (string.IsNullOrEmpty(wanted)) { _mailbox.Listen(); return; }
         try
         {
             await OpenAsync(_catalog.Find(wanted) ?? throw new ProjectException($"There is no project \"{wanted}\"."), remember: LastProject(context) != wanted);
         }
         catch (ProjectException x) { context.UI.Notify(x.Message, NotifyLevel.Warning); }
     }
+
+    /// <summary>Who this conversation is to others: its project, or itself.</summary>
+    private Correspondent? Self()
+    {
+        if (_project is { } p) return Correspondent.Of(p.Host.Store);
+        Introduce(null);
+        return _mailbox?.Self is { } c ? Correspondent.Of(_mailbox.Conversations, c) : null;
+    }
+
+    /// <summary>Makes an ordinary conversation known, so that others can write to it. Its first message is its title until it gets a name.</summary>
+    private void Introduce(string? text)
+    {
+        if (_project is not null || _context is not { HasUI: true } context || _mailbox is not { } box) return;
+        try { box.Introduce(_tau.SessionName ?? box.Self?.Title ?? text ?? "Conversation", context.Cwd); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { context.UI.Notify($"Other conversations can't write to this one: {e.Message}", NotifyLevel.Warning); }
+    }
+
+    private void Deliver(Mail m) =>
+        _tau.SendMessage(new CustomMessageInput(MailType, Prompts.Outside(m.FromName, m.From, m.Text), Details: new JsonObject { ["from"] = m.FromName, ["text"] = m.Text }), MessageDelivery.FollowUp, triggerTurn: true);
 
     private static JsonNode? LastEntry(IExtensionContext context) =>
         context.Session.GetEntries().LastOrDefault(x => (string?)x["customType"] == EntryType)?["data"];
@@ -101,6 +128,7 @@ public sealed partial class ProjectsExtension : IExtension, ICoordinatorSink, IC
     private async Task OnSessionShutdownAsync(SessionShutdownEvent e, IExtensionContext context)
     {
         _conversation.Coordinating = _project?.Host.Store.Id;
+        _mailbox?.Dispose();
         Detach();
         if (e.Reason == SessionShutdownReason.Quit) await RunningProject.CloseAllAsync(_conversation);
         else _conversation.HandOver(context.Session);
@@ -111,11 +139,13 @@ public sealed partial class ProjectsExtension : IExtension, ICoordinatorSink, IC
         var context = _context!;
         // Threads need this process to stay up, which it does only in interactive and RPC mode.
         if (!context.HasUI) throw new ProjectException("Projects need interactive or RPC mode.");
-        var running = await RunningProject.OpenAsync(store, _catalog, _conversation, _tau, context)
+        var running = await RunningProject.OpenAsync(store, _catalog, _mailbox!.Conversations, _conversation, _tau, context)
             ?? throw new ProjectException($"\"{store.Project.Name}\" is open in another tausharp process.");
         if (_project is not null) RemoveTools();
         Detach();
         _project = running;
+        // From now on it is the project that others write to.
+        _mailbox.Forget();
         var active = _tau.GetActiveTools();
         var withheld = active.Intersect(Withheld).ToList();
         // A reopened session starts with the reduced set, so what to give back is kept in the session file.
@@ -175,7 +205,8 @@ public sealed partial class ProjectsExtension : IExtension, ICoordinatorSink, IC
 
     private async Task OnInputAsync(InputEvent e, IExtensionContext context)
     {
-        if (_project is not { } p || e.Source == "extension" || string.IsNullOrWhiteSpace(e.Text)) return;
+        if (e.Source == "extension" || string.IsNullOrWhiteSpace(e.Text)) return;
+        if (_project is not { } p) { Introduce(e.Text); return; }
         if (_focus is { } id && !e.Text.StartsWith('/'))
         {
             e.Handled = true;
@@ -319,11 +350,23 @@ public sealed partial class ProjectsExtension : IExtension, ICoordinatorSink, IC
         var text = string.Join('\n', view.Content.OfType<TauSharp.Ai.TextContent>().Select(c => c.Text));
         if (view.Expanded) return text;
         var lines = Headline().Matches(text).Select(m =>
-            (m.Groups["thread"].Success ? $"#{m.Groups["thread"].Value} {System.Net.WebUtility.HtmlDecode(m.Groups["title"].Value)}: " : "") + m.Groups["type"].Value.Replace("thread_", "").Replace('_', ' '));
+        {
+            string Shown(string group) => System.Net.WebUtility.HtmlDecode(m.Groups[group].Value);
+            // The person did not see this message anywhere else.
+            if (m.Groups["from"].Success) return $"Message from “{Shown("from")}”:\n{Body(text, m.Index)}";
+            return (m.Groups["thread"].Success ? $"#{m.Groups["thread"].Value} {Shown("title")}: " : "") + m.Groups["type"].Value.Replace("thread_", "").Replace('_', ' ');
+        });
         return string.Join('\n', lines.DefaultIfEmpty(Text.OneLine(text, 200)));
     }
 
-    [GeneratedRegex("""^<project_event type="(?<type>\w+)"(?: thread="(?<thread>\d+)" title="(?<title>[^"]*)")?""", RegexOptions.Multiline)]
+    private static string Body(string text, int at)
+    {
+        var start = text.IndexOf('\n', at) + 1;
+        var end = text.IndexOf("\n</project_event>", start, StringComparison.Ordinal);
+        return Prompts.Readable(end < 0 ? text[start..] : text[start..end]);
+    }
+
+    [GeneratedRegex("""^<project_event type="(?<type>\w+)"(?: thread="(?<thread>\d+)" title="(?<title>[^"]*)")?(?: from="(?<from>[^"]*)")?""", RegexOptions.Multiline)]
     private static partial Regex Headline();
 }
 

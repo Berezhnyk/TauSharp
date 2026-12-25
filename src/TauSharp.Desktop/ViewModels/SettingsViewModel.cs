@@ -474,7 +474,7 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
 
     public static IReadOnlyList<(string Keys, string What)> Shortcuts { get; } =
     [
-        ("Ctrl K", "Search sessions and commands"), ("Ctrl N", "New session"), ("Ctrl O", "Open a folder"), ("Ctrl Tab", "Next open session"), ("Ctrl B", "Show or hide the sidebar"),
+        ("Ctrl K", "Search sessions and commands"), ("Ctrl N", "New session"), ("Ctrl Shift N", "New conversation without a folder"), ("Ctrl O", "Open a folder"), ("Ctrl Tab", "Next open session"), ("Ctrl B", "Show or hide the sidebar"),
         ("Ctrl J", "Show or hide the side panel"), ("Ctrl ,", "Settings"), ("Enter", "Send, or steer the running agent"), ("Alt Enter", "Send when the agent is done"), ("Shift Enter", "New line"),
         ("Esc", "Stop the agent"), ("Ctrl M", "Choose a model"), ("Ctrl T", "Next thinking level"), ("F11", "Full screen on or off"), ("/", "Commands, at the start of a message"), ("@", "Mention a file"), ("!", "Run a shell command yourself"),
     ];

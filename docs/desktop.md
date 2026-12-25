@@ -17,6 +17,12 @@ The sidebar lists sessions by folder. Several can be open and run at the same ti
 - Point at one of your messages and use its arrow button to edit it and try again, or to copy the conversation up to there into a new session.
 - The side panel shows the files that the session changed, its context use, tokens and cost. The cost is what the provider reports, or an estimate from list prices where it reports none; the panel says which.
 
+## Conversations
+
+A conversation under **Conversations** in the sidebar needs no folder and belongs to no project. Press **+** there or Ctrl+Shift+N. Ask it about anything, including your projects, or have it [pass something on](projects.md#across-projects) to them. Files that the agent creates there go to `conversations/files/` in the agent directory, which all these conversations share.
+
+When a message arrives for a project or conversation that is closed, the app opens it in the background. **Asks you** marks it if it needs an answer from you.
+
 ## Projects
 
 Open or create a [project](projects.md) in the sidebar. The conversation is with the coordinator. The side panel shows the threads, their questions to you, and the project's rules, memory, files and schedule. **Usage** adds up the conversation and all threads.
@@ -61,6 +67,7 @@ The log is in `logs/` in the agent directory, 6 MB at most. Your messages, the m
 |---|---|
 | Ctrl+K | Search sessions and commands |
 | Ctrl+N | New session |
+| Ctrl+Shift+N | New conversation without a folder |
 | Ctrl+O | Open a folder |
 | Ctrl+Tab | Next open session |
 | Ctrl+B | Show or hide the sidebar |

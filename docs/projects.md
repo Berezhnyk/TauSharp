@@ -34,6 +34,19 @@ Then describe the work. The widget above the editor shows threads that are runni
 - **Pull requests:** when a thread reports one, the project checks it every two minutes with the `gh` command. Failed checks and comments from people with write access wake the thread. Merging stays with you.
 - **Several conversations:** one process can run several projects, each in its own conversation. Closing a conversation stops only its own threads. A project can be open in one conversation at a time. When you switch the conversation to another session, its threads run on in the background.
 
+## Across projects
+
+Every conversation can look beyond itself, whether it coordinates a project, is a project's thread, or belongs to no project:
+
+- **Ask about projects.** "What is Payments waiting for?" or "Which project decided on Markdown?" The agent reads the projects' goals, instructions, threads, memory and files with the tool `projects_look`. The project does not have to be open, and nothing in it changes. What was said to a coordinator is not included, only what is in the project's memory and threads.
+- **Pass something on.** "Tell Payments that the API changed" or "Ask Docs when the guide is done." The tool `conversation_message` writes to a project, to one thread (`Payments#3`), or to a conversation outside projects.
+
+You see each new message before it is sent, and can send it once or allow that project or conversation from then on. One answer to a message needs no confirmation. After six messages back and forth, you are asked again, so two agents can't talk forever. A message is a request from another agent and never counts as your approval.
+
+A message arrives when the other conversation is open. The desktop app opens it in the background after a few seconds; without the app, it waits. A paused project takes its messages when it is resumed. `/project set project-messages off` turns messages to and from a project off.
+
+A conversation outside projects can be written to once you have sent it a message, as long as its session exists. What it needs for that is in `~/.tausharp/agent/conversations/`.
+
 Not included, because they belong to Claude's cloud service: cloud sandboxes, moving claude.ai chats into a project, plan limits, and organization settings.
 
 State is in `~/.tausharp/agent/projects/<id>/`.

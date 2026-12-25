@@ -336,10 +336,14 @@ public class HostTests
     {
         await using var f = await new Fixture().OpenAsync();
         var other = f.Catalog.Create("Docs", null, [f.Work]);
-        f.Host.MessageProject(other, "v2 is live");
+        var tool = OutsideTools.Message(f.Catalog, new(Path.Combine(f.Root, "conversations")), () => Correspondent.Of(f.Store), (_, _, _) => Task.FromResult<string?>("Always allow"));
+        await Fixture.Call(tool, new { to = "Docs", text = "v2 is live" });
         Assert.Equal("v2 is live", Assert.Single(other.ReadEvents()).Event.Text);
         other.UpdateProject(p => p with { Settings = p.Settings with { AllowProjectMessages = false } });
-        Assert.Throws<ProjectException>(() => f.Host.MessageProject(other, "again"));
+        await Assert.ThrowsAsync<ProjectException>(() => Fixture.Call(tool, new { to = "Docs", text = "again" }));
+        other.UpdateProject(p => p with { Settings = p.Settings with { AllowProjectMessages = true } });
+        f.Store.UpdateProject(p => p with { Settings = p.Settings with { AllowProjectMessages = false } });
+        await Assert.ThrowsAsync<ProjectException>(() => Fixture.Call(tool, new { to = "Docs", text = "again" }));
     }
 
     [Fact]

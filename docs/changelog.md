@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Desktop app: **Conversations** in the sidebar start without a folder and belong to no project
+- Every conversation can answer questions about your projects: their goals, threads, open questions, memory and files
+- Conversations can write to each other across projects: to a project, to one of its threads, or to a conversation outside projects. You confirm a new exchange, and the desktop app opens a closed conversation to take its message
+
 ## 0.1.2
 
 - Desktop app: mentions of a thread in a project's conversation, such as "Thread #8", are links that open it

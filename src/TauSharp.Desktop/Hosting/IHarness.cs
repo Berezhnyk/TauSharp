@@ -28,6 +28,7 @@ public interface IHarness : IAsyncDisposable
     /// <summary>The whole log as text. Reads files, so call it off the UI thread.</summary>
     string ExportLog(DateTimeOffset now);
     ProjectCatalog Projects { get; }
+    ConversationDirectory Conversations { get; }
     /// <summary>Reads session files, so call it off the UI thread. Null lists all folders.</summary>
     IReadOnlyList<SavedSession> ListSessions(string? cwd = null);
     void RenameSession(SavedSession session, string name);

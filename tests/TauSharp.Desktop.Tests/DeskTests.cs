@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.VisualTree;
 using TauSharp.Ai;
+using TauSharp.CodingAgent;
 using TauSharp.Desktop.Controls;
 using TauSharp.Desktop.Hosting;
 using TauSharp.Desktop.ViewModels;
@@ -228,6 +229,77 @@ public sealed class DeskTests
     });
 
     [Fact]
+    public Task A_conversation_without_a_folder_asks_a_closed_project_and_gets_the_answer() => TestApp.Run(async () =>
+    {
+        await using var d = new Desk(prepare: d =>
+        {
+            var p = d.Harness.Projects.Create("Payments", "Move checkout to the new payment service.", [d.Cwd]);
+            p.CreateThread(id => new() { Id = id, Title = "Migrate refunds", Task = "Migrate refunds", Directory = d.Cwd, State = ThreadState.WaitingOnYou, Decisions = [new() { Id = "d", Question = "Keep the old refund window?" }] });
+        });
+        await d.ShotAsync("start-conversation");
+        // Both conversations use the same scripted model, so it answers by what it was sent last.
+        AssistantMessage Next(IReadOnlyList<Message> messages) => messages.Last(m => m is not SystemMessage) switch
+        {
+            ToolResultMessage { ToolName: "projects_look" } => FauxApi.Message(new TextContent("**Payments** has one open thread, *Migrate refunds*. It waits for you: should the old refund window stay?")),
+            ToolResultMessage => FauxApi.Message(new TextContent("I passed it on.")),
+            UserMessage m when m.PreviewText().Contains("outside_message") => FauxApi.Message(new ToolCall { Id = "a1", Name = "conversation_message", Arguments = new JsonObject { ["to"] = System.Text.RegularExpressions.Regex.Match(m.PreviewText(), "reply_to=\"([^\"]+)\"").Groups[1].Value, ["text"] = "Refunds ship on Friday." } }),
+            UserMessage m when m.PreviewText().Contains("another conversation: Payments") => FauxApi.Message(new TextContent("Payments says that refunds ship on Friday.")),
+            UserMessage m when m.PreviewText().Contains("How is") => FauxApi.Message(new ToolCall { Id = "l1", Name = "projects_look", Arguments = new JsonObject { ["project"] = "Payments" } }),
+            _ => FauxApi.Message(new ToolCall { Id = "m1", Name = "conversation_message", Arguments = new JsonObject { ["to"] = "Payments", ["text"] = "When do refunds ship?" } }),
+        };
+        for (var i = 0; i < 12; i++) d.Model.Reply((messages, _) => Next(messages));
+
+        d.Window.KeyPressQwerty(PhysicalKey.N, RawInputModifiers.Control | RawInputModifiers.Shift);
+        await d.Until(() => d.Main.Session is { IsConversation: true, IsOpening: false }, "the conversation");
+        Assert.Empty(d.Main.Folders);
+        await d.ShotAsync("conversation-new");
+        d.Send("How is the payments project doing?");
+        await d.Until(() => d.Session.Items.OfType<TextItem>().Any(t => t.Text.Contains("one open thread")), "the state of the project");
+        await d.Idle();
+        d.Send("Ask them when refunds ship.");
+        await d.Until(() => d.Session.NeedsYou, "the question before sending");
+        await d.ShotAsync("conversation-asks");
+        d.Session.CurrentDialog!.Choices[0].Pick.Execute(null);
+        await d.Until(() => d.Session.Items.OfType<TextItem>().Any(t => t.Text.Contains("ship on Friday")), "the answer from the project");
+        await d.Idle();
+        Assert.True(d.Session.IsConversation); // The project opened in the background.
+        await d.ShotAsync("conversation-answered");
+        Assert.Equal("How is the payments project doing?", Assert.Single(d.Main.Conversations.Rows).Title);
+        Assert.Empty(d.Main.Folders);
+        // A new session or project does not start in the place where conversations keep their files.
+        var asked = false;
+        d.Main.PickFolderRequested += () => asked = true;
+        await d.Main.NewCommand.ExecuteAsync(null);
+        Assert.True(asked);
+        await d.Main.OpenProjectCommand.ExecuteAsync(d.Main.Projects.Single());
+        await d.Idle();
+        Assert.Contains(d.Session.Items.OfType<NoticeItem>(), n => n.Text.Contains("When do refunds ship?"));
+        await d.ShotAsync("conversation-project");
+    });
+
+    [Fact]
+    public Task A_message_opens_a_closed_conversation_in_the_background() => TestApp.Run(async () =>
+    {
+        await using var d = new Desk();
+        d.Model.Reply("Noted.").Reply("The guide is done, so I can plan the release.");
+        await d.Main.NewConversationCommand.ExecuteAsync(null);
+        d.Send("Tell me when the guide is done");
+        await d.Until(() => d.Session.Items.OfType<TextItem>().Any(), "the answer");
+        await d.Idle();
+        await d.Until(() => d.Main.Conversations.All.Any(r => r.Saved is not null), "the saved conversation");
+        await d.Main.CloseSessionCommand.ExecuteAsync(d.Main.Conversations.All.Single());
+        var me = Assert.Single(d.Harness.Conversations.List());
+        Assert.Equal("Tell me when the guide is done", me.Title);
+        d.Harness.Conversations.Send(me.Id, new("docs", "Docs", "The guide is done.", 1, DateTimeOffset.UtcNow));
+        await d.Until(() => d.Main.Conversations.All.Single() is { IsUnread: true, IsRunning: false }, "the conversation to answer");
+        Assert.Null(d.Main.Session);
+        await d.ShotAsync("conversation-unread");
+        d.Main.Confirm = (_, _) => Task.FromResult(true);
+        await d.Main.DeleteCommand.ExecuteAsync(d.Main.Conversations.All.Single());
+        Assert.Empty(Directory.GetDirectories(d.Harness.Conversations.Root).Where(x => Path.GetFileName(x) != "files"));
+    });
+
+    [Fact]
     public Task A_default_provider_and_model_start_new_sessions() => TestApp.Run(async () =>
     {
         await using var d = new Desk(theme: AppTheme.Dark, prepare: d => d.Harness.Services.Models.Register("other", new JsonObject
@@ -354,7 +426,9 @@ public sealed class DeskTests
         // Another session comes and goes without taking the models away.
         var first = d.Session;
         await d.Main.NewSessionAsync(d.Cwd);
-        await d.Main.CloseSessionCommand.ExecuteAsync(d.Main.Folders.SelectMany(f => f.All).First(r => r.Open is not null && r.Open != first));
+        SessionRow? Other() => d.Main.Folders.SelectMany(f => f.All).FirstOrDefault(r => r.Open is not null && r.Open != first);
+        await d.Until(() => Other() is not null, "the second session in the sidebar");
+        await d.Main.CloseSessionCommand.ExecuteAsync(Other()!);
         Assert.Equal(2, d.Harness.Models.GetModels("lm-studio").Count);
         Assert.Equal("Free", first.CostText);
     });

@@ -27,7 +27,8 @@ public enum Isolation
     Shared,
 }
 
-public enum Author { Person, Coordinator, Thread, System }
+/// <summary>Outside is another project or a conversation that belongs to none.</summary>
+public enum Author { Person, Coordinator, Thread, System, Outside }
 
 public enum DecisionKind { Question, Prompt }
 
@@ -60,12 +61,17 @@ public sealed record Project
     public bool Archived { get; init; }
     public int NextThread { get; init; } = 1;
     public int NextSchedule { get; init; } = 1;
-    /// <summary>Projects that may receive messages from this one without asking again.</summary>
+    /// <summary>Projects and conversations that may receive messages from this one without asking again.</summary>
     public List<string> TrustedProjects { get; init; } = [];
+    /// <summary>See <see cref="Projects.Contacts.Unanswered"/>.</summary>
+    public Dictionary<string, int> Unanswered { get; init; } = [];
+    [JsonIgnore] public Contacts Contacts => new() { Trusted = TrustedProjects, Unanswered = Unanswered };
+    internal Project With(Contacts c) => this with { TrustedProjects = c.Trusted, Unanswered = c.Unanswered };
     public DateTimeOffset CreatedAt { get; init; }
 }
 
-public sealed record PendingMessage(string Id, Author From, string? FromName, string Text, DateTimeOffset At);
+/// <param name="ReplyTo">The address of a sender outside the project.</param>
+public sealed record PendingMessage(string Id, Author From, string? FromName, string Text, DateTimeOffset At, string? ReplyTo = null);
 
 public sealed record Decision
 {
@@ -158,7 +164,10 @@ public sealed record ProjectEvent
     public required string Type { get; init; }
     public int? Thread { get; init; }
     public int? ToThread { get; init; }
-    public string? FromProject { get; init; }
+    /// <summary>For a message from outside the project: the address to answer to, who it is, and <see cref="Mail.Hops"/>.</summary>
+    public string? From { get; init; }
+    public string? FromName { get; init; }
+    public int Hops { get; init; }
     public string? Text { get; init; }
     public ThreadReport? Report { get; init; }
     public DateTimeOffset At { get; init; }
@@ -170,7 +179,7 @@ public static class EventTypes
     public const string Asked = "asked";
     public const string ToCoordinator = "to_coordinator";
     public const string ToThread = "to_thread";
-    public const string FromProject = "from_project";
+    public const string FromOutside = "from_outside";
 }
 
 public sealed record InboxItem(string Text, bool Wake);

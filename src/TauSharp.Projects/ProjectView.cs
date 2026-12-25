@@ -65,7 +65,7 @@ public static class ProjectView
             for (var i = 0; i < d.Options.Count; i++) sb.AppendLine($"  {i + 1}. {d.Options[i]}{(d.Recommended == i ? " (recommended)" : "")}");
         }
         foreach (var m in store.ReadTranscript(id, messages))
-            sb.AppendLine($"\n[{m.At.ToLocalTime():MM-dd HH:mm}] {(m.From == Author.Thread ? m.FromName ?? "this thread" : m.From.ToString().ToLowerInvariant())}:\n{Text.Cut(m.Text, 4000)}");
+            sb.AppendLine($"\n[{m.At.ToLocalTime():MM-dd HH:mm}] {(m.From is Author.Thread or Author.Outside ? m.FromName ?? "this thread" : m.From.ToString().ToLowerInvariant())}:\n{Text.Cut(m.Text, 4000)}");
         return sb.ToString().TrimEnd();
     }
 

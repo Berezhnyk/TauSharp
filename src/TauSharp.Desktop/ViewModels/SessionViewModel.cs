@@ -48,12 +48,16 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
 
     /// <summary>Set for the coordinator of a project. The side panel shows the overview that opening a project prints, so that stays out of the transcript.</summary>
     public string? ProjectName { get; init => _quiet = (field = value) is not null; }
-    public string Heading => ProjectName ?? $"What should happen in {FolderName}?";
-    public string Subheading => ProjectName is null ? Cwd : "Describe the work. The coordinator splits it into threads that run side by side.";
+    /// <summary>A conversation that was started without a folder.</summary>
+    public bool IsConversation { get; }
+    public string NewTitle => IsConversation ? "New conversation" : "New session";
+    public string Heading => ProjectName ?? (IsConversation ? "What do you want to talk about?" : $"What should happen in {FolderName}?");
+    public string Subheading => ProjectName is null ? IsConversation ? "This conversation belongs to no project. Ask about any of your projects, or have something passed on to them." : Cwd : "Describe the work. The coordinator splits it into threads that run side by side.";
 
     public SessionViewModel(IHarness harness, string cwd, string? file, string title)
     {
         (_harness, Cwd, File, Title) = (harness, cwd, file, title);
+        IsConversation = cwd == harness.Conversations.FilesDirectory;
         UI.Dialogs.CollectionChanged += (_, _) => { OnPropertyChanged(nameof(NeedsYou)); OnPropertyChanged(nameof(CurrentDialog)); };
         UI.Notified += (level, text) => { if (level != NotifyLevel.Info || !_quiet) Items.Add(new NoticeItem(level, text)); };
         Items.CollectionChanged += (_, _) => { if (IsNew != _wasNew) { _wasNew = IsNew; OnPropertyChanged(nameof(IsNew)); } };
@@ -64,7 +68,7 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
     public DesktopUI UI { get; } = new();
     public IConversation? Conversation { get; private set; }
     public string Cwd { get; }
-    public string FolderName => System.IO.Path.GetFileName(System.IO.Path.TrimEndingDirectorySeparator(Cwd)) is { Length: > 0 } n ? n : Cwd;
+    public string FolderName => IsConversation ? "" : System.IO.Path.GetFileName(System.IO.Path.TrimEndingDirectorySeparator(Cwd)) is { Length: > 0 } n ? n : Cwd;
     public string? File { get; private set; }
     public bool IsNew => Items.Count == 0 && OlderCount == 0 && !(IsOpening && File is not null);
 
@@ -156,7 +160,7 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
         foreach (var e in c.Transcript)
             if (e.Message is { } m) AddMessage(m, all);
             else all.Add(new NoticeItem(NotifyLevel.Info, e.Note!));
-        if (ProjectName is not null) all.RemoveRange(0, all.FindIndex(i => i is not NoticeItem) is >= 0 and var n ? n : all.Count);
+        if (ProjectName is not null) all.RemoveRange(0, all.FindIndex(i => i is not NoticeItem { FromOutside: false }) is >= 0 and var n ? n : all.Count);
         var from = Math.Max(0, all.Count - PageSize);
         _older.AddRange(all[..from]);
         foreach (var i in all[from..]) Items.Add(i);
@@ -166,7 +170,7 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
         if (ProjectName is { } project) Title = project;
         else if (c.Session.Name is { Length: > 0 } name) Title = name;
         else if (all.OfType<UserItem>().FirstOrDefault() is { } first) Title = ToolText.OneLine(first.Text);
-        else Title = "New session";
+        else Title = NewTitle;
         OnPropertyChanged(nameof(IsNew));
         foreach (var p in c.Problems) Items.Add(new NoticeItem(NotifyLevel.Warning, p));
         RefreshStatus();
@@ -219,14 +223,15 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
             case ToolResultMessage r:
                 if (_tools.TryGetValue(r.ToolCallId, out var tool)) { tool.SetResult(r.Content, r.Details, r.IsError, r.DurationMs); Track(tool); }
                 break;
-            default: if (Describe(message) is { } notice && !(_quiet && notice is NoticeItem)) target.Add(notice); break;
+            default: if (Describe(message) is { } notice && !(_quiet && notice is NoticeItem { FromOutside: false })) target.Add(notice); break;
         }
     }
 
     /// <summary>Shows messages of roles that the harness adds, such as summaries and extension messages, from their JSON form.</summary>
     private TranscriptItem? Describe(Message message)
     {
-        if (message.Role == "custom") return Conversation?.Describe(message) is { Length: > 0 } note ? new NoticeItem(NotifyLevel.Info, note) : null;
+        if (message.Role == "custom") return Conversation?.Describe(message) is { Length: > 0 } note
+            ? new NoticeItem(NotifyLevel.Info, note) { FromOutside = message is CustomMessage m && Prompts.IsFromOutside(m.Content.PlainText()) } : null;
         var json = Json.ToNode(message);
         if (json.Get("command").Str() is { } command)
         {
@@ -339,7 +344,7 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
 
     private void NameFrom(UserMessage u)
     {
-        if (Title == "New session") Title = ToolText.OneLine(u.Content.PlainText());
+        if (Title == NewTitle) Title = ToolText.OneLine(u.Content.PlainText());
         OnPropertyChanged(nameof(IsNew));
         if (Conversation?.Session.SessionFile is { } f) File = f;
         Saved?.Invoke();

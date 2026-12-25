@@ -1,6 +1,33 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:TauSharp.Desktop.ViewModels" xmlns:c="using:TauSharp.Desktop.Controls" xmlns:v="using:TauSharp.Desktop.Views"
              x:Class="TauSharp.Desktop.Views.SidebarView" x:DataType="vm:MainViewModel" Background="{DynamicResource Rail}">
+  <UserControl.DataTemplates>
+    <DataTemplate x:DataType="vm:SessionRow">
+      <Panel>
+        <Button Classes="row" Classes.selected="{Binding IsSelected}" IsVisible="{Binding !IsRenaming}" ToolTip.Tip="{Binding Title}" ToolTip.ShowDelay="900"
+                Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}">
+          <Button.ContextMenu>
+            <ContextMenu>
+              <MenuItem Header="Rename" Click="OnRename" IsEnabled="{Binding Saved, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <MenuItem Header="Close" Click="OnClose" IsEnabled="{Binding IsOpen}" />
+              <Separator />
+              <MenuItem Header="Delete" Click="OnDelete" />
+            </ContextMenu>
+          </Button.ContextMenu>
+          <DockPanel>
+            <Border DockPanel.Dock="Right" Classes="tag" IsVisible="{Binding NeedsYou}" Margin="6,0,0,0"><TextBlock Text="Asks you" /></Border>
+            <c:WorkingMark DockPanel.Dock="Right" IsVisible="{Binding IsRunning}" Margin="6,0,2,0" />
+            <TextBlock DockPanel.Dock="Right" Classes="small muted" Text="{Binding When}" VerticalAlignment="Center" Margin="8,0,2,0">
+              <TextBlock.IsVisible><MultiBinding Converter="{x:Static BoolConverters.And}"><Binding Path="!IsRunning" /><Binding Path="!NeedsYou" /></MultiBinding></TextBlock.IsVisible>
+            </TextBlock>
+            <Border Width="7" Height="7" Background="{DynamicResource Ink}" CornerRadius="4" Margin="0,0,7,0" VerticalAlignment="Center" IsVisible="{Binding IsUnread}" ToolTip.Tip="Finished since you last looked" />
+            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="2,0,0,0" />
+          </DockPanel>
+        </Button>
+        <TextBox Text="{Binding Title, Mode=OneTime}" IsVisible="{Binding IsRenaming}" KeyDown="OnRenameKey" LostFocus="OnRenameLeft" PropertyChanged="OnRenameShown" />
+      </Panel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
   <DockPanel>
     <Border DockPanel.Dock="Top" x:Name="DragStrip" Height="44" Background="Transparent" WindowDecorationProperties.ElementRole="TitleBar">
       <StackPanel x:Name="Brand" Orientation="Horizontal" Spacing="9" Margin="14,0,0,0" VerticalAlignment="Center">
@@ -47,6 +74,7 @@
                 <Button Classes="row" Classes.selected="{Binding IsSelected}" Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).OpenProjectCommand}" CommandParameter="{Binding}">
                   <DockPanel>
                     <Border DockPanel.Dock="Right" Classes="tag" IsVisible="{Binding Waiting}" Margin="4,0,0,0" ToolTip.Tip="Threads that wait for your answer"><TextBlock Text="{Binding Waiting}" /></Border>
+                    <Border DockPanel.Dock="Right" Classes="tag" IsVisible="{Binding NeedsYou}" Margin="6,0,0,0"><TextBlock Text="Asks you" /></Border>
                     <c:WorkingMark DockPanel.Dock="Right" IsVisible="{Binding IsWorking}" Margin="6,0" />
                     <c:Icon Classes="muted" NameKey="layers" Margin="2,0,10,0" />
                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -55,6 +83,17 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+        </StackPanel>
+
+        <!-- Conversations without a folder -->
+        <StackPanel Spacing="1">
+          <DockPanel Margin="10,0,0,2">
+            <Button x:Name="NewConversation" DockPanel.Dock="Right" Classes="icon" Width="28" Height="28" MinHeight="28" Command="{Binding NewConversationCommand}" ToolTip.Tip="New conversation (Ctrl Shift N)" AutomationProperties.Name="New conversation"><c:Icon NameKey="plus" Size="14" /></Button>
+            <TextBlock Classes="small muted strong" Text="Conversations" VerticalAlignment="Center" />
+          </DockPanel>
+          <TextBlock Classes="small muted" Margin="10,0,8,0" TextWrapping="Wrap" Text="Talk about anything, also about your projects." IsVisible="{Binding !Conversations.Rows.Count}" />
+          <ItemsControl ItemsSource="{Binding Conversations.Rows}" />
+          <Button Classes="row" Command="{Binding Conversations.MoreCommand}" IsVisible="{Binding Conversations.HiddenCount}"><TextBlock Classes="small muted" Text="{Binding Conversations.HiddenCount, StringFormat='Show {0} more'}" Margin="2,0" VerticalAlignment="Center" /></Button>
         </StackPanel>
 
         <!-- Folders with their sessions -->
@@ -69,33 +108,6 @@
                   <TextBlock Classes="small muted strong" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                 </DockPanel>
                 <ItemsControl ItemsSource="{Binding Rows}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:SessionRow">
-                      <Panel>
-                        <Button Classes="row" Classes.selected="{Binding IsSelected}" IsVisible="{Binding !IsRenaming}" ToolTip.Tip="{Binding Title}" ToolTip.ShowDelay="900"
-                                Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}">
-                          <Button.ContextMenu>
-                            <ContextMenu>
-                              <MenuItem Header="Rename" Click="OnRename" IsEnabled="{Binding Saved, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                              <MenuItem Header="Close" Click="OnClose" IsEnabled="{Binding IsOpen}" />
-                              <Separator />
-                              <MenuItem Header="Delete" Click="OnDelete" />
-                            </ContextMenu>
-                          </Button.ContextMenu>
-                          <DockPanel>
-                            <Border DockPanel.Dock="Right" Classes="tag" IsVisible="{Binding NeedsYou}" Margin="6,0,0,0"><TextBlock Text="Asks you" /></Border>
-                            <c:WorkingMark DockPanel.Dock="Right" IsVisible="{Binding IsRunning}" Margin="6,0,2,0" />
-                            <TextBlock DockPanel.Dock="Right" Classes="small muted" Text="{Binding When}" VerticalAlignment="Center" Margin="8,0,2,0">
-                              <TextBlock.IsVisible><MultiBinding Converter="{x:Static BoolConverters.And}"><Binding Path="!IsRunning" /><Binding Path="!NeedsYou" /></MultiBinding></TextBlock.IsVisible>
-                            </TextBlock>
-                            <Border Width="7" Height="7" Background="{DynamicResource Ink}" CornerRadius="4" Margin="0,0,7,0" VerticalAlignment="Center" IsVisible="{Binding IsUnread}" ToolTip.Tip="Finished since you last looked" />
-                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="2,0,0,0" />
-                          </DockPanel>
-                        </Button>
-                        <TextBox Text="{Binding Title, Mode=OneTime}" IsVisible="{Binding IsRenaming}" KeyDown="OnRenameKey" LostFocus="OnRenameLeft" PropertyChanged="OnRenameShown" />
-                      </Panel>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <Button Classes="row" Command="{Binding MoreCommand}" IsVisible="{Binding HiddenCount}"><TextBlock Classes="small muted" Text="{Binding HiddenCount, StringFormat='Show {0} more'}" Margin="2,0" VerticalAlignment="Center" /></Button>
               </StackPanel>

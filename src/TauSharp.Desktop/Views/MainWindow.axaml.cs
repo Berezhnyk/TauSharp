@@ -100,6 +100,7 @@ public sealed partial class MainWindow : Window
         var handled = true;
         if (ctrl && e.Key == Key.K) main.OpenPalette();
         else if (ctrl && e.Key == Key.N) main.NewCommand.Execute(null);
+        else if (e.KeyModifiers == ((OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control) | KeyModifiers.Shift) && e.Key == Key.N) main.NewConversationCommand.Execute(null);
         else if (ctrl && e.Key == Key.O) main.PickFolderCommand.Execute(null);
         else if (ctrl && e.Key == Key.B) main.ToggleSidebarCommand.Execute(null);
         else if (ctrl && e.Key == Key.J) main.TogglePanelCommand.Execute(null);
@@ -124,7 +125,7 @@ public sealed partial class MainWindow : Window
         base.OnClosing(e);
         if (_closing) return;
         e.Cancel = true;
-        var running = Main.Folders.SelectMany(f => f.All).Count(r => r.IsRunning) + Main.Projects.Count(p => p.IsWorking);
+        var running = Main.AllRows.Count(r => r.IsRunning) + Main.Projects.Count(p => p.IsWorking);
         // The update has asked already.
         var updating = Main.Settings.Updates.Step == UpdateStep.Restarting;
         if (running > 0 && !updating && !await ConfirmAsync("Quit TauSharp?", "Agents are still working and stop. You can continue their sessions later.")) return;
