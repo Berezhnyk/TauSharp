@@ -3,6 +3,7 @@ name: Release
 # Pushing a tag such as v0.2.0 tests, packages and publishes that version. v0.2.0-beta.1 becomes a pre-release.
 # Running it by hand on main with a version does the same and creates the tag. Without a version it is a rehearsal, which
 # builds and tests the same packages and publishes nothing.
+# A release made on GitHub's web page works too: its tag starts this, and the archives are added to it.
 on:
   push:
     tags: ['v*']
@@ -204,6 +205,11 @@ jobs:
           VERSION: ${{ needs.package.outputs.version }}
         run: |
           set -euo pipefail
+          # A release made on GitHub's web page creates the tag that starts this run, and lacks only the archives.
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            gh release upload "v$VERSION" release/*
+            exit 0
+          fi
           # What the app shows as new: this version's part of the changelog.
           notes="$(awk -v heading="## $VERSION" '/^## / { on = $0 == heading; next } on' docs/changelog.md)"
           if [[ -n "$notes" ]]; then flags=(--notes "$notes"); else flags=(--generate-notes); fi
