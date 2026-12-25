@@ -14,6 +14,8 @@ public sealed class KeyboardTests
     private static readonly string[] Databases = ["SQLite in memory", "PostgreSQL in a container", "Skip these tests"];
 
     private static void Press(Desk d, PhysicalKey key, RawInputModifiers mod = RawInputModifiers.None) => d.Window.KeyPressQwerty(key, mod);
+    /// <summary>The modifier of the app's shortcuts.</summary>
+    private static readonly RawInputModifiers Ctrl = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
     private static Control? Focused(Desk d) => d.Window.FocusManager?.GetFocusedElement() as Control;
     private static bool InQuestion(Desk d) => Focused(d)?.FindAncestorOfType<DialogView>(true) is not null;
 
@@ -145,12 +147,12 @@ public sealed class KeyboardTests
     public Task Lists_give_the_keyboard_back() => TestApp.Run(async () =>
     {
         await using var d = await OpenAsync();
-        Press(d, PhysicalKey.M, RawInputModifiers.Control);
+        Press(d, PhysicalKey.M, Ctrl);
         await d.Until(() => Focused(d)?.Name == "Query", "the model list");
         Press(d, PhysicalKey.ArrowDown);
         Press(d, PhysicalKey.Enter);
         await d.Until(() => Focused(d)?.Name == "Input", "the message box after choosing a model");
-        Press(d, PhysicalKey.Comma, RawInputModifiers.Control);
+        Press(d, PhysicalKey.Comma, Ctrl);
         await d.Until(() => Focused(d)?.Classes.Contains("nav") == true, "the sections of the settings");
         Press(d, PhysicalKey.ArrowDown);
         Press(d, PhysicalKey.Enter);
