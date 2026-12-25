@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TauSharp.Ai;
+using TauSharp.CodingAgent;
 using TauSharp.Desktop.Hosting;
 
 namespace TauSharp.Desktop.ViewModels;
@@ -148,7 +149,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
                 Arrange(await Task.Run(() => _harness.ListSessions()));
             } while (_reloadAgain);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Problem = $"The saved sessions could not be read: {e.Message}"; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _harness.Log.Write(LogKind.Notice, e, "Reading the saved sessions"); Problem = $"The saved sessions could not be read: {e.Message}"; }
         finally { _reloading = false; IsLoading = false; }
     }
 
@@ -347,7 +348,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         if (row.Open is { } s) await CloseAsync(s);
         if (row.Saved is { } saved)
             try { await Task.Run(() => _harness.DeleteSession(saved)); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Problem = $"The session could not be deleted: {e.Message}"; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _harness.Log.Write(LogKind.Notice, e, "Deleting a session"); Problem = $"The session could not be deleted: {e.Message}"; }
         await LoadAsync();
     }
 
@@ -387,7 +388,8 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
             if (s.Conversation!.Session.Model is not { } m || m.Key == before?.Key) _ = s.SetModelAsync(now);
     }
 
-    [RelayCommand] private void ShowSettings() { Settings.Section = Settings.Section; IsSettings = true; }
+    [RelayCommand] private void ShowSettings() { if (Settings.IsLogs) _ = Settings.Logs.LoadAsync(); IsSettings = true; }
+    [RelayCommand] private Task ShowLogs() { IsSettings = true; return Settings.ShowCommand.ExecuteAsync(SettingsSection.Logs); }
     [RelayCommand] private void CloseSettings() => IsSettings = false;
     [RelayCommand] private Task ShowProviders() { IsSettings = true; return Settings.ShowCommand.ExecuteAsync(SettingsSection.Providers); }
     [RelayCommand] private void ShowUpdates() { Settings.Section = SettingsSection.Updates; IsSettings = true; }
@@ -413,6 +415,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         new("name", "pencil", "Rename this session", (_, s, a) => { if (a.Length > 0 && s.Conversation is { } c) { c.Session.Name = a; s.Title = a; } }),
         new("reload", "refresh-cw", "Load extensions, skills and settings again", (_, s, _) => _ = s.RunAsync(() => s.Conversation!.ReloadAsync())),
         new("export", "download", "Save the conversation as a web page", (_, s, _) => _ = s.RunAsync(() => { s.UI.Notify($"Saved as {s.Conversation!.Export()}"); return Task.CompletedTask; })),
+        new("logs", "file-text", "Show what failed or took long, and export it", (m, _, _) => _ = m.ShowLogs()),
         new("hotkeys", "command", "Show keyboard shortcuts", (m, _, _) => { m.IsSettings = true; m.Settings.Section = SettingsSection.Shortcuts; }),
     ];
 

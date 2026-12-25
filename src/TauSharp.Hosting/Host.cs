@@ -26,8 +26,10 @@ public static class Host
     public static AgentServices CreateServices(string? agentDir = null)
     {
         agentDir = Path.GetFullPath(agentDir ?? AppPaths.DefaultAgentDir);
-        if (new Settings(agentDir, null, false).Str("httpProxy") is { Length: > 0 } proxy) ProviderHttp.Default = ProviderHttp.CreateClient(proxy);
+        var settings = new Settings(agentDir, null, false);
+        if (settings.Str("httpProxy") is { Length: > 0 } proxy) ProviderHttp.Default = ProviderHttp.CreateClient(proxy);
         var models = new ModelRegistry(new FileCredentialStore(Path.Combine(agentDir, "auth.json")), Path.Combine(agentDir, "models.json"), Path.Combine(agentDir, "cache", "models"), BuiltInProviders.Create(() => AppPaths.DeviceId(agentDir)));
-        return new() { AgentDir = agentDir, Models = models, Loader = new(Path.Combine(agentDir, "cache", "extensions")), BuiltIns = BuiltInExtensions };
+        var log = new EventLog(Path.Combine(agentDir, "logs"), () => LogMask.KnownSecrets(agentDir, models.Credentials)) { SlowMs = settings.Int("logs.slowMs", 30_000) };
+        return new() { Log = log, AgentDir = agentDir, Models = models, Loader = new(Path.Combine(agentDir, "cache", "extensions")), BuiltIns = BuiltInExtensions };
     }
 }

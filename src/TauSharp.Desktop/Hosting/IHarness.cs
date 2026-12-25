@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using TauSharp.Ai;
+using TauSharp.CodingAgent;
 using TauSharp.Extensibility;
 using TauSharp.Projects;
 using IAgentSession = TauSharp.Extensibility.IAgentSession;
@@ -23,6 +24,9 @@ public interface IHarness : IAsyncDisposable
 {
     string AgentDir { get; }
     ModelRegistry Models { get; }
+    EventLog Log { get; }
+    /// <summary>The whole log as text. Reads files, so call it off the UI thread.</summary>
+    string ExportLog(DateTimeOffset now);
     ProjectCatalog Projects { get; }
     /// <summary>Reads session files, so call it off the UI thread. Null lists all folders.</summary>
     IReadOnlyList<SavedSession> ListSessions(string? cwd = null);

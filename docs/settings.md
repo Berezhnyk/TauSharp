@@ -9,7 +9,7 @@ Settings are JSON. `/settings` changes the common ones.
 
 Dots in the names below stand for nested objects: `compaction.enabled` is `{"compaction": {"enabled": true}}`. Extensions can read any key of their own.
 
-Other files in `~/.tausharp/agent`: `auth.json` (credentials), `models.json` ([Models](models.md)), `keybindings.json` ([Key bindings](keybindings.md)), `mcp.json` ([MCP](mcp.md)), `computer-use.json` ([Computer use](computer-use.md)), `trust.json`, and the directories `extensions`, `skills`, `prompts`, `themes` and `sessions`.
+Other files in `~/.tausharp/agent`: `auth.json` (credentials), `models.json` ([Models](models.md)), `keybindings.json` ([Key bindings](keybindings.md)), `mcp.json` ([MCP](mcp.md)), `computer-use.json` ([Computer use](computer-use.md)), `trust.json`, and the directories `logs` ([Logs](desktop.md#logs)), `extensions`, `skills`, `prompts`, `themes` and `sessions`.
 
 ## Model
 
@@ -58,6 +58,12 @@ Other files in `~/.tausharp/agent`: `auth.json` (credentials), `models.json` ([M
 | `retry.maxRetries`, `retry.baseDelayMs`, `retry.maxAgentDelayMs` | `3`, `2000`, `60000` | How often, and how long to wait; the wait doubles each time |
 | `retry.provider.maxRetries` | `0` | Extra attempts for each single request |
 | `retry.provider.maxRetryDelayMs` | `60000` | Longest wait a server may ask for; `0` accepts any |
+
+## Logs
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `logs.slowMs` | `30000` | Answers and tools that take at least this long are [logged](desktop.md#logs) as slow; `0` logs all. Your settings only. |
 
 ## Terminal
 

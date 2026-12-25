@@ -70,7 +70,7 @@ public sealed class ExtensionHost : IAsyncDisposable
         if (McpServers.Count > 0) await EmitAsync(new McpServersChangeEvent(McpServers));
     }
 
-    void Report(string what, Exception e, LoadedExtension? x = null) => Session.Notice($"Extension {x?.Name} failed in {what}: {e.Message}".Replace("  ", " "), NotifyLevel.Error);
+    void Report(string what, Exception e, LoadedExtension? x = null) => Session.Notice($"Extension {x?.Name} failed in {what}: {e.Message}".Replace("  ", " "), NotifyLevel.Error, e);
 
     // ---- Events ----
 
@@ -337,7 +337,7 @@ sealed class UIProxy(AgentSession s) : IExtensionUI
     public Task<string?> InputAsync(string title, string? placeholder, DialogOptions? d, bool secret) => Dialog<string?>(title, null, d, u => u.InputAsync(title, placeholder, d, secret));
     public Task<string?> EditorAsync(string title, string? prefill, DialogOptions? d) => Dialog<string?>(title, null, d, u => u.EditorAsync(title, prefill, d));
     public Task<T?> CustomAsync<T>(Func<ITheme, Action<T?>, IFocusable> factory, bool overlay) => Dialog("", default(T), null, u => u.CustomAsync(factory, overlay));
-    public void Notify(string message, NotifyLevel level) { if (U is { } u) u.Notify(message, level); else if (level != NotifyLevel.Info) s.Notice(message, level); }
+    public void Notify(string message, NotifyLevel level) { if (U is { } u) { s.Logger?.Notice(message, level); u.Notify(message, level); } else if (level != NotifyLevel.Info) s.Notice(message, level); }
     public void SetStatus(string key, string? text) => U?.SetStatus(key, text);
     public void SetWidget(string key, IReadOnlyList<string>? lines, WidgetPlacement p) => U?.SetWidget(key, lines, p);
     public void SetWidget(string key, Func<ITheme, IComponent> factory, WidgetPlacement p) => U?.SetWidget(key, factory, p);

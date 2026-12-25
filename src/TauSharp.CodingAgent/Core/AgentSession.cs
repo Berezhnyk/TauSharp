@@ -13,6 +13,8 @@ public sealed class AgentServices
     public required ModelRegistry Models { get; init; }
     public required ExtensionLoader Loader { get; init; }
     public IReadOnlyList<ExtensionFactory> BuiltIns { get; init; } = [];
+    /// <summary>Null keeps no log.</summary>
+    public EventLog? Log { get; init; }
 }
 
 /// <summary>Tool choice from the command line. <see cref="Tools"/> has plain names and patterns, or only <c>+name</c>/<c>-name</c> changes.</summary>
@@ -74,6 +76,7 @@ public sealed partial class AgentSession : IAgentSession
     readonly List<Action<ExtensionEvent>> _observers = [];
     readonly ToolOptions _toolOptions = new();
     readonly ToolSelection _selection;
+    internal SessionLogger? Logger { get; }
 
     // Tools
     readonly OrderedDictionary<string, (ToolDefinition Tool, string Source)> _tools = [];
@@ -103,6 +106,7 @@ public sealed partial class AgentSession : IAgentSession
         Extensions = new(this, c.Flags);
         ScopedModels = c.ScopedModels;
         _warmer = new(this);
+        if (c.Services.Log is { } log) Logger = new(this, log);
     }
 
     /// <summary>Creates the session and loads its extensions. Call <see cref="StartAsync"/> once a user interface is attached.</summary>
@@ -181,11 +185,12 @@ public sealed partial class AgentSession : IAgentSession
     internal async Task EmitAsync(ExtensionEvent e) { await Extensions.EmitAsync(e); Observe(e); }
     void Observe(ExtensionEvent e)
     {
+        Logger?.Observe(e);
         List<Action<ExtensionEvent>> now; lock (_observers) now = [.. _observers];
-        foreach (var o in now) try { o(e); } catch (Exception x) { System.Diagnostics.Trace.TraceError(x.ToString()); }
+        foreach (var o in now) try { o(e); } catch (Exception x) { System.Diagnostics.Trace.TraceError(x.ToString()); Services.Log?.Handled($"Showing {e.GetType().Name}", x); }
     }
     void Fire(ExtensionEvent e) { Observe(e); _ = Task.Run(() => Extensions.EmitAsync(e)); }
-    public void Notice(string message, NotifyLevel level = NotifyLevel.Warning) => Observe(new NoticeEvent(message, level));
+    public void Notice(string message, NotifyLevel level = NotifyLevel.Warning, Exception? error = null) => Observe(new NoticeEvent(message, level) { Error = error });
 
     // ---- Model ----
 
@@ -354,7 +359,7 @@ public sealed partial class AgentSession : IAgentSession
                     hidden.UnionWith(c.HiddenDeclarations ?? []);
                     foreach (var (k, v) in c.Descriptions ?? new Dictionary<string, string>()) texts[k] = v;
                 }
-                catch (Exception e) { Notice($"Tool {t.Definition.Name} failed to prepare the tool list: {e.Message}", NotifyLevel.Error); }
+                catch (Exception e) { Notice($"Tool {t.Definition.Name} failed to prepare the tool list: {e.Message}", NotifyLevel.Error, e); }
         // In transcript order, because the active list is.
         var by = l.Declared.ToDictionary(t => t.Definition.Name);
         return (ActiveTools.Where(by.ContainsKey).Select(n => (AgentTool)new HostTool(this, by[n].Definition, texts.GetValueOrDefault(n))).ToList(), hidden);
@@ -495,7 +500,7 @@ public sealed partial class AgentSession : IAgentSession
                 accepted?.Invoke(Disposition.Handled);
                 try { await command.Definition.Handler(args, Extensions.CommandContext); }
                 catch (OperationCanceledException) { }
-                catch (Exception e) { Notice($"/{name}: {e.Message}", NotifyLevel.Error); }
+                catch (Exception e) { Notice($"/{name}: {e.Message}", NotifyLevel.Error, e); }
                 return;
             }
         }
@@ -587,7 +592,7 @@ public sealed partial class AgentSession : IAgentSession
     }
 
     internal void SendUserMessage(string text, MessageDelivery delivery, IReadOnlyList<ImageContent>? images, bool expand) =>
-        _ = Task.Run(async () => { try { await SubmitAsync(text, images, delivery, "extension", expand: expand); } catch (Exception e) { Notice(e.Message, NotifyLevel.Error); } });
+        _ = Task.Run(async () => { try { await SubmitAsync(text, images, delivery, "extension", expand: expand); } catch (Exception e) { Notice(e.Message, NotifyLevel.Error, e); } });
 
     static CustomMessage Custom(CustomMessageInput m) => new() { CustomType = m.CustomType, Content = [new TextContent(m.Content), .. m.Images ?? []], Display = m.Display, Details = m.Details?.DeepClone() };
 
@@ -602,7 +607,7 @@ public sealed partial class AgentSession : IAgentSession
         }
         if (!triggerTurn) { _ = Task.Run(() => AppendAsync(m)); return; }
         if (IsCompacting) { lock (_lock) _nextTurn.Add(m); return; }
-        _ = Task.Run(async () => { try { await RunAsync(m, null); } catch (Exception e) { Notice(e.Message, NotifyLevel.Error); } });
+        _ = Task.Run(async () => { try { await RunAsync(m, null); } catch (Exception e) { Notice(e.Message, NotifyLevel.Error, e); } });
     }
 
     async Task AppendAsync(Message m) { Store.AppendMessage(m); await EmitAsync(new MessageStartEvent(m)); await EmitAsync(new MessageEndEvent(m)); }
@@ -663,7 +668,7 @@ public sealed partial class AgentSession : IAgentSession
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
-        catch (Exception e) { LastError = e.Message; Notice(e.Message, NotifyLevel.Error); }
+        catch (Exception e) { LastError = e.Message; Notice(e.Message, NotifyLevel.Error, e); }
         finally
         {
             var aborted = ct.IsCancellationRequested;

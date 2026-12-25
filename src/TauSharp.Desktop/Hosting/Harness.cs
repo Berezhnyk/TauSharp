@@ -24,6 +24,8 @@ public sealed class Harness : IHarness
     public AgentServices Services { get; }
     public string AgentDir => Services.AgentDir;
     public ModelRegistry Models => Services.Models;
+    public EventLog Log => Services.Log!;
+    public string ExportLog(DateTimeOffset now) => LogExport.Text(Services, Log, now);
     public ProjectCatalog Projects { get; }
 
     public IReadOnlyList<SavedSession> ListSessions(string? cwd = null)
@@ -194,7 +196,7 @@ internal sealed class Conversation : IConversation
             if (Current.Extensions.MessageRenderer(m.CustomType) is { } render && render(new(m.CustomType, m.Content, m.Details, false), ui.Theme) is { } c)
                 return DesktopUI.AnsiPattern().Replace(string.Join('\n', c.Render(100)), "").Trim();
         }
-        catch (Exception x) { return $"A message of type {m.CustomType} could not be shown: {x.Message}"; }
+        catch (Exception x) { Runtime.Services.Log?.Handled($"Showing a message of type {m.CustomType}", x); return $"A message of type {m.CustomType} could not be shown: {x.Message}"; }
         return m.Content.PlainText();
     }
 
@@ -203,7 +205,7 @@ internal sealed class Conversation : IConversation
     {
         if (e.Type != "custom" || e["customType"] is not { } type || Runtime.UI is not { } ui || Current.Extensions.EntryRenderer(type) is not { } render) return null;
         try { return render(e.Raw["data"], ui.Theme) is { } c && string.Join('\n', c.Render(100)).Trim() is { Length: > 0 } text ? DesktopUI.AnsiPattern().Replace(text, "") : null; }
-        catch (Exception x) { return $"An entry of type {type} could not be shown: {x.Message}"; }
+        catch (Exception x) { Runtime.Services.Log?.Handled($"Showing an entry of type {type}", x); return $"An entry of type {type} could not be shown: {x.Message}"; }
     }
 
     public Task SubmitAsync(string text, IReadOnlyList<ImageContent> images, MessageDelivery delivery) => Current.SubmitAsync(text, images, delivery, "interactive");

@@ -21,6 +21,6 @@ public sealed class QueueUpdateEvent(IReadOnlyList<string> steering, IReadOnlyLi
 public sealed class EntryAppendedEvent(SessionEntry entry) : ExtensionEvent { public SessionEntry Entry => entry; }
 public sealed class BashOutputEvent(string chunk) : ExtensionEvent { public string Chunk => chunk; }
 /// <summary>Something the user should know, such as a failing extension.</summary>
-public sealed class NoticeEvent(string message, NotifyLevel level) : ExtensionEvent { public string Message => message; public NotifyLevel Level => level; }
+public sealed class NoticeEvent(string message, NotifyLevel level) : ExtensionEvent { public string Message => message; public NotifyLevel Level => level; /** <summary>What caused it, for the log.</summary> */ public Exception? Error { get; init; } }
 /// <summary>The active tools or the loaded resources changed.</summary>
 public sealed class CapabilitiesChangedEvent : ExtensionEvent;
