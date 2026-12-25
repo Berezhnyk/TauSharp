@@ -94,6 +94,16 @@ public sealed class StdioTests : IDisposable
     }
 
     [Fact]
+    public async Task Reports_a_server_that_stopped_reading()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Needs a POSIX shell.");
+        // The first message finds nobody who reads it, as when a server fails right at its start.
+        await using var deaf = workspace.Connect("""{ "command": "sh", "args": ["-c", "exec 0<&-; echo missing API key >&2; sleep 3"] }""");
+        await Assert.ThrowsAsync<McpException>(() => deaf.ConnectAsync());
+        Assert.StartsWith("the server closed the connection", deaf.Error);
+    }
+
+    [Fact]
     public async Task Shares_one_connection_attempt_and_closes_while_connecting()
     {
         var starts = Path.Combine(workspace.Root, "starts");
