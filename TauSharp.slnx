@@ -6,13 +6,16 @@
     <Project Path="src/TauSharp.Extensibility/TauSharp.Extensibility.csproj" />
     <Project Path="src/TauSharp.Extensions.BuiltIn/TauSharp.Extensions.BuiltIn.csproj" />
     <Project Path="src/TauSharp.Extensions.Mcp/TauSharp.Extensions.Mcp.csproj" />
+    <Project Path="src/TauSharp.Extensions.Projects/TauSharp.Extensions.Projects.csproj" />
     <Project Path="src/TauSharp.Mcp/TauSharp.Mcp.csproj" />
+    <Project Path="src/TauSharp.Projects/TauSharp.Projects.csproj" />
     <Project Path="src/TauSharp.Tui/TauSharp.Tui.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/TauSharp.Extensions.BuiltIn.Tests/TauSharp.Extensions.BuiltIn.Tests.csproj" />
     <Project Path="tests/TauSharp.Extensions.Mcp.Tests/TauSharp.Extensions.Mcp.Tests.csproj" />
     <Project Path="tests/TauSharp.Mcp.Tests/TauSharp.Mcp.Tests.csproj" />
+    <Project Path="tests/TauSharp.Projects.Tests/TauSharp.Projects.Tests.csproj" />
     <Project Path="tests/TauSharp.Tui.Tests/TauSharp.Tui.Tests.csproj" />
     <Project Path="tests/TestServer/TestServer.csproj" />
   </Folder>

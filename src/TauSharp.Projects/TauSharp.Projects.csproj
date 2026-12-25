@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Project coordinator engine: threads, project memory, messaging and schedules. Has no harness dependency.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="TauSharp.Projects.Tests" />
+  </ItemGroup>
+</Project>
