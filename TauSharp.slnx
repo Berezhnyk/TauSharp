@@ -4,9 +4,11 @@
     <Project Path="src/TauSharp.Ai/TauSharp.Ai.csproj" />
     <Project Path="src/TauSharp.CodingAgent/TauSharp.CodingAgent.csproj" />
     <Project Path="src/TauSharp.Extensibility/TauSharp.Extensibility.csproj" />
+    <Project Path="src/TauSharp.Extensions.BuiltIn/TauSharp.Extensions.BuiltIn.csproj" />
     <Project Path="src/TauSharp.Tui/TauSharp.Tui.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/TauSharp.Extensions.BuiltIn.Tests/TauSharp.Extensions.BuiltIn.Tests.csproj" />
     <Project Path="tests/TauSharp.Tui.Tests/TauSharp.Tui.Tests.csproj" />
   </Folder>
 </Solution>
