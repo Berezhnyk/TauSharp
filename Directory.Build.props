@@ -1,0 +1,21 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <!-- Linux needs no libicu then. Windows and macOS bring ICU, and Windows needs it for IANA time zones. -->
+    <InvariantGlobalization Condition="$(RuntimeIdentifier.StartsWith('linux')) or ('$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('Linux')))">true</InvariantGlobalization>
+    <Version>0.1.0</Version>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <Authors>Ivan Berezhnyk</Authors>
+    <!-- MIT covers the parts that come from pi. -->
+    <PackageLicenseExpression>Apache-2.0 AND MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/Berezhnyk/TauSharp</PackageProjectUrl>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)NOTICE;$(MSBuildThisFileDirectory)LICENSE;$(MSBuildThisFileDirectory)LICENSE-pi.txt;$(MSBuildThisFileDirectory)THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="" Visible="false" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,7 @@
+TauSharp
+Copyright 2026 Ivan Berezhnyk
+https://github.com/Berezhnyk/TauSharp
+
+TauSharp is a port of pi (https://github.com/earendil-works/pi) to .NET.
+pi is Copyright (c) 2026 Earendil Inc. and licensed under the MIT License,
+see LICENSE-pi.txt. Other projects are listed in THIRD-PARTY-NOTICES.md.
