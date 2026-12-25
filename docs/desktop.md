@@ -1,6 +1,6 @@
 # Desktop app
 
-`tausharp-desktop` is a window on the same agent as the `tausharp` command. Both use the same sessions, settings, sign-ins and extensions, so you can start in one and continue in the other. A release archive holds both programs. It runs on Windows, macOS and Linux.
+`tausharp-desktop` is a window on the same agent as the `tausharp` command. Both use the same sessions, settings, sign-ins and extensions, so you can start in one and continue in the other. The Windows installer and the release archives hold both programs. It runs on Windows, macOS and Linux.
 
 ```sh
 tausharp-desktop path/to/folder

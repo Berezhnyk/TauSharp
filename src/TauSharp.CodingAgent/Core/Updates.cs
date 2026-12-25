@@ -4,6 +4,7 @@ using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
+using Microsoft.Win32;
 using TauSharp.Ai;
 
 namespace TauSharp.CodingAgent;
@@ -197,6 +198,7 @@ public sealed class Installation(string folder)
             if (restart) await WaitForEndAsync(caller);
             if (target.IsUsedByOthers(caller)) throw new UpdateException("TauSharp still runs in another window or terminal. Close it and update again.");
             await target.SwapAsync(AppContext.BaseDirectory);
+            target.ShowVersion(AppPaths.Version);
         }
         // It is still open, so there is nothing to start again.
         catch (TimeoutException) { (error, restart) = ("TauSharp did not close, so it was not updated.", false); }
@@ -205,6 +207,18 @@ public sealed class Installation(string folder)
         try { Directory.CreateDirectory(target.Work); File.WriteAllText(target.ResultFile, error ?? ""); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* Only the message is lost. */ }
         if (restart) Process.Start(new ProcessStartInfo(Program(target.Folder, "tausharp-desktop")) { UseShellExecute = false, WorkingDirectory = AppPaths.Home })?.Dispose();
         return error is null ? 0 : 1;
+    }
+
+    /// <summary>Puts the new version into the list of installed apps of Windows, if the Windows installer (eng/windows/tausharp.iss) made this folder.</summary>
+    private void ShowVersion(string version)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\{C52E9DAC-6635-4B67-AD6C-CF331CA762A8}_is1", true);
+            if (key?.GetValue("InstallLocation") is string { Length: > 0 } place && string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(place)), Folder, StringComparison.OrdinalIgnoreCase)) key.SetValue("DisplayVersion", version);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { /* The update itself has worked. */ }
     }
 
     private static async Task WaitForEndAsync(int id)

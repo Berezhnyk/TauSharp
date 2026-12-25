@@ -11,7 +11,7 @@ Start with the [quickstart](quickstart.md).
 | [Sessions](sessions.md) | Resume, branch, compact, export; the file format |
 | [Key bindings](keybindings.md) | All shortcuts and how to change them |
 | [Security](security.md) | What the agent can do, project trust |
-| [Windows](windows.md) | Shells and terminals |
+| [Windows](windows.md) | Installer, shells and terminals |
 
 | Extend it | |
 |---|---|

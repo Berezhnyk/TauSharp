@@ -2,7 +2,7 @@
 
 ## Install
 
-Unpack the archive for your system from the [releases](https://github.com/Berezhnyk/TauSharp/releases) and put its folder on your `PATH`. It needs no .NET installation. To build it yourself, see the repository's README.
+On Windows, download `tausharp-<version>-win-x64-setup.exe` from the [releases](https://github.com/Berezhnyk/TauSharp/releases) and run it. On other systems, unpack the archive for your system and put its folder on your `PATH`. Neither needs a .NET installation. To build it yourself, see the repository's README.
 
 On Windows, also install [Git for Windows](https://git-scm.com/download/win): the agent runs commands with its Bash. See [Windows](windows.md).
 
