@@ -99,7 +99,7 @@ Shows the extensions, skills, prompt templates and themes that were found, and t
 
 Installs the newest [release](https://github.com/Berezhnyk/TauSharp/releases) over the folder that `tausharp` runs from, together with the desktop app. Close other TauSharp windows and terminals first. The download is checked against its checksum and started once before anything is replaced, and the earlier version comes back if the installation fails. Your settings and sessions are elsewhere and stay as they are.
 
-This works for an unpacked release archive in a folder that you may write to. Otherwise the command only names the new version. Pre-releases are offered only when you run one.
+This works for an app from the [Windows installer](windows.md#installer) and for an unpacked release archive in a folder that you may write to. Otherwise the command only names the new version. Pre-releases are offered only when you run one.
 
 ## Exit code
 

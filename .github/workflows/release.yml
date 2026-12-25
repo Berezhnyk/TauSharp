@@ -93,12 +93,45 @@ jobs:
           # About 400 MB. The GitHub release keeps its own copy.
           retention-days: 1
 
+  # Inno Setup runs only on Windows, where GitHub's image has it.
+  installer:
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+
+      - name: Build the Windows installers
+        shell: bash
+        env:
+          VERSION: ${{ needs.package.outputs.version }}
+        run: bash eng/installer.sh "$VERSION" release installers
+
+      - name: Upload the installers
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installers
+          path: installers
+          if-no-files-found: error
+          retention-days: 1
+
   # The archives are all built on Linux, so each one is started on the system it is for.
   smoke-test:
     name: smoke-test (${{ matrix.rid }})
-    needs: package
+    needs: [package, installer]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: read
     strategy:
@@ -129,6 +162,21 @@ jobs:
           VERSION: ${{ needs.package.outputs.version }}
           RID: ${{ matrix.rid }}
         run: bash eng/smoke-test.sh "$VERSION" "$RID" release
+
+      - name: Download the installers
+        if: runner.os == 'Windows'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installers
+          path: installers
+
+      - name: Install, update and remove TauSharp
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          VERSION: ${{ needs.package.outputs.version }}
+          RID: ${{ matrix.rid }}
+        run: bash eng/installer-test.sh "$VERSION" "$RID" release installers
 
   # Off until the repository variable NUGET_USER holds a nuget.org user name and nuget.org trusts this workflow.
   nuget:
@@ -187,9 +235,18 @@ jobs:
           name: release
           path: release
 
-      - name: Check the archives
+      - name: Download the installers
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installers
+          path: release
+
+      - name: Check the archives and installers
         working-directory: release
-        run: sha256sum --check --strict SHA256SUMS
+        run: |
+          cat SHA256SUMS-installers >> SHA256SUMS
+          rm SHA256SUMS-installers
+          sha256sum --check --strict SHA256SUMS
 
       # GitHub offers attestations for private repositories only on Enterprise Cloud.
       - name: Attest where the archives were built

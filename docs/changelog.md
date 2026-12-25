@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- An installer for Windows, `tausharp-<version>-win-x64-setup.exe`: start menu, `PATH`, and removal in the Windows settings. An installed app still updates itself
+
 ## 0.1.2
 
 - Desktop app: mentions of a thread in a project's conversation, such as "Thread #8", are links that open it
