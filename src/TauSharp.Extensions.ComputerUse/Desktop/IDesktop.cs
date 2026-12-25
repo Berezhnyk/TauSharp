@@ -5,6 +5,9 @@ public readonly record struct Area(int X, int Y, int Width, int Height);
 
 public sealed record DisplayInfo(Area Bounds, bool Primary);
 
+/// <param name="Bounds">What the user sees of it, without the invisible border for resizing.</param>
+public sealed record WindowInfo(nint Id, string Title, Area Bounds);
+
 public enum MouseButton { Left, Right, Middle }
 
 /// <summary>The screen, mouse and keyboard of one operating system. Positions are physical pixels of the desktop. Failures throw with a text that the model can understand.</summary>
@@ -15,6 +18,10 @@ public interface IDesktop : IDisposable
     Frame Capture(Area area);
     /// <summary>Title of the window that gets the keyboard input, or null when unknown.</summary>
     string? ActiveWindow { get; }
+    /// <summary>Visible windows with a title, front first. Empty when unknown.</summary>
+    IReadOnlyList<WindowInfo> GetWindows();
+    /// <summary>Position of the mouse, or null when unknown.</summary>
+    (int X, int Y)? Mouse { get; }
     void Move(int x, int y);
     void Button(MouseButton button, bool down);
     /// <param name="right">Wheel steps to the right; negative is left.</param>
@@ -27,6 +34,17 @@ public interface IDesktop : IDisposable
     void Type(string text);
     /// <summary>Calls <paramref name="stop"/> when the user presses Ctrl+Alt+Escape in any program. Null when the combination is taken.</summary>
     IDisposable? WatchStopKey(Action stop);
+    /// <summary>Shows the user what the agent watches. Null when this system cannot do it without disturbing screenshots or clicks.</summary>
+    IHighlight? CreateHighlight();
+}
+
+/// <summary>Marks what the agent watches and the mouse while it uses it. Screenshots do not show it, and clicks go through it.</summary>
+public interface IHighlight : IDisposable
+{
+    /// <param name="window">The watched window, which the frame follows. Null frames the display.</param>
+    /// <param name="mouse">Highlight the mouse too.</param>
+    void Show(Area display, WindowInfo? window, string label, bool mouse);
+    void Hide();
 }
 
 public static class Desktops

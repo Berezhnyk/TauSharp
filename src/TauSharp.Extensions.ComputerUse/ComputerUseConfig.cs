@@ -40,6 +40,10 @@ public sealed record ComputerUseConfig
     public ThinkingLevel ThinkingLevel { get; init; }
     /// <summary>Longest side of the pictures for the vision model, in pixels.</summary>
     public int ImageSize { get; init; } = 1600;
+    /// <summary>Longest side of the reduced picture in which the vision model first looks for the part that matters. 0 always sends the whole picture.</summary>
+    public int OverviewSize { get; init; } = 800;
+    /// <summary>Frame what the agent watches and highlight the mouse while it uses it.</summary>
+    public bool Highlight { get; init; } = true;
     /// <summary>Limit for one answer of the vision model.</summary>
     public int MaxTokens { get; init; } = 4096;
 
@@ -60,5 +64,5 @@ public sealed record ComputerUseConfig
         AtomicFile.WriteAllText(FileIn(agentDir), Json.Write(this, true) + "\n");
     }
 
-    ComputerUseConfig Checked() => this with { ImageSize = Math.Clamp(ImageSize, 320, 4096), MaxTokens = Math.Max(256, MaxTokens), VisionModel = string.IsNullOrWhiteSpace(VisionModel) ? null : VisionModel.Trim() };
+    ComputerUseConfig Checked() => this with { ImageSize = Math.Clamp(ImageSize, 320, 4096), OverviewSize = OverviewSize <= 0 ? 0 : Math.Clamp(OverviewSize, 320, 4096), MaxTokens = Math.Max(256, MaxTokens), VisionModel = string.IsNullOrWhiteSpace(VisionModel) ? null : VisionModel.Trim() };
 }

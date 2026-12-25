@@ -16,6 +16,12 @@ Type `/computer` and choose how much you allow:
 
 **Ctrl+Alt+Esc stops the agent from any window** while it uses the mouse and keyboard. If another program already uses that combination, TauSharp says so, and you can only stop the agent in its own window.
 
+## What you see while it works
+
+On Windows, a yellow frame surrounds what the agent is looking at: the whole screen, or one window when it only needs that one. The frame follows the window. A label at its top says whether the agent is only looking or also using the mouse and keyboard. While it uses the mouse, the pointer has a yellow ring, which fills when the agent clicks, and glides to its target so that you can follow it.
+
+The frame, label and ring are not in the screenshots that the model gets, and clicks go through them. On Windows versions before 10 2004 they disappear for a moment during each screenshot. They go away when the agent has finished its answer. Set `highlight` to `false` to do without them.
+
 ## The model that reads the screen
 
 The model of the conversation does not have to see the screen itself. Choose a vision model with `/computer model`, for example one on your own computer in [LM Studio or Ollama](local-models.md). It then gets each screenshot with a question and answers in words, with the positions of buttons and fields. The model of the conversation gets only this text and decides what to do.
@@ -23,6 +29,13 @@ The model of the conversation does not have to see the screen itself. Choose a v
 - Screenshots go only to the model you chose. If it is not available, the agent gets an error; nothing is sent to another model instead.
 - What the vision model writes about the screen does go to the model of the conversation. If that one runs in the cloud, so does the text that was read from your screen.
 - Without a choice, the model of the conversation gets the screenshots, if it takes pictures.
+
+Large pictures cost a local model a lot of time, so it gets as little as it needs:
+
+1. First a small version of the picture, with the question which part matters.
+2. Then only that part, in full sharpness, to read the text or find the exact position of a button.
+
+If the small version is not enough to find something, the model gets the large picture. The agent can also look at a single window, which leaves out everything else on the screen. `overviewSize` sets the size of the small version; `0` always sends the whole picture at `imageSize`.
 
 To click, a model must know where things are, and many vision models only describe. After you choose one, TauSharp shows it a test picture and tells you whether it finds things. The Qwen VL models are trained for this. The test also finds out how the model counts positions, which differs between models.
 
@@ -35,7 +48,9 @@ They are in `~/.tausharp/agent/computer-use.json`. A project cannot change them.
   "mode": "off",
   "visionModel": "lm-studio/qwen3-vl-8b",
   "coordinates": "normalized",
-  "imageSize": 1600
+  "imageSize": 1600,
+  "overviewSize": 800,
+  "highlight": true
 }
 ```
 
@@ -45,6 +60,8 @@ They are in `~/.tausharp/agent/computer-use.json`. A project cannot change them.
 | `visionModel` | the model of the conversation | `provider/model` |
 | `coordinates` | `"auto"` | How the vision model counts positions: `normalized` (0 to 1000), `normalizedYx` (the same with y first) or `pixels`. The test sets it. |
 | `imageSize` | `1600` | Longest side of the pictures in pixels. Smaller is faster, larger is better for small text. |
+| `overviewSize` | `800` | Longest side of the small version that the model gets first. `0` turns this off. |
+| `highlight` | `true` | Show the frame, the label and the ring around the pointer |
 | `thinkingLevel` | `"off"` | Thinking of the vision model |
 | `maxTokens` | `4096` | Limit for one answer of the vision model |
 
@@ -57,4 +74,4 @@ The agent acts with your rights in every program that is open, without asking be
 - Windows 10 and later, and Linux with X11. Not macOS and not Wayland.
 - Windows does not let TauSharp click in windows of programs that run as administrator, on the lock screen, or in the prompts of User Account Control.
 - Only one conversation at a time can use the mouse and keyboard.
-- On Linux, several monitors count as one display.
+- On Linux, several monitors count as one display, there is no frame or ring, and the agent cannot choose a single window.
