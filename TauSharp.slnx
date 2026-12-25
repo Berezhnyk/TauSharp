@@ -5,6 +5,7 @@
     <Project Path="src/TauSharp.CodingAgent/TauSharp.CodingAgent.csproj" />
     <Project Path="src/TauSharp.Extensibility/TauSharp.Extensibility.csproj" />
     <Project Path="src/TauSharp.Extensions.BuiltIn/TauSharp.Extensions.BuiltIn.csproj" />
+    <Project Path="src/TauSharp.Extensions.ComputerUse/TauSharp.Extensions.ComputerUse.csproj" />
     <Project Path="src/TauSharp.Extensions.Mcp/TauSharp.Extensions.Mcp.csproj" />
     <Project Path="src/TauSharp.Extensions.Projects/TauSharp.Extensions.Projects.csproj" />
     <Project Path="src/TauSharp.Mcp/TauSharp.Mcp.csproj" />

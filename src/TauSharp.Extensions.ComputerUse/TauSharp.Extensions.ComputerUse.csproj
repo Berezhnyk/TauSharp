@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Computer use for tausharp sessions: the agent sees the screen, through a vision model of your choice, and uses the mouse and keyboard.</Description>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../TauSharp.Extensibility/TauSharp.Extensibility.csproj" />
+    <InternalsVisibleTo Include="TauSharp.Extensions.ComputerUse.Tests" />
+  </ItemGroup>
+</Project>
