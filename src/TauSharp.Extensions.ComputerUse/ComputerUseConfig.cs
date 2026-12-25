@@ -41,7 +41,7 @@ public sealed record ComputerUseConfig
     /// <summary>Longest side of the pictures for the vision model, in pixels.</summary>
     public int ImageSize { get; init; } = 1600;
     /// <summary>Longest side of the reduced picture in which the vision model first looks for the part that matters. 0 always sends the whole picture.</summary>
-    public int OverviewSize { get; init; } = 800;
+    public int OverviewSize { get; init; } = 1024;
     /// <summary>Frame what the agent watches and highlight the mouse while it uses it.</summary>
     public bool Highlight { get; init; } = true;
     /// <summary>Limit for one answer of the vision model.</summary>

@@ -63,7 +63,7 @@ public class ExtensionTests
         var requests = h.Model.Requests.ToArray();
         Assert.All(requests[1..3], r => Assert.Contains("Is there an error?", r.OfType<UserMessage>().Single().Content.PlainText()));
         // First everything, reduced, and then a sharp part.
-        Assert.Equal([(800, 450), (480, 300)], requests[1..3].Select(Pictures.SizeOf));
+        Assert.Equal([(1024, 576), (480, 300)], requests[1..3].Select(Pictures.SizeOf));
         Assert.All(new[] { requests[0], requests[3] }, r => Assert.DoesNotContain(r, m => m is UserMessage u && u.Content.OfType<ImageContent>().Any() || m is ToolResultMessage t && t.Content.OfType<ImageContent>().Any()));
     }
 
@@ -128,7 +128,7 @@ public class ExtensionTests
         h.Model.Call("computer", new() { ["action"] = "click", ["target"] = "the red square" }).Reply("""{"found": false}""").ReplyWithRed().ReplyWithRed().Reply("ok");
         await h.AskAsync("go");
         Assert.False(Results(h).Single().IsError, Last(h));
-        Assert.Equal([(800, 450), (1600, 900), (640, 400)], h.Model.Requests.ToArray()[1..4].Select(Pictures.SizeOf));
+        Assert.Equal([(1024, 576), (1600, 900), (640, 400)], h.Model.Requests.ToArray()[1..4].Select(Pictures.SizeOf));
     }
 
     [Fact]

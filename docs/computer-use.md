@@ -33,7 +33,7 @@ The model of the conversation does not have to see the screen itself. Choose a v
 Large pictures cost a local model a lot of time, so it gets as little as it needs:
 
 1. First a small version of the picture, with the question which part matters.
-2. Then only that part, in full sharpness, to read the text or find the exact position of a button.
+2. Then only that part, sharper, to read the text or find the exact position of a button.
 
 If the small version is not enough to find something, the model gets the large picture. The agent can also look at a single window, which leaves out everything else on the screen. `overviewSize` sets the size of the small version; `0` always sends the whole picture at `imageSize`.
 
@@ -49,7 +49,7 @@ They are in `~/.tausharp/agent/computer-use.json`. A project cannot change them.
   "visionModel": "lm-studio/qwen3-vl-8b",
   "coordinates": "normalized",
   "imageSize": 1600,
-  "overviewSize": 800,
+  "overviewSize": 1024,
   "highlight": true
 }
 ```
@@ -60,7 +60,7 @@ They are in `~/.tausharp/agent/computer-use.json`. A project cannot change them.
 | `visionModel` | the model of the conversation | `provider/model` |
 | `coordinates` | `"auto"` | How the vision model counts positions: `normalized` (0 to 1000), `normalizedYx` (the same with y first) or `pixels`. The test sets it. |
 | `imageSize` | `1600` | Longest side of the pictures in pixels. Smaller is faster, larger is better for small text. |
-| `overviewSize` | `800` | Longest side of the small version that the model gets first. `0` turns this off. |
+| `overviewSize` | `1024` | Longest side of the small version that the model gets first. `0` turns this off. |
 | `highlight` | `true` | Show the frame, the label and the ring around the pointer |
 | `thinkingLevel` | `"off"` | Thinking of the vision model |
 | `maxTokens` | `4096` | Limit for one answer of the vision model |
