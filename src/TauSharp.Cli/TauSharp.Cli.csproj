@@ -10,7 +10,8 @@
   <ItemGroup>
     <ProjectReference Include="../TauSharp.Hosting/TauSharp.Hosting.csproj" />
     <!-- The agent reads these to answer questions about TauSharp and to write extensions. -->
-    <Content Include="../../docs/**/*.md" LinkBase="docs" CopyToOutputDirectory="PreserveNewest" />
+    <!-- TauSharp.Extensions.BuiltIn brings its own pages. -->
+    <Content Include="../../docs/**/*.md" Exclude="../../docs/codemode.md;../../docs/llama-cpp.md;../../docs/local-models.md" LinkBase="docs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../examples/**/*" Exclude="../../examples/**/bin/**;../../examples/**/obj/**" LinkBase="examples" CopyToOutputDirectory="PreserveNewest" />
     <!-- The Apache License must come along with the Mermaid port. -->
     <Content Include="../TauSharp.Tui/Mermaid/LICENSE.txt;../TauSharp.Tui/Mermaid/NOTICE.md" LinkBase="licenses/mermaid" CopyToOutputDirectory="PreserveNewest" />

@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <Content Include="../../docs/codemode.md;../../docs/llama-cpp.md;../../docs/local-models.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" LinkBase="docs" PackagePath="content/docs/;contentFiles/any/net11.0/docs/" />
     <ProjectReference Include="../TauSharp.Extensibility/TauSharp.Extensibility.csproj" />
     <PackageReference Include="Jint" Version="4.18.2" />
     <EmbeddedResource Include="Codemode/prelude.js" LogicalName="codemode-prelude.js" />
-    <Content Include="docs/*.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" LinkBase="docs" />
     <InternalsVisibleTo Include="TauSharp.Extensions.BuiltIn.Tests" />
   </ItemGroup>
 </Project>
