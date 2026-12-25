@@ -2,22 +2,30 @@
   <Folder Name="/src/">
     <Project Path="src/TauSharp.Agent/TauSharp.Agent.csproj" />
     <Project Path="src/TauSharp.Ai/TauSharp.Ai.csproj" />
+    <Project Path="src/TauSharp.Cli/TauSharp.Cli.csproj" />
     <Project Path="src/TauSharp.CodingAgent/TauSharp.CodingAgent.csproj" />
     <Project Path="src/TauSharp.Extensibility/TauSharp.Extensibility.csproj" />
     <Project Path="src/TauSharp.Extensions.BuiltIn/TauSharp.Extensions.BuiltIn.csproj" />
     <Project Path="src/TauSharp.Extensions.ComputerUse/TauSharp.Extensions.ComputerUse.csproj" />
     <Project Path="src/TauSharp.Extensions.Mcp/TauSharp.Extensions.Mcp.csproj" />
     <Project Path="src/TauSharp.Extensions.Projects/TauSharp.Extensions.Projects.csproj" />
+    <Project Path="src/TauSharp.Hosting/TauSharp.Hosting.csproj" />
     <Project Path="src/TauSharp.Mcp/TauSharp.Mcp.csproj" />
     <Project Path="src/TauSharp.Projects/TauSharp.Projects.csproj" />
     <Project Path="src/TauSharp.Tui/TauSharp.Tui.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/TauSharp.Extensions.BuiltIn.Tests/TauSharp.Extensions.BuiltIn.Tests.csproj" />
+    <Project Path="tests/TauSharp.Extensions.ComputerUse.Tests/TauSharp.Extensions.ComputerUse.Tests.csproj" />
     <Project Path="tests/TauSharp.Extensions.Mcp.Tests/TauSharp.Extensions.Mcp.Tests.csproj" />
     <Project Path="tests/TauSharp.Mcp.Tests/TauSharp.Mcp.Tests.csproj" />
     <Project Path="tests/TauSharp.Projects.Tests/TauSharp.Projects.Tests.csproj" />
+    <Project Path="tests/TauSharp.Tests/TauSharp.Tests.csproj" />
     <Project Path="tests/TauSharp.Tui.Tests/TauSharp.Tui.Tests.csproj" />
     <Project Path="tests/TestServer/TestServer.csproj" />
+  </Folder>
+  <Folder Name="/examples/">
+    <Project Path="examples/sdk/CustomAgent/CustomAgent.csproj" />
+    <Project Path="examples/sdk/Minimal/Minimal.csproj" />
   </Folder>
 </Solution>

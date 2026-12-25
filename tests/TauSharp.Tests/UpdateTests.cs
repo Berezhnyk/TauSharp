@@ -1,0 +1,96 @@
+using System.Formats.Tar;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace TauSharp.Tests;
+
+public sealed class UpdateTests : IDisposable
+{
+    readonly TempDir _dir = new();
+    readonly StubServer _server = new();
+    public void Dispose() { _server.Dispose(); _dir.Dispose(); }
+
+    static string Entry(string version, bool prerelease = false, bool draft = false) => $$"""{"tag_name":"v{{version}}","prerelease":{{(prerelease ? "true" : "false")}},"draft":{{(draft ? "true" : "false")}},"html_url":"https://x/{{version}}","body":"Notes {{version}}","assets":[]}""";
+
+    [Theory]
+    [InlineData("0.1.0", "0.10.0"), InlineData("0.10.0", null), InlineData("0.10.0-beta.1", "0.11.0-beta.2"), InlineData("0.11.0-beta.2", null), InlineData("1.0.0", null)]
+    public async Task OffersTheNewestSuitableRelease(string mine, string? expected)
+    {
+        _server.Reply($"[{Entry("0.9.0")},{Entry("0.11.0-beta.2", true)},{Entry("0.10.0")},{Entry("0.12.0", draft: true)},{Entry("0.2.0")}]");
+        var r = await Updates.CheckAsync(mine, _server.Url + "/r");
+        Assert.Equal(expected, r?.Version);
+        if (r is not null) Assert.Equal(("Notes " + expected, "https://x/" + expected, null), (r.Notes, r.Url, r.Archive));
+    }
+
+    [Fact]
+    public async Task AFailedCheckIsNotTheLatestVersion()
+    {
+        _server.Reply("{}", 404);
+        await Assert.ThrowsAsync<HttpRequestException>(() => Updates.CheckAsync("0.1.0", _server.Url + "/r"));
+    }
+
+    void Installed(string folder, params (string Name, string Text)[] files)
+    {
+        foreach (var (n, t) in files) _dir.Write($"{folder}/{n}", t);
+        _dir.Write($"{folder}/{Installation.ListFile}", string.Join("\n", files.Select(f => f.Name).Append(Installation.ListFile)) + "\n");
+    }
+
+    [Fact]
+    public async Task SwapReplacesItsOwnFilesOnly()
+    {
+        Installed("app", ("a.dll", "1"), ("docs/gone.md", "1"));
+        _dir.Write("app/mine.txt", "mine");
+        Installed("next", ("a.dll", "2"), ("lib/new.dll", "2"));
+        await new Installation(_dir["app"]).SwapAsync(_dir["next"]);
+        Assert.Equal(("2", "2", "mine"), (_dir.Read("app/a.dll"), _dir.Read("app/lib/new.dll"), _dir.Read("app/mine.txt")));
+        Assert.False(File.Exists(_dir["app/docs/gone.md"]));
+        Assert.Equal(_dir.Read("next/tausharp.files"), _dir.Read("app/tausharp.files"));
+    }
+
+    [Fact]
+    public async Task AFailedSwapBringsTheEarlierVersionBack()
+    {
+        Installed("app", ("a.dll", "1"), ("b.dll", "1"));
+        Installed("next", ("a.dll", "2"), ("b.dll", "2"), ("c.dll", "2"));
+        File.Delete(_dir["next/b.dll"]);
+        await Assert.ThrowsAsync<FileNotFoundException>(() => new Installation(_dir["app"]).SwapAsync(_dir["next"]));
+        Assert.Equal(("1", "1"), (_dir.Read("app/a.dll"), _dir.Read("app/b.dll")));
+        Assert.False(File.Exists(_dir["app/c.dll"]));
+    }
+
+    [Fact]
+    public async Task FilesOutsideTheFolderAreRefused()
+    {
+        Installed("app", ("a.dll", "1"));
+        _dir.Write("outside.txt", "keep");
+        Installed("next", ("a.dll", "2"), ("../outside.txt", "x"));
+        await Assert.ThrowsAsync<UpdateException>(() => new Installation(_dir["app"]).SwapAsync(_dir["next"]));
+        Assert.Equal("1", _dir.Read("app/a.dll"));
+    }
+
+    /// <summary>An archive with a shell script in place of tausharp.</summary>
+    Release Publish(string script, bool damaged = false)
+    {
+        Installed("pack/tausharp-9.0.0", ("tausharp", script));
+        File.SetUnixFileMode(_dir["pack/tausharp-9.0.0/tausharp"], (UnixFileMode)0b111_101_101);
+        var data = new MemoryStream();
+        using (var gz = new GZipStream(data, CompressionLevel.Fastest, true)) TarFile.CreateFromDirectory(_dir["pack"], gz, false);
+        _server.Files["/a.tar.gz"] = data.ToArray();
+        var hash = Convert.ToHexString(SHA256.HashData(damaged ? [] : data.ToArray()));
+        return new("9.0.0", "", "", new("a.tar.gz", _server.Url + "/a.tar.gz", data.Length, hash));
+    }
+
+    [Theory]
+    [InlineData("exit 0", false, null), InlineData("exit 3", false, "does not start"), InlineData("exit 0", true, "damaged")]
+    public async Task PrepareChecksTheDownload(string script, bool damaged, string? error)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Needs a shell script. eng/smoke-test.sh updates a real archive on Windows.");
+        Installed("app", ("a.dll", "1"));
+        var app = new Installation(_dir["app"]);
+        var release = Publish("#!/bin/sh\n" + script + "\n", damaged);
+        if (error is null) Assert.True(File.Exists(Path.Combine(await app.PrepareAsync(release), "tausharp")));
+        else Assert.Contains(error, (await Assert.ThrowsAsync<UpdateException>(() => app.PrepareAsync(release))).Message);
+        Assert.Equal("1", _dir.Read("app/a.dll"));
+    }
+}

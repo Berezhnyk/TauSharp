@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Puts the coding agent and its built-in extensions together. Every application starts here.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../TauSharp.CodingAgent/TauSharp.CodingAgent.csproj" />
+    <ProjectReference Include="../TauSharp.Extensions.BuiltIn/TauSharp.Extensions.BuiltIn.csproj" />
+    <ProjectReference Include="../TauSharp.Extensions.ComputerUse/TauSharp.Extensions.ComputerUse.csproj" />
+    <ProjectReference Include="../TauSharp.Extensions.Mcp/TauSharp.Extensions.Mcp.csproj" />
+    <ProjectReference Include="../TauSharp.Extensions.Projects/TauSharp.Extensions.Projects.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>tausharp</AssemblyName>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+    <TieredPGO>true</TieredPGO>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../TauSharp.Hosting/TauSharp.Hosting.csproj" />
+    <!-- The agent reads these to answer questions about TauSharp and to write extensions. -->
+    <Content Include="../../docs/**/*.md" LinkBase="docs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../examples/**/*" Exclude="../../examples/**/bin/**;../../examples/**/obj/**" LinkBase="examples" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The Apache License must come along with the Mermaid port. -->
+    <Content Include="../TauSharp.Tui/Mermaid/LICENSE.txt;../TauSharp.Tui/Mermaid/NOTICE.md" LinkBase="licenses/mermaid" CopyToOutputDirectory="PreserveNewest" />
+    <InternalsVisibleTo Include="TauSharp.Tests" />
+  </ItemGroup>
+</Project>

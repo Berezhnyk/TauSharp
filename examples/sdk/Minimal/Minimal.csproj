@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <!-- Outside of this repository, use <PackageReference Include="TauSharp.Hosting" Version="..." /> with the packages of a release. -->
+  <ItemGroup><ProjectReference Include="../../../src/TauSharp.Hosting/TauSharp.Hosting.csproj" /></ItemGroup>
+</Project>
