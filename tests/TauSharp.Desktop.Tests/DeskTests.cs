@@ -426,7 +426,9 @@ public sealed class DeskTests
         // Another session comes and goes without taking the models away.
         var first = d.Session;
         await d.Main.NewSessionAsync(d.Cwd);
-        await d.Main.CloseSessionCommand.ExecuteAsync(d.Main.Folders.SelectMany(f => f.All).First(r => r.Open is not null && r.Open != first));
+        SessionRow? Other() => d.Main.Folders.SelectMany(f => f.All).FirstOrDefault(r => r.Open is not null && r.Open != first);
+        await d.Until(() => Other() is not null, "the second session in the sidebar");
+        await d.Main.CloseSessionCommand.ExecuteAsync(Other()!);
         Assert.Equal(2, d.Harness.Models.GetModels("lm-studio").Count);
         Assert.Equal("Free", first.CostText);
     });
