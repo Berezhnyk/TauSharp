@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using TauSharp.Desktop.ViewModels;
 using TauSharp.Extensibility;
 using TauSharp.Tui;
 
@@ -9,7 +10,8 @@ namespace TauSharp.Desktop.Hosting;
 
 public enum DialogKind { Select, Confirm, Input, Editor }
 
-public sealed record DialogChoice(string Label, string Value, bool IsPrimary, IRelayCommand Pick);
+/// <param name="Number">The key that picks it, in a list that is short enough for that.</param>
+public sealed record DialogChoice(string Label, string Value, bool IsPrimary, int? Number, IRelayCommand Pick);
 
 /// <summary>A question that waits for the user. It is answered once: by a choice, by text, or by null when dismissed.</summary>
 public sealed partial class DialogViewModel : ObservableObject
@@ -19,7 +21,9 @@ public sealed partial class DialogViewModel : ObservableObject
     public DialogViewModel(DialogKind kind, string title, string? message = null, IReadOnlyList<(string Label, string Value)>? choices = null, string? text = null, string? placeholder = null, bool secret = false)
     {
         (Kind, Title, Message, Text, Placeholder, IsSecret) = (kind, title, message, text ?? "", placeholder, secret);
-        Choices = [.. (choices ?? []).Select((c, i) => new DialogChoice(c.Label, c.Value, i == 0 && kind == DialogKind.Confirm, new RelayCommand(() => Answer(c.Value))))];
+        Choices = [.. (choices ?? []).Select((c, i) => new DialogChoice(c.Label, c.Value, i == 0 && kind == DialogKind.Confirm,
+            kind == DialogKind.Select && choices!.Count <= 9 ? i + 1 : null, new RelayCommand(() => Answer(c.Value))))];
+        Found = Choices;
     }
 
     public DialogKind Kind { get; }
@@ -29,6 +33,19 @@ public sealed partial class DialogViewModel : ObservableObject
     public bool IsSecret { get; }
     public char PasswordChar => IsSecret ? '•' : '\0';
     public IReadOnlyList<DialogChoice> Choices { get; }
+    /// <summary>A list with more choices than number keys gets a box to filter it.</summary>
+    public bool HasFilter => IsList && Choices.Count > 9;
+    [ObservableProperty] public partial string Query { get; set; } = "";
+    /// <summary>The choices that fit the filter, the best ones first.</summary>
+    [ObservableProperty] public partial IReadOnlyList<DialogChoice> Found { get; private set; }
+    [ObservableProperty] public partial int Index { get; set; }
+    public string? Hint => Kind switch
+    {
+        DialogKind.Select when HasFilter => "Type to filter, then ↑ ↓ and Enter",
+        DialogKind.Select => "↑ ↓ and Enter, or a number",
+        DialogKind.Confirm => "← → and Enter",
+        _ => null,
+    };
     public bool IsText => Kind is DialogKind.Input or DialogKind.Editor;
     public bool IsList => Kind == DialogKind.Select;
     public bool IsConfirm => Kind == DialogKind.Confirm;
@@ -37,6 +54,14 @@ public sealed partial class DialogViewModel : ObservableObject
     public Task<string?> Result => _answer.Task;
 
     public void Answer(string? value) => _answer.TrySetResult(value);
+    public void PickCurrent() => Found.ElementAtOrDefault(Index)?.Pick.Execute(null);
+    partial void OnQueryChanged(string value)
+    {
+        Found = [.. Search.Find(Choices, value, c => (c.Label, null))];
+        // The list drops its selection when its items change, so set it anew.
+        Index = -1;
+        Index = 0;
+    }
     [RelayCommand] private void Submit() => Answer(Text);
     [RelayCommand] private void Dismiss() => Answer(null);
 }

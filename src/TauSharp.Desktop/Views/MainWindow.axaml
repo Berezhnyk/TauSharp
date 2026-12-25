@@ -34,7 +34,7 @@
         <StackPanel Spacing="10">
           <TextBlock x:Name="ConfirmTitle" Classes="heading" TextWrapping="Wrap" />
           <TextBlock x:Name="ConfirmText" Classes="soft" TextWrapping="Wrap" />
-          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,12,0,0">
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,12,0,0" XYFocus.NavigationModes="Keyboard" KeyboardNavigation.TabNavigation="Cycle">
             <Button x:Name="ConfirmNo" Content="Cancel" />
             <Button x:Name="ConfirmYes" Classes="outline" />
           </StackPanel>

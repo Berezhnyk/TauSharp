@@ -11,15 +11,92 @@ namespace TauSharp.Desktop.Views;
 
 public sealed partial class StartView : UserControl { public StartView() => InitializeComponent(); }
 
+/// <summary>
+/// A question. It takes the keyboard when it appears, unless the user is writing something. Whatever is typed that does not answer
+/// it goes to the message box, see <see cref="SessionView"/>.
+/// </summary>
 public sealed partial class DialogView : UserControl
 {
-    public DialogView() => InitializeComponent();
-    // A question takes the keyboard only for text. A choice must not be made by an Enter that was meant for the message box.
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    /// <summary>An Enter that was meant for the message box must not answer a question that has only just appeared.</summary>
+    internal static TimeSpan Grace { get; set; } = TimeSpan.FromMilliseconds(400);
+    private long _shownAt;
+    private bool _touched;
+
+    public DialogView()
     {
-        base.OnAttachedToVisualTree(e);
-        Dispatcher.UIThread.Post(() => { if (DataContext is Hosting.DialogViewModel { IsText: true } d) (d.IsMultiline ? Area : Line).Focus(); }, DispatcherPriority.Loaded);
+        InitializeComponent();
+        AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
     }
+
+    private Hosting.DialogViewModel? Dialog => DataContext as Hosting.DialogViewModel;
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e) { base.OnAttachedToVisualTree(e); Appear(); }
+    // The next question can reuse the view of the one before.
+    protected override void OnDataContextChanged(EventArgs e) { base.OnDataContextChanged(e); Appear(); }
+
+    private void Appear()
+    {
+        (_shownAt, _touched) = (Environment.TickCount64, false);
+        Dispatcher.UIThread.Post(TakeFocusIfFree, DispatcherPriority.Loaded);
+    }
+
+    /// <summary>Takes the keyboard, but not from a text that is being written or from a layer above.</summary>
+    public void TakeFocusIfFree()
+    {
+        if (TopLevel.GetTopLevel(this) is not MainWindow { HasLayer: false } window || IsKeyboardFocusWithin) return;
+        if (window.FocusManager?.GetFocusedElement() is TextBox { IsEffectivelyVisible: true } box && (box.Name != "Input" || box.Text is { Length: > 0 })) return;
+        TakeFocus();
+    }
+
+    public void TakeFocus()
+    {
+        if (Dialog is not { } d) return;
+        if (d.IsText) (d.IsMultiline ? Area : Line).Focus();
+        else if (d.HasFilter) Filter.Focus();
+        else if (d.IsList) FocusCurrent();
+        else Buttons.GetVisualDescendants().OfType<Button>().FirstOrDefault()?.Focus(NavigationMethod.Tab);
+    }
+
+    private void FocusCurrent()
+    {
+        List.ScrollIntoView(Dialog!.Index);
+        List.ContainerFromIndex(Dialog.Index)?.Focus(NavigationMethod.Directional);
+    }
+
+    private void OnKey(object? sender, KeyEventArgs e)
+    {
+        if (Dialog is not { IsText: false } d || e.KeyModifiers != KeyModifiers.None) return;
+        var onButton = (e.Source as Visual)?.FindAncestorOfType<Button>(true) is not null;
+        var number = e.Key is >= Key.D1 and <= Key.D9 ? e.Key - Key.D0 : e.Key is >= Key.NumPad1 and <= Key.NumPad9 ? e.Key - Key.NumPad0 : 0;
+        var answers = e.Key == Key.Enter || e.Key == Key.Space && !Filter.IsFocused || number > 0 && !d.HasFilter;
+        if (answers && !_touched && Environment.TickCount64 - _shownAt < Grace.TotalMilliseconds) { e.Handled = true; return; }
+        switch (e.Key)
+        {
+            case Key.Escape: d.DismissCommand.Execute(null); break;
+            case Key.Enter or Key.Space when d.IsList && answers && !onButton: d.PickCurrent(); break;
+            case Key.Down when d.IsList: Move(1, true); break;
+            case Key.Up when d.IsList: Move(-1, true); break;
+            case Key.PageDown when d.IsList: Move(6, false); break;
+            case Key.PageUp when d.IsList: Move(-6, false); break;
+            case Key.Home when d.IsList && !Filter.IsFocused: Move(-d.Found.Count, false); break;
+            case Key.End when d.IsList && !Filter.IsFocused: Move(d.Found.Count, false); break;
+            default:
+                if (number == 0 || d.Choices.FirstOrDefault(c => c.Number == number) is not { } choice) return;
+                choice.Pick.Execute(null);
+                break;
+        }
+        e.Handled = true;
+    }
+
+    private void Move(int by, bool wrap)
+    {
+        _touched = true;
+        if (Dialog is not { Found.Count: > 0 and var n } d) return;
+        d.Index = wrap ? (d.Index + by + n) % n : Math.Clamp(d.Index + by, 0, n - 1);
+        if (Filter.IsFocused) List.ScrollIntoView(d.Index); else FocusCurrent();
+    }
+
+    private void OnTapped(object? sender, TappedEventArgs e) { if ((e.Source as StyledElement)?.DataContext is Hosting.DialogChoice choice) choice.Pick.Execute(null); }
 }
 
 /// <summary>An update and what can be done with it. In the sidebar it can also be put off.</summary>
@@ -108,6 +185,9 @@ public sealed partial class SidePanel : UserControl
         if ((_main = DataContext as MainViewModel) is not null) { _main.PropertyChanged += OnMain; SelectTab(); }
     }
 
+    /// <summary>Moves the keyboard to the answers of the open thread's question.</summary>
+    public bool FocusAnswers() => Answers.IsEffectivelyVisible && Answers.GetVisualDescendants().OfType<Button>().FirstOrDefault()?.Focus(NavigationMethod.Tab) == true;
+
     private void OnMain(object? sender, System.ComponentModel.PropertyChangedEventArgs e) { if (e.PropertyName == nameof(MainViewModel.Project)) SelectTab(); }
     /// <summary>A project opens on its threads, and an ordinary session on its changes.</summary>
     private void SelectTab() => Tabs.SelectedIndex = _main?.Project is null ? 2 : 0;
@@ -122,6 +202,8 @@ public sealed partial class SidePanel : UserControl
 public sealed partial class SettingsView : UserControl
 {
     public SettingsView() => InitializeComponent();
+    /// <summary>Puts the keyboard on the current section, so that the arrow keys move from there.</summary>
+    public void FocusSection() => this.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Classes.Contains("nav") && b.Classes.Contains("on"))?.Focus();
     private async void OnOpenFolder(object? sender, RoutedEventArgs e)
     {
         var top = TopLevel.GetTopLevel(this)!;
@@ -143,6 +225,7 @@ public sealed partial class SessionView : UserControl
         Input.PropertyChanged += OnInputChanged;
         Scroll.ScrollChanged += OnScroll;
         AddHandler(DragDrop.DropEvent, OnDrop);
+        AddHandler(TextInputEvent, OnTextOutside);
     }
 
     private SessionViewModel? Session => DataContext as SessionViewModel;
@@ -151,12 +234,40 @@ public sealed partial class SessionView : UserControl
     {
         base.OnDataContextChanged(e);
         if (_session == Session) return;
+        if (_session is not null) _session.PropertyChanged -= OnSession;
         _session = Session;
+        if (_session is not null) _session.PropertyChanged += OnSession;
         _atEnd = true;
         if (_session is not null) FocusInput();
     }
 
-    public void FocusInput() => Dispatcher.UIThread.Post(() => { Scroll.ScrollToEnd(); Input.Focus(); }, DispatcherPriority.Loaded);
+    public void FocusInput() => Dispatcher.UIThread.Post(() => { Scroll.ScrollToEnd(); FocusBottom(); }, DispatcherPriority.Loaded);
+
+    /// <summary>The keyboard goes to the message box, or to a question that waits above it.</summary>
+    public void FocusBottom()
+    {
+        Input.Focus();
+        if (Session?.NeedsYou == true) Question?.TakeFocusIfFree();
+    }
+
+    private DialogView? Question => this.GetVisualDescendants().OfType<DialogView>().FirstOrDefault(v => v.IsEffectivelyVisible);
+
+    private void OnSession(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        // The answered question had the keyboard, so the message box gets it back.
+        if (e.PropertyName == nameof(SessionViewModel.NeedsYou) && Session?.NeedsYou == false)
+            Dispatcher.UIThread.Post(() => { if (TopLevel.GetTopLevel(this) is MainWindow { HasLayer: false, HasLostFocus: true }) Input.Focus(); }, DispatcherPriority.Loaded);
+    }
+
+    /// <summary>Who types while a question has the keyboard means to write a message.</summary>
+    private void OnTextOutside(object? sender, TextInputEventArgs e)
+    {
+        if (e.Handled || Session is not { } s || string.IsNullOrWhiteSpace(e.Text) || e.Source is TextBox || (e.Source as Visual)?.FindAncestorOfType<DialogView>(true) is null) return;
+        s.Draft += e.Text;
+        Input.Focus();
+        Input.CaretIndex = s.Draft.Length;
+        e.Handled = true;
+    }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -189,6 +300,7 @@ public sealed partial class SessionView : UserControl
         var open = s.Completions.Count;
         var mod = e.KeyModifiers;
         if (open > 0 && e.Key is Key.Down or Key.Up && open > 0) { s.CompletionIndex = (s.CompletionIndex + (e.Key == Key.Down ? 1 : open - 1)) % open; e.Handled = true; }
+        else if (open == 0 && e.Key == Key.Tab && mod == KeyModifiers.Shift && (s.NeedsYou ? Question is not null : Panel.FocusAnswers())) { if (s.NeedsYou) Question!.TakeFocus(); e.Handled = true; }
         else if (open > 0 && e.Key == Key.Tab) e.Handled = s.AcceptCompletion();
         else if (open > 0 && e.Key == Key.Escape) { s.CloseCompletions(); e.Handled = true; }
         else if (e.Key == Key.Enter && mod == KeyModifiers.None)
@@ -235,6 +347,12 @@ public sealed partial class SessionView : UserControl
         if ((e.Source as StyledElement)?.DataContext is Completion c) Session?.AcceptCompletion(c);
         Input.Focus();
     }
+
+    private void OnThinkingOpened(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() =>
+    {
+        var levels = Levels.GetVisualDescendants().OfType<Button>().ToList();
+        (levels.FirstOrDefault(b => Equals(b.DataContext, Session?.Conversation?.Session.ThinkingLevel)) ?? levels.FirstOrDefault())?.Focus(NavigationMethod.Directional);
+    }, DispatcherPriority.Loaded);
 
     private void OnThinking(object? sender, RoutedEventArgs e)
     {

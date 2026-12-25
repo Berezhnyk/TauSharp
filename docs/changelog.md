@@ -3,6 +3,8 @@
 ## Unreleased
 
 - An installer for Windows, `tausharp-<version>-win-x64-setup.exe`: start menu, `PATH`, and removal in the Windows settings. An installed app still updates itself
+- Desktop app: questions are answered with the keyboard: arrow keys and Enter, a number for short lists, Esc to dismiss. Long lists, such as models, are filtered by typing. A question does not take the keyboard while you write a message; Shift+Tab goes to it
+- Desktop app: arrow keys also choose the thinking level, sections and segments in the settings, and answers to a thread's question. A list that closes gives the keyboard back
 
 ## 0.1.2
 
