@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../TauSharp.Ai/TauSharp.Ai.csproj" />
+  </ItemGroup>
+</Project>
