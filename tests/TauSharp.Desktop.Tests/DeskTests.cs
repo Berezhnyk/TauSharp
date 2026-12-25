@@ -1,7 +1,11 @@
 using System.Text.Json.Nodes;
+using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.VisualTree;
 using TauSharp.Ai;
+using TauSharp.Desktop.Controls;
 using TauSharp.Desktop.Hosting;
 using TauSharp.Desktop.ViewModels;
 using TauSharp.Extensions.ComputerUse;
@@ -404,6 +408,68 @@ public sealed class DeskTests
         d.Main.OpenModelsCommand.Execute("faux small");
         await d.Main.RunPalette(null);
         Assert.Equal("Faux Small", d.Session.ModelName);
+    });
+
+    [Theory]
+    [InlineData("Thread #8 is on it.", "Thread #8=8")]
+    [InlineData("I've redirected thread #7: it rebuilds.", "thread #7=7")]
+    [InlineData("Threads #7, #8 and #99 run.", "#7=7|#8=8")]
+    [InlineData("#7 Pack the app: finished", "#7=7")]
+    [InlineData("PRs #7 and #8, issue #7, fixes #8, shop/web#7, page#8 and &#8;", "")]
+    [InlineData("PR #7 comes from thread #8", "thread #8=8")]
+    [InlineData("#77 and # 7", "")]
+    public void Mentions_of_threads_are_found(string text, string links)
+    {
+        var parts = ThreadMentions.Split(text, id => id is 7 or 8).ToList();
+        Assert.Equal(text, string.Concat(parts.Select(p => p.Text)));
+        Assert.Equal(links, string.Join('|', parts.Where(p => p.Thread is not null).Select(p => $"{p.Text}={p.Thread}")));
+    }
+
+    [Theory, InlineData(AppTheme.Light), InlineData(AppTheme.Dark)]
+    public Task A_mention_of_a_thread_opens_it(AppTheme theme) => TestApp.Run(async () =>
+    {
+        await using var d = new Desk(theme: theme, prepare: d =>
+        {
+            var p = d.Harness.Projects.Create("Flowify", null, [d.Cwd]);
+            foreach (var title in new[] { "Package the desktop app", "Make the panel easy to hide" })
+                p.CreateThread(id => new() { Id = id, Title = title, Task = title, State = ThreadState.Resolved, Directory = d.Cwd });
+        });
+        await d.Main.OpenProjectCommand.ExecuteAsync(d.Main.Projects.Single());
+        await d.Until(() => d.Main.Project is { Groups.Count: > 0 }, "threads");
+        d.Model.Reply((_, _) => FauxApi.Message(new ToolCall { Id = "t1", Name = "project_read_thread", Arguments = new() { ["thread"] = 2 } }, new ToolCall { Id = "t2", Name = "project_start_thread", Arguments = new() { ["title"] = "Add a release workflow", ["task"] = "Do it.", ["suggest"] = true } }));
+        d.Model.Reply("**Thread #3** can add the release workflow, like PR #1 did. I also looked at thread #2:\n\n- #1 packaged the app\n- #40 does not exist");
+        d.Send("What does thread #2 do? Add releases too.");
+        await d.Until(() => d.Session.Items.OfType<TextItem>().Any(), "the answer");
+        await d.Idle();
+        List<(string Text, Button Button)> Links() => [.. d.Window.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("inlineLink") && b.IsEffectivelyVisible && b.Content is TextBlock)
+            .Select(b => (((TextBlock)b.Content!).Text ?? "", b))];
+        void Click(string text) { var b = Links().First(l => l.Text == text).Button; b.Command?.Execute(b.CommandParameter); b.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); }
+        d.Session.UI.Notify("#1 Package the desktop app: finished", Extensibility.NotifyLevel.Info);
+        await d.Until(() => d.Session.Items.Last() is NoticeItem, "the notice");
+        await d.ShotAsync($"mentions-{theme}");
+        Assert.Equal(["thread #2", "#2", "Add a release workflow", "Thread #3", "thread #2", "#1", "#1"], Links().Select(l => l.Text));
+
+        // The side opens by itself, on the thread, also when that one is resolved.
+        d.Main.PanelOpen = false;
+        Click("#1");
+        Assert.True(d.Main.PanelOpen);
+        Assert.Equal(1, d.Main.Project!.Selected!.Id);
+        d.Main.Project.Reply = "Not sent yet";
+        Click("#1");
+        Assert.Equal("Not sent yet", d.Main.Project.Reply);
+        // The link in a row opens the thread and leaves the row closed.
+        Click("Add a release workflow");
+        Assert.Equal(3, d.Main.Project.Selected.Id);
+        Assert.All(d.Session.Items.OfType<ToolItem>(), t => Assert.False(t.IsExpanded));
+        await d.ShotAsync($"mention-open-{theme}");
+        // Copied text keeps the words of its links.
+        var answer = d.Window.GetVisualDescendants().OfType<LinkedTextBlock>().First(b => b.IsEffectivelyVisible && b.Inlines!.Text!.Contains("can add"));
+        answer.SelectAll();
+        answer.Copy();
+        await d.Until(() => d.Window.Clipboard!.TryGetTextAsync().Result?.StartsWith("Thread #3 can add") == true, "the copied text");
+        Assert.Equal("Thread #3 can add the release workflow, like PR #1 did. I also looked at thread #2:", await d.Window.Clipboard!.TryGetTextAsync());
+        (answer.SelectionStart, answer.SelectionEnd) = (5, answer.SelectionEnd);
+        Assert.EndsWith("looked at thread #2:", answer.SelectedWords);
     });
 
     [Theory, InlineData(AppTheme.Light), InlineData(AppTheme.Dark)]

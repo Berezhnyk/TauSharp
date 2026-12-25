@@ -21,6 +21,8 @@ The sidebar lists sessions by folder. Several can be open and run at the same ti
 
 Open or create a [project](projects.md) in the sidebar. The conversation is with the coordinator. The side panel shows the threads, their questions to you, and the project's rules, memory, files and schedule. **Usage** adds up the conversation and all threads.
 
+Where a message mentions a thread, such as "Thread #8", the mention is a link that opens the thread in the side panel. The rows for starting, reading and writing to a thread have the same link.
+
 Threads are grouped by state, so working, failed, interrupted, stopped and finished ones are easy to tell apart. Open a thread to see how long it has worked, the command or tool that runs now, and its latest steps. After two minutes without anything new, the thread says so: the command may just take long, or it may wait for something, such as a window to be closed. **Stop** ends it and keeps the work, and **Continue** starts it again.
 
 ## Settings

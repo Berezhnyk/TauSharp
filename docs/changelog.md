@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Desktop app: mentions of a thread in a project's conversation, such as "Thread #8", are links that open it
+- Desktop app: copied messages keep the text of their links
+
 ## 0.1.0
 
 First version: a port of [pi](https://github.com/earendil-works/pi) to C# and .NET 11.
