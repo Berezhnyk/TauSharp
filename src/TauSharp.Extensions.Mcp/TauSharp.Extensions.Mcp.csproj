@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>MCP support for tausharp sessions: server tools and resources, the /mcp command and the "tausharp mcp" shell commands.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../TauSharp.Mcp/TauSharp.Mcp.csproj" />
+    <ProjectReference Include="../TauSharp.Extensibility/TauSharp.Extensibility.csproj" />
+  </ItemGroup>
+</Project>

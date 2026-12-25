@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>MCP client library for tausharp: mcp.json configuration, connections, OAuth sign-in and result conversion. No dependency on the harness.</Description>
+    <!-- Roots and logging are deprecated in MCP 2026-07-28 but still used by servers. -->
+    <NoWarn>$(NoWarn);MCP9005</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol.Core" Version="2.5.0" />
+  </ItemGroup>
+</Project>
