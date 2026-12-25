@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using TauSharp.Desktop.Controls;
 using TauSharp.Projects;
 
 namespace TauSharp.Desktop.ViewModels;
@@ -41,7 +42,7 @@ public sealed record MemoryRow(string Path, string When, string Content);
 /// The side of a project next to its coordinator's conversation. It reads the project's files, which every tausharp process
 /// writes, and changes things only through the coordinator's /project and /thread commands, so all rules stay in one place.
 /// </summary>
-public sealed partial class ProjectViewModel : ObservableObject, IDisposable
+public sealed partial class ProjectViewModel : ObservableObject, IThreadLinks, IDisposable
 {
     private static readonly (string Title, ThreadState[] States)[] Order =
     [
@@ -53,6 +54,7 @@ public sealed partial class ProjectViewModel : ObservableObject, IDisposable
     private readonly SessionViewModel _coordinator;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private string _seen = "";
+    private Dictionary<int, string> _titles = [];
 
     public ProjectViewModel(ProjectStore store, SessionViewModel coordinator)
     {
@@ -91,6 +93,7 @@ public sealed partial class ProjectViewModel : ObservableObject, IDisposable
             var seen = string.Join('|', [project.Name, project.Goal, project.Paused.ToString(), .. threads.Select(t => $"{t.Id}{t.State}{t.UpdatedAt.Ticks}"), .. memory.Select(m => m.Path + m.Version),
                 .. _store.Schedules.Select(s => $"{s.Id}{s.Enabled}{s.Cron}"), .. _store.ListFiles(),
                 .. pulses.Select(p => $"{p.Key}{p.Value?.Since.Ticks}{ThreadRow.Quiet(p.Value)}")]);
+            _titles = threads.ToDictionary(t => t.Id, t => t.Title);
             ShowUsage(threads);
             if (Selected is { } open) ShowStatus(threads.FirstOrDefault(t => t.Id == open.Id), pulses.GetValueOrDefault(open.Id));
             if (seen == _seen) return;
@@ -179,6 +182,26 @@ public sealed partial class ProjectViewModel : ObservableObject, IDisposable
 
     [RelayCommand] private void Open(ThreadRow row) { Reply = ""; Show(row.Thread, _store.ReadPulse(row.Id)); }
     [RelayCommand] private void Back() => Selected = null;
+
+    /// <summary>A mention of a thread was clicked, so its side must be visible.</summary>
+    public event Action? ThreadOpened;
+
+    // A thread can be mentioned before the next refresh has seen it.
+    public string? TitleOf(int id) => _titles.GetValueOrDefault(id) ?? Read(id)?.Title;
+
+    public void Open(int id)
+    {
+        if (Read(id) is not { } thread) return;
+        // An answer that is being written to this thread stays.
+        if (Selected?.Id != id) Open(new ThreadRow(thread));
+        ThreadOpened?.Invoke();
+    }
+
+    private ProjectThread? Read(int id)
+    {
+        try { return _store.TryGetThread(id); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { return null; }
+    }
 
     private void ShowStatus(ProjectThread? t, ThreadPulse? pulse)
     {

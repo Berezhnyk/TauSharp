@@ -62,7 +62,7 @@
             </ItemsControl>
             <Expander Classes="plain" HorizontalAlignment="Stretch" IsVisible="{Binding Brief, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
               <Expander.Header><TextBlock Classes="small muted strong" Text="Task" /></Expander.Header>
-              <c:MarkdownView Text="{Binding Brief}" Classes="compact" />
+              <c:MarkdownView Text="{Binding Brief}" Threads="{Binding}" Classes="compact" />
             </Expander>
             <StackPanel Spacing="8" IsVisible="{Binding HasActivity}">
               <TextBlock Classes="small muted strong" Text="Activity, latest first" />
@@ -85,7 +85,7 @@
                 <DataTemplate x:DataType="vm:MessageRow">
                   <StackPanel Spacing="3">
                     <DockPanel><TextBlock DockPanel.Dock="Right" Classes="small muted" Text="{Binding When}" /><TextBlock Classes="small strong" Text="{Binding From}" /></DockPanel>
-                    <c:MarkdownView Text="{Binding Text}" Classes="compact" />
+                    <c:MarkdownView Text="{Binding Text}" Threads="{Binding $parent[Window].((vm:MainViewModel)DataContext).Project}" Classes="compact" />
                   </StackPanel>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
@@ -144,7 +144,7 @@
                   <DataTemplate x:DataType="vm:MemoryRow">
                     <Expander HorizontalAlignment="Stretch" Classes="plain">
                       <Expander.Header><DockPanel><TextBlock DockPanel.Dock="Right" Classes="small muted" Text="{Binding When}" Margin="8,0,0,0" /><TextBlock Text="{Binding Path}" TextTrimming="CharacterEllipsis" /></DockPanel></Expander.Header>
-                      <c:MarkdownView Text="{Binding Content}" Classes="compact" />
+                      <c:MarkdownView Text="{Binding Content}" Threads="{Binding $parent[Window].((vm:MainViewModel)DataContext).Project}" Classes="compact" />
                     </Expander>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>

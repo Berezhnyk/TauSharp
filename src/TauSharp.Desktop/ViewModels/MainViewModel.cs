@@ -288,7 +288,8 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         var file = State.Coordinators.GetValueOrDefault(row.Id) is { } f && File.Exists(f) ? f : null;
         var s = Add(store.Project.Directories.FirstOrDefault(Directory.Exists) ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), file, store.Project.Name, store.Project.Name);
         _coordinators[row.Id] = s;
-        _sides[s] = new(store, s);
+        var side = _sides[s] = new(store, s);
+        side.ThreadOpened += () => PanelOpen = true;
         PanelOpen = true;
         Show(s);
         await s.OpenAsync();
@@ -391,6 +392,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     [RelayCommand] private Task ShowProviders() { IsSettings = true; return Settings.ShowCommand.ExecuteAsync(SettingsSection.Providers); }
     [RelayCommand] private void ShowUpdates() { Settings.Section = SettingsSection.Updates; IsSettings = true; }
     [RelayCommand] private void ToggleSidebar() => SidebarOpen = !SidebarOpen;
+    [RelayCommand] private void OpenThread(int? id) { if (id is { } thread) Project?.Open(thread); }
     [RelayCommand] private void TogglePanel() => PanelOpen = !PanelOpen;
 
     // ---- Commands and palette ----

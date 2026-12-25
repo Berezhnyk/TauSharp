@@ -15,7 +15,7 @@
             </Button.Flyout>
           </Button>
           <StackPanel Spacing="8">
-            <SelectableTextBlock Classes="md" Text="{Binding Text}" TextWrapping="Wrap" IsVisible="{Binding Text.Length}" />
+            <c:MentionText Classes="md" Source="{Binding Text}" Threads="{Binding $parent[Window].((vm:MainViewModel)DataContext).Project}" TextWrapping="Wrap" IsVisible="{Binding Text.Length}" />
             <ItemsControl ItemsSource="{Binding Images}" IsVisible="{Binding Images.Count}">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate><DataTemplate><Border CornerRadius="6" ClipToBounds="True" Margin="0,0,8,0"><Image Source="{Binding}" MaxHeight="180" MaxWidth="280" /></Border></DataTemplate></ItemsControl.ItemTemplate>
@@ -24,7 +24,7 @@
         </DockPanel>
       </Border>
     </DataTemplate>
-    <DataTemplate x:DataType="vm:TextItem"><c:MarkdownView Text="{Binding Text}" Margin="0,8" /></DataTemplate>
+    <DataTemplate x:DataType="vm:TextItem"><c:MarkdownView Text="{Binding Text}" Threads="{Binding $parent[Window].((vm:MainViewModel)DataContext).Project}" Margin="0,8" /></DataTemplate>
     <DataTemplate x:DataType="vm:ThinkingItem">
       <StackPanel>
         <ToggleButton Classes="step" IsChecked="{Binding IsExpanded}">
@@ -54,6 +54,7 @@
             </StackPanel>
             <c:Icon Classes="muted" Classes.failed="{Binding IsFailed}" NameKey="{Binding Icon}" Margin="0,0,10,0" />
             <TextBlock Classes="soft" Text="{Binding Verb}" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <Button Classes="inlineLink" IsVisible="{Binding HasThread}" VerticalAlignment="Center" Margin="0,0,8,0" Cursor="Hand" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).OpenThreadCommand}" CommandParameter="{Binding Thread}" ToolTip.Tip="Open this thread"><TextBlock Classes="mono link" Text="{Binding ThreadText}" TextTrimming="CharacterEllipsis" /></Button>
             <TextBlock Classes="mono" Text="{Binding Target}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding Target}" ToolTip.ShowDelay="800" />
           </DockPanel>
         </Button>
@@ -68,7 +69,7 @@
     <DataTemplate x:DataType="vm:NoticeItem">
       <DockPanel Margin="0,8">
         <c:Icon DockPanel.Dock="Left" Classes="muted" Classes.failed="{Binding IsError}" NameKey="{Binding Icon}" VerticalAlignment="Top" Margin="0,2,10,0" />
-        <SelectableTextBlock Classes="soft" Text="{Binding Text}" TextWrapping="Wrap" LineHeight="20" ToolTip.Tip="{Binding Detail}" />
+        <c:MentionText Classes="soft" Source="{Binding Text}" Threads="{Binding $parent[Window].((vm:MainViewModel)DataContext).Project}" TextWrapping="Wrap" LineHeight="20" ToolTip.Tip="{Binding Detail}" />
       </DockPanel>
     </DataTemplate>
   </UserControl.DataTemplates>

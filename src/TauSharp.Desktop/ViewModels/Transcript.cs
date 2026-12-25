@@ -60,6 +60,10 @@ public sealed partial class ToolItem : TranscriptItem
     [ObservableProperty] public partial string Icon { get; private set; } = "wrench";
     [ObservableProperty] public partial string Verb { get; private set; } = "";
     [ObservableProperty] public partial string Target { get; private set; } = "";
+    /// <summary>The thread that this call is about, and the part of the row that opens it.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasThread))] public partial int? Thread { get; private set; }
+    [ObservableProperty] public partial string? ThreadText { get; private set; }
+    public bool HasThread => Thread is not null;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsRunning), nameof(IsFailed))] public partial ToolState State { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasOutput), nameof(CanExpand))] public partial string Output { get; set; } = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasPatch), nameof(CanExpand))] public partial string? Patch { get; set; }
@@ -81,12 +85,17 @@ public sealed partial class ToolItem : TranscriptItem
     {
         _args = args;
         (Icon, Verb, Target) = ToolText.Describe(Name, args, _cwd);
+        if (ToolText.ThreadOf(Name, args) is not { } id) return;
+        (Thread, ThreadText) = (id, $"#{id}");
+        if (Target.StartsWith(ThreadText)) Target = Target[ThreadText.Length..].TrimStart();
     }
 
     public void SetResult(IReadOnlyList<ContentBlock> content, JsonNode? details, bool isError, long? ms)
     {
         State = isError ? ToolState.Failed : ToolState.Done;
         Output = Clean(content.PlainText());
+        // A new thread gets its number from the result, so its title becomes the link.
+        if (!isError && Name == "project_start_thread" && ToolText.StartedThread(Output) is { } id && Target.Length > 0) (Thread, ThreadText, Target) = (id, Target, "");
         var patch = isError ? null : details.Get("patch").Str() ?? (Name == "write" ? ToolText.NewFilePatch(_args) : null);
         if (patch is not null)
         {
@@ -109,8 +118,14 @@ public sealed partial class ToolItem : TranscriptItem
     }
 }
 
-public static class ToolText
+public static partial class ToolText
 {
+    /// <summary>The thread that a project tool was called for.</summary>
+    public static int? ThreadOf(string name, JsonObject args) => name is "project_read_thread" or "project_message_thread" or "project_manage_thread" ? args["thread"].Int() : null;
+    /// <summary>Reads the number from the answer of the tool that starts threads, such as "Started #8 Add a release workflow."</summary>
+    public static int? StartedThread(string output) => StartedPattern().Match(output) is { Success: true } m && int.TryParse(m.Groups[1].Value, out var id) ? id : null;
+    [System.Text.RegularExpressions.GeneratedRegex(@"^(?:Started |Suggested )?#(\d+) ")] private static partial System.Text.RegularExpressions.Regex StartedPattern();
+
     public static (string Icon, string Verb, string Target) Describe(string name, JsonObject args, string cwd)
     {
         string Path_() => args["path"].Str() is { Length: > 0 } p ? Shorten(p, cwd) : "";
