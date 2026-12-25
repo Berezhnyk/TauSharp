@@ -20,12 +20,22 @@ internal static class AtomicFile
                 else if (File.Exists(path)) options.UnixCreateMode = File.GetUnixFileMode(path);
             }
             using (var writer = new StreamWriter(path: temp, options)) writer.Write(content);
-            File.Move(temp, path, overwrite: true);
+            Replace(temp, path);
         }
         catch
         {
             File.Delete(temp);
             throw;
+        }
+    }
+
+    private static void Replace(string from, string to)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try { File.Move(from, to, overwrite: true); return; }
+            // On Windows a reader or a virus scanner that has the file open for a moment makes the replace fail.
+            catch (Exception e) when (OperatingSystem.IsWindows() && attempt < 50 && e is (IOException or UnauthorizedAccessException)) { Thread.Sleep(20); }
         }
     }
 }

@@ -160,8 +160,16 @@ public static class AtomicFile
                 o.UnixCreateMode = secret ? UnixFileMode.UserRead | UnixFileMode.UserWrite
                     : File.Exists(path) ? File.GetUnixFileMode(path) : UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead;
             using (var w = new StreamWriter(new FileStream(tmp, o))) w.Write(text);
-            File.Move(tmp, path, true);
+            Replace(tmp, path);
         }
         catch { try { File.Delete(tmp); } catch (IOException) { } throw; }
+    }
+
+    static void Replace(string from, string to)
+    {
+        for (var attempt = 0; ; attempt++)
+            try { File.Move(from, to, true); return; }
+            // On Windows a reader or a virus scanner that has the file open for a moment makes the replace fail.
+            catch (Exception e) when (OperatingSystem.IsWindows() && attempt < 50 && e is (IOException or UnauthorizedAccessException)) { Thread.Sleep(20); }
     }
 }
