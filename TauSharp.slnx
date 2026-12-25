@@ -2,5 +2,9 @@
   <Folder Name="/src/">
     <Project Path="src/TauSharp.Agent/TauSharp.Agent.csproj" />
     <Project Path="src/TauSharp.Ai/TauSharp.Ai.csproj" />
+    <Project Path="src/TauSharp.Tui/TauSharp.Tui.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TauSharp.Tui.Tests/TauSharp.Tui.Tests.csproj" />
   </Folder>
 </Solution>

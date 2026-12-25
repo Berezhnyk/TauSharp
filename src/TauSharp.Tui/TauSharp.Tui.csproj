@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The Mermaid port is under the Apache License, which must come along. -->
+    <None Include="Mermaid/LICENSE.txt;Mermaid/NOTICE.md" Pack="true" PackagePath="licenses/mermaid/" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="TauSharp.Tests" />
+    <InternalsVisibleTo Include="TauSharp.Tui.Tests" />
+  </ItemGroup>
+</Project>
