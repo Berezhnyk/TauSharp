@@ -255,10 +255,20 @@ public sealed partial class SessionView : UserControl
     private void OnScroll(object? sender, ScrollChangedEventArgs e)
     {
         if (e.ExtentDelta.Y != 0 || e.ViewportDelta.Y != 0) { if (_atEnd) Scroll.ScrollToEnd(); }
-        else _atEnd = Scroll.Offset.Y >= Scroll.Extent.Height - Scroll.Viewport.Height - 24;
+        else _atEnd = IsAtEnd;
         ToEnd.IsVisible = !_atEnd;
     }
+    private bool IsAtEnd => Scroll.Offset.Y >= Scroll.Extent.Height - Scroll.Viewport.Height - 24;
     private void OnToEnd(object? sender, RoutedEventArgs e) { _atEnd = true; Scroll.ScrollToEnd(); ToEnd.IsVisible = false; }
+
+    /// <summary>The row stays where it is, and the steps open below it.</summary>
+    private void OnSteps(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as StyledElement)?.DataContext is not WorkItem work) return;
+        _atEnd = false;
+        Session?.ToggleStepsCommand.Execute(work);
+        Dispatcher.UIThread.Post(() => { _atEnd = IsAtEnd; ToEnd.IsVisible = !_atEnd; }, DispatcherPriority.Loaded);
+    }
 
     // ---- Message box ----
 

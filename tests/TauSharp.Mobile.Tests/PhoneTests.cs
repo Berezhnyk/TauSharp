@@ -209,7 +209,15 @@ public sealed class PhoneTests
         await p.ShotAsync($"session-{name}");
         Assert.True(p.Find<ScrollViewer>("Scroll") is var scroll && scroll.Offset.Y >= scroll.Extent.Height - scroll.Viewport.Height - 1);
 
-        // Steps open on demand.
+        // One row stands for all steps, and lists them on demand.
+        var steps = p.Open.Items.OfType<StepItem>().Single();
+        Assert.Contains("tool call", steps.Verb);
+        p.Tap(steps.Verb);
+        await p.Until(() => steps.Output is not null, "the list of steps");
+        Assert.Contains("Edit", steps.Output);
+        await p.ShotAsync($"steps-{name}");
+        p.Desk.Settings.HideSteps = false;
+        await p.Until(() => p.Open.Items.OfType<StepItem>().Any(s => s.HasChanges), "every step");
         var edit = p.Open.Items.OfType<StepItem>().Single(s => s.HasChanges);
         p.Tap(edit.Verb);
         await p.Until(() => edit.Patch is not null, "the changes");

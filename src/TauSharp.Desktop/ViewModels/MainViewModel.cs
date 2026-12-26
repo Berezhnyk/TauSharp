@@ -42,6 +42,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         Settings.VisionModelPickRequested += PickVisionModel;
         Settings.DefaultModelChanged += OnDefaultModelChanged;
         Settings.ReloadRequested += () => { foreach (var s in _open.Where(s => !s.IsRunning)) _ = s.RunAsync(() => s.Conversation?.ReloadAsync() ?? Task.CompletedTask); };
+        Settings.HideStepsChanged += () => { foreach (var s in _open) s.HideSteps = state.HideSteps; };
         Phones = new(this, harness);
         Settings.Phone = new(Phones);
         PanelOpen = state.PanelOpen;
@@ -256,7 +257,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     private SessionViewModel Add(string cwd, string? file, string title, string? project = null)
     {
-        var s = new SessionViewModel(_harness, cwd, file, title) { AppCommand = RunCommand, AppCommands = [.. Commands.Select(c => (c.Name, c.Description))] };
+        var s = new SessionViewModel(_harness, cwd, file, title) { AppCommand = RunCommand, AppCommands = [.. Commands.Select(c => (c.Name, c.Description))], HideSteps = State.HideSteps };
         if (project is not null) s.ShowAsProject(project);
         s.UrlRequested += u => UrlRequested?.Invoke(u);
         s.Saved += () => _ = LoadAsync();

@@ -14,6 +14,7 @@ The sidebar lists sessions by folder. Several can be open and run at the same ti
 
 - While the agent works, **Enter** sends a message that reaches it before its next step, and **Alt+Enter** sends one for when it is done. **Take back** returns waiting messages to the message box.
 - Answer a question with the arrow keys and Enter, or with the number of the choice. Type to filter a long list. While you write a message, the keyboard stays there: **Shift+Tab** goes to the question. Letters you type at a short question go to the message box.
+- While the agent works, one line says what it does, how many tools it has called and how many threads it started. **More** on the right shows every thought and tool call where it happened, and **Less** hides them again. When the agent is done, the line moves to the top of its answer. To always see every step, turn off **Settings > Appearance > Noise-free conversations**. The output of a `!` command always shows.
 - `/` lists commands, `@` lists files, and `!` runs a shell command yourself. Paste or drop images and files into the message box.
 - Point at one of your messages and use its arrow button to edit it and try again, or to copy the conversation up to there into a new session.
 - The side panel shows the files that the session changed, its context use, tokens and cost. The cost is what the provider reports, or an estimate from list prices where it reports none; the panel says which.
@@ -27,7 +28,7 @@ When a message arrives for a project or conversation that is closed, the app ope
 
 ## Projects
 
-Open or create a [project](projects.md) in the sidebar. The conversation is with the coordinator. The side panel shows the threads, their questions to you, and the project's rules, memory, files and schedule. **Usage** adds up the conversation and all threads.
+Open or create a [project](projects.md) in the sidebar. The conversation is with the coordinator. The side panel shows the threads, their questions to you, and the project's rules, memory, files and schedule. The line at the end of the conversation counts the threads that work now. **Usage** adds up the conversation and all threads.
 
 Where a message mentions a thread, such as "Thread #8", the mention is a link that opens the thread in the side panel. The rows for starting, reading and writing to a thread have the same link.
 
@@ -55,7 +56,7 @@ For a project, that is the conversation with the coordinator, without the thread
 
 ## Settings
 
-Settings has providers and sign-in, the default provider and model for new sessions, appearance, extensions and shortcuts. Everything except the look of the app is stored in the [shared settings](settings.md). Theme, text size, window size, panel widths, open folders and the order of the sidebar are in `desktop.json` in the agent directory.
+Settings has providers and sign-in, the default provider and model for new sessions, appearance, extensions and shortcuts. Everything except the look of the app is stored in the [shared settings](settings.md). Theme, text size, noise-free conversations, window size, panel widths, open folders and the order of the sidebar are in `desktop.json` in the agent directory.
 
 ### Local models
 
