@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.3
 
 - Desktop app: **Conversations** in the sidebar start without a folder and belong to no project
 - Every conversation can answer questions about your projects: their goals, threads, open questions, memory and files
