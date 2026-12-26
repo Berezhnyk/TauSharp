@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A preview version comes out every night after a change. **Settings > Updates > Get preview versions** offers it
+
 ## 0.1.7
 
 - Desktop app: **Settings > Extensions > Find more**, or `/extensions`, finds extensions on nuget.org and installs them. It shows who published them and asks first. Installed packages can be updated and removed there too

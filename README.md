@@ -22,7 +22,7 @@ The desktop app uses the same sessions, settings and sign-ins as the terminal:
 dotnet run --project src/TauSharp.Desktop -- path/to/folder
 ```
 
-`dotnet test --solution TauSharp.slnx` runs the tests.
+`dotnet test --solution TauSharp.slnx` runs the tests. `eng/test.sh` runs one part of them.
 
 The [documentation](docs/README.md) starts with a [quickstart](docs/quickstart.md). There are [examples](examples/README.md) of extensions and of programs that use the libraries.
 

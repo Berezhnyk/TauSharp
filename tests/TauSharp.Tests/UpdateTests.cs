@@ -24,6 +24,14 @@ public sealed class UpdateTests : IDisposable
         if (r is not null) Assert.Equal(("Notes " + expected, "https://x/" + expected, null), (r.Notes, r.Url, r.Archive));
     }
 
+    /// <summary>GitHub's address for the latest release answers with one release and not with a list.</summary>
+    [Theory, InlineData("0.1.0", "0.10.0"), InlineData("0.10.0", null)]
+    public async Task ReadsASingleRelease(string mine, string? expected)
+    {
+        _server.Reply(Entry("0.10.0"));
+        Assert.Equal(expected, (await Updates.CheckAsync(mine, false, _server.Url + "/r"))?.Version);
+    }
+
     [Fact]
     public async Task AFailedCheckIsNotTheLatestVersion()
     {
