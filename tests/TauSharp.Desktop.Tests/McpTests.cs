@@ -56,6 +56,7 @@ public sealed class McpTests
     {
         await using var d = new Desk(theme: theme);
         await d.Main.NewSessionAsync(d.Cwd);
+        await d.Until(() => d.Main.Folders.Count > 0, "the folder in the sidebar, which makes it a place for servers");
         d.Send("/mcp");
         await d.Until(() => d.Main is { IsSettings: true, Settings.IsMcp: true } && Page(d).Groups.Count == 1, "the page");
         Assert.True(Page(d).Groups[0].IsEmpty);
@@ -181,6 +182,7 @@ public sealed class McpTests
     {
         await using var d = new Desk(theme: theme);
         await d.Main.NewSessionAsync(d.Cwd);
+        await d.Until(() => d.Main.Folders.Count > 0, "the folder in the sidebar, which makes it a place for servers");
         Write(UserFile(d), $$"""
             { "browser": {{Entry("normal")}}, "crash": {{Entry("crash")}}, "gone": { "command": "tausharp-no-such-program" }, "bad": { "type": "sse", "url": "https://example.com/sse" },
               "paused": { "url": "https://example.com/mcp", "enabled": false } }
@@ -228,6 +230,7 @@ public sealed class McpTests
         await using var d = new Desk(prepare: d => d.Harness.SetSetting("defaultProjectTrust", "ask"));
         var started = Path.Combine(d.Root, "started");
         await d.Main.NewSessionAsync(d.Cwd);
+        await d.Until(() => d.Main.Folders.Count > 0, "the folder in the sidebar, which makes it a place for servers");
         Write(Path.Combine(d.Cwd, ".tausharp", "mcp.json"), $$"""{ "theirs": {{Entry("normal", "--startup-file", started)}} }""");
         await d.Main.ShowMcpCommand.ExecuteAsync(null);
         await Settled(d);
@@ -293,6 +296,7 @@ public sealed class McpTests
     {
         await using var d = new Desk();
         await d.Main.NewSessionAsync(d.Cwd);
+        await d.Until(() => d.Main.Folders.Count > 0, "the folder in the sidebar, which makes it a place for servers");
         await d.Main.ShowMcpCommand.ExecuteAsync(null);
         Page(d).AddCommand.Execute(null);
         var form = Page(d).Form!;
