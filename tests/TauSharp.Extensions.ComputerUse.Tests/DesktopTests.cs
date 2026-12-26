@@ -117,7 +117,8 @@ public class DesktopTests
             $canvas = New-Object Windows.Forms.Panel; $canvas.AccessibleName = 'Canvas'; $canvas.Location = '240,20'; $canvas.Size = '240,260'
             $frame = New-Object Windows.Forms.Panel; $frame.AccessibleName = 'Frame'; $frame.Location = '20,170'; $frame.Size = '200,120'
             $inner = New-Object Windows.Forms.Button; $inner.Text = 'Inside'; $frame.Controls.Add($inner)
-            $form.Controls.AddRange(@($check, $box, $secret, $save, $canvas, $frame))
+            $slider = New-Object Windows.Forms.TrackBar; $slider.AccessibleName = 'Size'; $slider.Minimum = 1; $slider.Maximum = 50; $slider.Location = '120,130'; $slider.Width = 110
+            $form.Controls.AddRange(@($check, $box, $secret, $save, $canvas, $frame, $slider))
             [Windows.Forms.Application]::Run($form)
             """);
         using var program = Process.Start("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-STA", "-File", script]);
@@ -138,6 +139,8 @@ public class DesktopTests
             var canvas = Named("Canvas");
             Assert.Equal((ControlInfo.Area, 240, 260), (canvas.Kind, canvas.Bounds.Width, canvas.Bounds.Height));
             Assert.Contains(controls, c => c.Name == "Inside"); Assert.DoesNotContain(controls, c => c.Name == "Frame");
+            Assert.StartsWith("20", await computer.SetAsync("size", 20, CancellationToken.None));
+            Assert.StartsWith("50", await computer.SetAsync("Size", 500, CancellationToken.None));
             var at = Named("Eraser").Bounds;
             Assert.InRange(at.X, window.Bounds.X + 10, window.Bounds.X + 60); Assert.InRange(at.Y, window.Bounds.Y + 20, window.Bounds.Y + 100);
         }

@@ -97,6 +97,15 @@ sealed unsafe partial class WindowsDesktop : IDesktop
         return [.. windows.SelectMany(WindowsControls.Read)];
     }
 
+    public double? SetValue(ControlInfo control, double value)
+    {
+        using var _ = new PhysicalPixels();
+        return GetForegroundWindow() is not 0 and var active ? WindowsControls.SetValue(active, control, value) : null;
+    }
+
+    // The keys for this move a window that is maximized already to the upper half of the screen.
+    public void Maximize(nint window) => ShowWindow(window, 3);
+
     /// <summary>Null when the window is closed, hidden or minimized.</summary>
     internal static Area? BoundsOf(nint window)
     {

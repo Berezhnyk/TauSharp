@@ -72,7 +72,10 @@ sealed class Computer(Func<IDesktop> open) : IDisposable
         _reading = Task.Run(() =>
         {
             // The program is not ours, so its answers can fail in any way, for example because the window has just closed.
-            try { return WithoutFrames(Desktop.GetControls()); } catch (Exception e) when (e is not OutOfMemoryException) { return []; }
+            for (var i = 1; ; i++)
+                try { return WithoutFrames(Desktop.GetControls()); }
+                // A menu that opens or closes meanwhile breaks the reading, and it works again a moment later.
+                catch (Exception e) when (e is not OutOfMemoryException) { if (i == 4) return []; Thread.Sleep(150); }
         }, CancellationToken.None);
         try { return await _reading.WaitAsync(TimeSpan.FromSeconds(5), ct); } catch (TimeoutException) { return []; }
     }
@@ -116,6 +119,35 @@ sealed class Computer(Func<IDesktop> open) : IDisposable
         if (Desktop.Activate(window.Id)) return window;
         _window = before;
         throw new InvalidOperationException($"Windows did not bring \"{window.Title}\" to the front. Click it instead.");
+    }
+
+    /// <summary>Lets a window fill the screen: the first one with this title, or the one in front.</summary>
+    public async Task<WindowInfo> MaximizeAsync(string? title, CancellationToken ct)
+    {
+        var window = title is { Length: > 0 } ? Activate(title) : Desktop.GetWindows().FirstOrDefault() ?? throw new InvalidOperationException("Windows cannot be told apart on this system.");
+        Desktop.Maximize(window.Id);
+        await Task.Delay(500, ct); // It grows, and then arranges its content.
+        return window;
+    }
+
+    /// <summary>Sets a slider or number field to a value, and returns the one that it then has.</summary>
+    /// <returns>What the control then shows, which can be on another scale, or else its value.</returns>
+    public async Task<string> SetAsync(string target, double value, CancellationToken ct)
+    {
+        for (var i = 1; ; i++)
+        {
+            var sliders = (await ControlsAsync(ct)).Where(c => c.Kind is "slider" or "number field").ToList();
+            var control = sliders.FirstOrDefault(c => c.Name.Equals(target, StringComparison.OrdinalIgnoreCase));
+            double? now = null;
+            // The program is not ours, so it can fail in any way.
+            if (control is not null) try { now = await Task.Run(() => Desktop.SetValue(control, value), CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5), ct); } catch (Exception e) when (e is not (OutOfMemoryException or OperationCanceledException)) { }
+            if (now is null && i < 5) { await Task.Delay(200, ct); continue; } // It can still slide into its place after the step before.
+            if (control is null) throw new ArgumentException($"No slider or number field is named \"{target}\". {(sliders.Count == 0 ? "The system shows none in the active window." : $"There are: {string.Join("; ", sliders.Select(c => c.Name))}")}");
+            if (now is null) throw new InvalidOperationException($"\"{control.Name}\" could not be set directly. Click it and use the arrow keys, home or end.");
+            await Task.Delay(50, ct);
+            var shown = (await ControlsAsync(ct)).FirstOrDefault(c => c.Kind == control.Kind && c.Name == control.Name)?.Value;
+            return FormattableString.Invariant($"{now:0.##}") + (shown is null ? "" : $", which it shows as \"{shown}\"");
+        }
     }
 
     /// <summary>Opens a program and waits for its window. Null when none has appeared.</summary>

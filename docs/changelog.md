@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Computer use on Windows: after its steps the agent gets the controls that changed, such as the selected tool, and it can read the list of controls alone. Both take no vision model
+- Computer use on Windows: sliders and number fields are set to an exact value, and windows are maximized, in one step
+- Computer use: a look at a finished drawing sends only the canvas, in one request instead of two
+- Computer use: TauSharp tells you when a local vision model writes unusually slowly, which mostly means that it does not run entirely on the graphics card
+- The skill for Paint sets the brush size directly and checks a drawing once instead of after each part
+
 ## 0.1.3
 
 - Desktop app: **Conversations** in the sidebar start without a folder and belong to no project
