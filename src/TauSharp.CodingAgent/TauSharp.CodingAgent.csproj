@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>The TauSharp coding agent as a library: sessions, built-in tools, settings and the extension host.</Description>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../TauSharp.Extensibility/TauSharp.Extensibility.csproj" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.13.0" />

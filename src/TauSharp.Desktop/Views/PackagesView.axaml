@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:TauSharp.Desktop.ViewModels" xmlns:c="using:TauSharp.Ui"
+             x:Class="TauSharp.Desktop.Views.PackagesView" x:DataType="vm:PackagesViewModel">
+  <UserControl.DataTemplates>
+    <DataTemplate x:DataType="vm:CatalogRow">
+      <Border Classes="settingRow" Padding="0,10"><DockPanel>
+        <Button DockPanel.Dock="Right" Classes="outline install" VerticalAlignment="Top" Command="{Binding $parent[UserControl].((vm:PackagesViewModel)DataContext).InstallOrRemoveCommand}" CommandParameter="{Binding}" Content="{Binding Label}" AutomationProperties.Name="{Binding Name, StringFormat='Install or remove {0}'}" AutomationProperties.HelpText="{Binding Label}" />
+        <StackPanel Margin="0,0,16,0" Spacing="3">
+          <TextBlock Text="{Binding Name}" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+          <TextBlock Classes="soft" Text="{Binding Description}" TextWrapping="Wrap" LineHeight="20" MaxLines="3" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasDescription}" />
+          <TextBlock Classes="small muted" Text="{Binding About}" TextWrapping="Wrap" />
+          <TextBlock Classes="small remove" Text="{Binding Warning}" TextWrapping="Wrap" IsVisible="{Binding Warning, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <StackPanel Orientation="Horizontal" Spacing="16" XYFocus.NavigationModes="Keyboard">
+            <Button Classes="inlineLink" Command="{Binding $parent[UserControl].((vm:PackagesViewModel)DataContext).OpenCommand}" CommandParameter="{Binding Page}" ToolTip.Tip="{Binding Page}" IsVisible="{Binding Page, Converter={x:Static ObjectConverters.IsNotNull}}"><TextBlock Classes="small link" Text="Page on nuget.org" /></Button>
+            <Button Classes="inlineLink" Command="{Binding $parent[UserControl].((vm:PackagesViewModel)DataContext).OpenCommand}" CommandParameter="{Binding Website}" ToolTip.Tip="{Binding Website}" IsVisible="{Binding Website, Converter={x:Static ObjectConverters.IsNotNull}}"><TextBlock Classes="small link" Text="Website" /></Button>
+          </StackPanel>
+        </StackPanel>
+      </DockPanel></Border>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <StackPanel>
+    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,6,0,14" XYFocus.NavigationModes="Keyboard">
+      <Button x:Name="ShowInstalled" Classes="segment" Classes.on="{Binding !IsFinding}" Command="{Binding ShowInstalledCommand}" Content="Installed" />
+      <Button x:Name="ShowFind" Classes="segment" Classes.on="{Binding IsFinding}" Command="{Binding FindCommand}" Content="Find more" />
+    </StackPanel>
+
+    <!-- Installed -->
+    <StackPanel IsVisible="{Binding !IsFinding}">
+      <StackPanel IsVisible="{Binding HasInstalled}" Margin="0,0,0,22">
+        <TextBlock Classes="small muted strong" Text="Packages" Margin="0,0,0,4" />
+        <ItemsControl ItemsSource="{Binding Installed}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PackageRow">
+              <Border Classes="settingRow"><DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" XYFocus.NavigationModes="Keyboard">
+                  <Button Classes="outline update" Command="{Binding $parent[UserControl].((vm:PackagesViewModel)DataContext).UpdateCommand}" CommandParameter="{Binding}" Content="{Binding UpdateLabel}" IsVisible="{Binding CanUpdate}" />
+                  <Button Command="{Binding $parent[UserControl].((vm:PackagesViewModel)DataContext).RemoveCommand}" CommandParameter="{Binding}" Content="Remove" AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}" />
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0" ToolTip.Tip="{Binding Source}"><TextBlock Text="{Binding Name}" FontWeight="Medium" TextTrimming="CharacterEllipsis" /><TextBlock Classes="small muted" Text="{Binding Status}" TextWrapping="Wrap" /></StackPanel>
+              </DockPanel></Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </StackPanel>
+
+    <!-- Find -->
+    <StackPanel IsVisible="{Binding IsFinding}">
+      <TextBox x:Name="Search" Text="{Binding Query}" PlaceholderText="Search extensions on nuget.org" AutomationProperties.Name="Search extensions on nuget.org" Margin="0,0,0,18" />
+      <StackPanel IsVisible="{Binding HasRecommended}" Margin="0,0,0,22">
+        <TextBlock Classes="small muted strong" Text="Recommended by TauSharp" Margin="0,0,0,4" />
+        <ItemsControl ItemsSource="{Binding Recommended}" />
+      </StackPanel>
+      <TextBlock Classes="small muted strong" Text="On nuget.org" Margin="0,0,0,4" />
+      <ItemsControl ItemsSource="{Binding Results}" />
+      <TextBlock Classes="muted" Text="{Binding Note}" TextWrapping="Wrap" Margin="0,12" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <Button Classes="outline" Command="{Binding AgainCommand}" Content="Try again" IsVisible="{Binding IsFailed}" />
+      <Button Classes="outline" Command="{Binding MoreCommand}" Content="Show more" Margin="0,12,0,0" IsVisible="{Binding HasMore}" />
+
+      <TextBlock Classes="small muted strong" Text="From somewhere else" Margin="0,26,0,6" />
+      <DockPanel>
+        <Button x:Name="InstallOther" DockPanel.Dock="Right" Classes="outline" Margin="8,0,0,0" Command="{Binding InstallOtherCommand}" Content="{Binding OtherLabel}" />
+        <TextBox x:Name="OtherBox" Classes="code" Text="{Binding Other}" PlaceholderText="git:github.com/user/repo" AutomationProperties.Name="Package from somewhere else" />
+      </DockPanel>
+      <TextBlock Classes="small muted" TextWrapping="Wrap" Margin="0,6,0,0" Text="A git repository, npm:name, nuget:name@version or a folder on this computer. Of packages for pi, the skills, prompt templates and themes work." />
+      <SelectableTextBlock Classes="remove" Text="{Binding OtherError}" TextWrapping="Wrap" Margin="0,8,0,0" IsVisible="{Binding OtherError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

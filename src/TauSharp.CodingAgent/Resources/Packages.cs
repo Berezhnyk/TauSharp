@@ -172,6 +172,29 @@ public sealed class PackageManager(string agentDir, string cwd, HttpClient? http
         return dir;
     }
 
+    /// <summary>What is on disk: a version, or the start of a commit. Null when it is missing or used where it is.</summary>
+    public async Task<string?> InstalledVersionAsync(PackageSource s, SettingsScope scope, CancellationToken ct = default)
+    {
+        var dir = PathOf(s, scope);
+        if (s.Kind == PackageKind.Git) return Directory.Exists(Path.Combine(dir, ".git")) && await Exec.RunAsync("git", ["rev-parse", "HEAD"], dir, TimeSpan.FromSeconds(20), ct) is { ExitCode: 0 } r ? Commit(r.Stdout) : null;
+        return s.Kind != PackageKind.Local && Path.Combine(dir, ".version") is var marker && File.Exists(marker) ? await File.ReadAllTextAsync(marker, ct) : null;
+    }
+    static string? Commit(string s) => s.Trim() is { Length: >= 7 } c ? c[..7] : null;
+
+    /// <summary>The version that an update would bring, or null when there is none. A package with a fixed version has none.</summary>
+    public async Task<string?> NewerVersionAsync(PackageSource s, SettingsScope scope, CancellationToken ct = default)
+    {
+        if (s.Pinned || s.Kind == PackageKind.Local || AppPaths.Offline || await InstalledVersionAsync(s, scope, ct) is not { } have) return null;
+        var latest = s.Kind switch
+        {
+            PackageKind.NuGet => await NuGetVersionAsync(s.Location, null, ct),
+            PackageKind.Npm => (await NpmVersionAsync(s, ct)).Version,
+            // Nobody asked for this check, so it must not open a window to sign in.
+            _ => await Exec.RunAsync("git", ["-c", "credential.interactive=false", "ls-remote", "origin", "HEAD"], PathOf(s, scope), TimeSpan.FromSeconds(20), ct) is { ExitCode: 0 } r ? Commit(r.Stdout) : null,
+        };
+        return latest == have ? null : latest;
+    }
+
     static void DeleteDirectory(string d)
     {
         if (!Directory.Exists(d)) return;
@@ -246,7 +269,7 @@ public sealed class PackageManager(string agentDir, string cwd, HttpClient? http
         }
     }
 
-    const string NuGetBase = "https://api.nuget.org/v3-flatcontainer";
+    internal const string NuGetBase = "https://api.nuget.org/v3-flatcontainer";
 
     async Task<string> NuGetVersionAsync(string id, string? wanted, CancellationToken ct)
     {
@@ -285,8 +308,10 @@ public sealed class PackageManager(string agentDir, string cwd, HttpClient? http
                 if (d.Attribute("id")?.Value is { } dep && !IsHost(dep)) todo.Enqueue((dep, await NuGetVersionAsync(dep, d.Attribute("version")?.Value, ct)));
         }
     }
+    // The desktop app has libraries that the terminal version lacks, and both load the same package. So only what every TauSharp has counts.
+    static readonly string[] HostPrefixes = ["TauSharp.", "System.", "Microsoft.", "SkiaSharp"];
     static readonly HashSet<string> HostAssemblies = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator).Select(p => Path.GetFileNameWithoutExtension(p)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-    static bool IsHost(string id) => HostAssemblies.Contains(id) || id.StartsWith("NETStandard.") || id.StartsWith("Microsoft.NETCore.");
+    static bool IsHost(string id) => HostAssemblies.Contains(id) && HostPrefixes.Any(p => id.StartsWith(p, StringComparison.OrdinalIgnoreCase)) || id.StartsWith("NETStandard.") || id.StartsWith("Microsoft.NETCore.");
 
     static string NuGetShort(string? f) => f is null ? "any" : f.ToLowerInvariant().Replace(".netstandard", "netstandard").Replace(".netcoreapp", "net").TrimStart('.');
     /// <summary>How well assemblies for a framework fit this runtime; negative when they do not.</summary>

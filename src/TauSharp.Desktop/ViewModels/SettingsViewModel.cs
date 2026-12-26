@@ -102,6 +102,8 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
         Updates = new(harness);
         Logs = new(harness);
         Mcp = new(harness);
+        Packages = new(harness);
+        Packages.Changed += async () => { await LoadResourcesAsync(); CompareResources(); await LoadProvidersAsync(); };
         Mcp.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(Mcp.NeedsReload)) OnPropertyChanged(nameof(NeedsReload)); };
         Behavior =
         [
@@ -134,6 +136,7 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
     public UpdateViewModel Updates { get; }
     public LogsViewModel Logs { get; }
     public McpViewModel Mcp { get; }
+    public PackagesViewModel Packages { get; }
     public PhoneViewModel? Phone { get; internal set; }
     /// <summary>A code only stays valid while someone looks at it.</summary>
     partial void OnSectionChanged(SettingsSection value) { if (value != SettingsSection.Phone) Phone?.HideCode(); }
@@ -142,7 +145,7 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
     private async Task Show(SettingsSection section)
     {
         Section = section;
-        if (section == SettingsSection.Extensions) await LoadResourcesAsync();
+        if (section == SettingsSection.Extensions) await LoadExtensionsAsync();
         if (section == SettingsSection.Mcp) await Mcp.LoadAsync();
         if (section == SettingsSection.Computer) ShowComputer();
         if (section == SettingsSection.Providers) await CheckLocalAsync();
@@ -460,11 +463,20 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
     [ObservableProperty] public partial string? ResourceError { get; set; }
     public string AgentDir => _harness.AgentDir;
 
-    /// <summary>What open sessions have loaded, to tell whether a switch changes anything for them.</summary>
-    private Dictionary<string, bool>? _loaded;
+    /// <summary>What open sessions have loaded, to tell whether a change here makes a difference for them.</summary>
+    private HashSet<string>? _loaded;
     public Func<bool> HasOpenSessions { get; set => field = Mcp.HasOpenSessions = value; } = () => false;
-    private void CompareResources() => ResourcesChanged = _loaded is not null && HasOpenSessions() && Resources.SelectMany(g => g.Rows).Any(r => _loaded.TryGetValue(r.Key, out var was) && was != r.IsEnabled);
-    private void RememberResources() => _loaded = Resources.SelectMany(g => g.Rows).DistinctBy(r => r.Key).ToDictionary(r => r.Key, r => r.IsEnabled);
+    private HashSet<string> InUse() => [.. Resources.SelectMany(g => g.Rows).Where(r => r.IsEnabled).Select(r => r.Key), .. Packages.Installed.Select(p => $"{p.Source}@{p.Version}")];
+    private void CompareResources() => ResourcesChanged = _loaded is not null && HasOpenSessions() && !_loaded.SetEquals(InUse());
+    private void RememberResources() => _loaded = InUse();
+
+    public async Task LoadExtensionsAsync()
+    {
+        await Packages.LoadAsync();
+        await LoadResourcesAsync();
+        if (_loaded is null) RememberResources();
+        CompareResources();
+    }
 
     private async Task LoadResourcesAsync()
     {
@@ -475,7 +487,6 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
             Resources.Clear();
             foreach (var (kind, title) in new[] { ("extensions", "Extensions"), ("skills", "Skills"), ("prompts", "Prompt templates") })
                 if (all.Where(r => r.Kind == kind).Select(r => new ResourceRow(r, () => { CompareResources(); if (r.Kind == "extensions") _ = LoadProvidersAsync(); })).ToList() is { Count: > 0 } rows) Resources.Add(new(title, rows));
-            if (_loaded is null) RememberResources();
         }
         catch (Exception e) { _harness.Log.Write(LogKind.Notice, e, "Listing extensions"); ResourceError = e.Message; }
     }

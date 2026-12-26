@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>The agent loop of TauSharp and the contract of its tools.</Description>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../TauSharp.Ai/TauSharp.Ai.csproj" />
   </ItemGroup>

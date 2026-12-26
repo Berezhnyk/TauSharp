@@ -92,7 +92,8 @@ public sealed class ExtensionLoader(string cacheDir)
         var dll = File.Exists(path) ? path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? path : null : Directory.Exists(path) ? MainAssembly(path) : throw new FileNotFoundException($"Extension not found: {path}");
         var files = dll is not null ? Directory.GetFiles(Path.GetDirectoryName(dll)!, "*.dll") : File.Exists(path) ? [path] : [.. Sources(path)];
         if (files.Length == 0) throw new InvalidOperationException("The directory has no .dll and no .cs files");
-        var stamp = string.Join('|', files.Select(f => $"{f}:{new FileInfo(f).Length}:{File.GetLastWriteTimeUtc(f).Ticks}"));
+        // By content: files from a package keep the time of their archive, which can be the same in the next version.
+        var stamp = string.Join('|', files.Select(f => $"{f}:{Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(f)))}"));
         lock (_lock)
         {
             if (_loaded.TryGetValue(path, out var old))
