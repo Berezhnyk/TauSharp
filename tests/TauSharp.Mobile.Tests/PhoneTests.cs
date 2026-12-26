@@ -195,6 +195,8 @@ public sealed class PhoneTests
         Script(p);
         p.Find<TextBox>("Input").Text = "Receipts and the cart differ by a cent. Find out why and fix it.";
         await p.ShotAsync($"write-{name}");
+        // Yellow is only ever a fill under black.
+        Assert.Equal(Avalonia.Media.Color.Parse("#161615"), (p.Find<Button>("SendButton").GetVisualDescendants().OfType<Ui.Icon>().Single().Foreground as Avalonia.Media.ISolidColorBrush)?.Color);
         p.Tap("Send");
         Assert.Equal(Page.Conversation, p.Phone.Page);
         Assert.Equal(("", ""), (p.Open.Draft, p.Phone.Home.Draft));
@@ -437,6 +439,12 @@ public sealed class PhoneTests
         p.Tap("Faux Small");
         await p.Until(() => p.Open is { ModelName: "Faux Small", EffortName: null }, "the other model");
         Assert.Equal(("faux-2", ThinkingLevel.Off), p.Used);
+
+        // The command opens the same list.
+        p.Write("/model faux large");
+        Assert.Equal(("faux large", ""), (p.Phone.Sheet!.Query, p.Open.Draft));
+        Assert.Single(p.Phone.Sheet.Rows.OfType<SheetRow>());
+        p.Tap("Close");
 
         // Changed on the computer, it shows here as well.
         var session = p.Desk.AllRows.Single(r => r.Open is not null).Open!;

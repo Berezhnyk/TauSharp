@@ -22,6 +22,8 @@ public sealed partial class UpdateViewModel : ObservableObject
     {
         _harness = harness;
         Automatic = new(harness, "updates.check", "Look for updates", "Asks GitHub for new releases at the start and every few hours, here and in the terminal.", true);
+        Previews = new(harness, "updates.previews", "Get preview versions", "New features before their release. Previews are tested less, so something can break.", Updates.Previews(_ => null, AppPaths.Version));
+        Previews.PropertyChanged += async (_, _) => await CheckAsync();
         _checks.Tick += async (_, _) => await CheckQuietlyAsync();
         _idle.Tick += (_, _) => RestartWhenIdle();
     }
@@ -36,6 +38,7 @@ public sealed partial class UpdateViewModel : ObservableObject
     public event Action? RestartRequested;
 
     public ToggleSetting Automatic { get; }
+    public ToggleSetting Previews { get; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasUpdate), nameof(Title), nameof(CanInstall), nameof(MustDownload), nameof(Status))] public partial Release? Release { get; private set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanInstall), nameof(MustDownload), nameof(IsAvailable), nameof(IsDownloading), nameof(IsWaiting), nameof(Title))] public partial UpdateStep Step { get; private set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Title))] public partial double Percent { get; private set; }
@@ -88,7 +91,10 @@ public sealed partial class UpdateViewModel : ObservableObject
         (IsChecking, Error) = (true, null);
         try
         {
-            var release = await Task.Run(() => Updates.CheckAsync(Version, Feed));
+            Release? release;
+            bool previews;
+            // The user can turn the switch while GitHub answers.
+            do { previews = Previews.IsOn; release = await Task.Run(() => Updates.CheckAsync(Version, previews, Feed)); } while (previews != Previews.IsOn);
             WasChecked = true;
             Release = release;
             Step = release is null ? UpdateStep.None : UpdateStep.Available;

@@ -26,11 +26,15 @@ public static class Updates
     /// <summary>False when the user turned the check at the start off.</summary>
     public static bool Automatic(Func<string, JsonNode?> setting) => !AppPaths.Offline && !AppPaths.EnvFlag("SKIP_VERSION_CHECK") && setting("updates.check").Bool() != false;
 
+    /// <summary>Whether previews are offered. Until the user chooses, those who run one get the next one too.</summary>
+    public static bool Previews(Func<string, JsonNode?> setting, string version) => setting("updates.previews").Bool() ?? SemVer.Parse(version).IsPrerelease;
+
     /// <summary>The system in the name of a release archive. The variant that runs now stays, also when the machine could run another.</summary>
     public static string Platform => (OperatingSystem.IsWindows() ? "win" : OperatingSystem.IsMacOS() ? "osx" : "linux") + "-" + RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
 
-    /// <summary>The newest release after <paramref name="version"/>, or null. Pre-releases are only offered to those who run one.</summary>
-    public static async Task<Release?> CheckAsync(string version, string? feed = null, CancellationToken ct = default)
+    /// <summary>The newest release after <paramref name="version"/>, or null.</summary>
+    /// <param name="previews">Also offers pre-releases, as <see cref="Previews"/> says.</param>
+    public static async Task<Release?> CheckAsync(string version, bool previews, string? feed = null, CancellationToken ct = default)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(TimeSpan.FromSeconds(30));
@@ -48,7 +52,7 @@ public static class Updates
         return (JsonNode.Parse(text) as JsonArray ?? [])
             .Where(o => o.Get("draft").Bool() != true)
             .Select(o => (Release: o, Version: SemVer.TryParse(o.Get("tag_name").Str() ?? "", out var v) ? v : default))
-            .Where(o => o.Version.CompareTo(mine) > 0 && (mine.IsPrerelease || !o.Version.IsPrerelease && o.Release.Get("prerelease").Bool() != true))
+            .Where(o => o.Version.CompareTo(mine) > 0 && (previews || !o.Version.IsPrerelease && o.Release.Get("prerelease").Bool() != true))
             .OrderByDescending(o => o.Version)
             .Select(o => new Release(o.Version.ToString(), o.Release.Get("html_url").Str() ?? $"https://github.com/{Repository}/releases", o.Release.Get("body").Str() ?? "", Archive(o.Release!, o.Version.ToString())))
             .FirstOrDefault();

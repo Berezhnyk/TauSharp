@@ -31,7 +31,7 @@ public sealed partial class SheetViewModel : ObservableObject
     [ObservableProperty] public partial string Query { get; set; } = "";
     /// <summary>Headings and options in one list, so that a long one only makes controls for what is on the screen.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsEmpty))] public partial IReadOnlyList<object> Rows { get; private set; }
-    public bool IsEmpty => Rows.Count == 0;
+    public bool IsEmpty => Rows.Count == 0 && _groups.Count > 0;
     public event Action? Closed;
 
     partial void OnQueryChanged(string value) => Rows = Find();

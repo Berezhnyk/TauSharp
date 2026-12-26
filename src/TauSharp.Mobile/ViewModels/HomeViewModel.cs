@@ -83,13 +83,12 @@ public sealed partial class HomeViewModel(AppViewModel app) : ComposerViewModel(
         SendCommand.NotifyCanExecuteChanged();
     }
 
-    private IEnumerable<(Row Row, string Place)> Latest(Overview o)
+    private static IEnumerable<(Row Row, string Place)> Latest(Overview o)
     {
         var projects = o.Projects.Where(p => p.NeedsYou || p.Waiting > 0 || p.IsWorking).Select((p, i) => (Row: p, Place: "Project", Index: i));
         var others = o.Folders.Select(f => (f.Name, f.Rows)).Prepend(("Conversation", o.Conversations.Rows)).SelectMany(g => g.Rows.Select((r, i) => (Row: r, Place: g.Item1, Index: i))).ToList();
-        // Older computers don't say when. Then the latest of each folder come first. Otherwise, a session without a time is still empty.
-        var knowsWhen = App.Models is not null;
-        var all = projects.Concat(others.Where(r => !knowsWhen || r.Row.At > 0 || r.Row.IsWorking || r.Row.NeedsYou))
+        // A session without a time is still empty. Older computers send no time to sort by, and then the latest of each folder come first.
+        var all = projects.Concat(others.Where(r => r.Row.When.Length > 0 || r.Row.IsWorking || r.Row.NeedsYou))
             .OrderBy(r => r.Row.NeedsYou || r.Row.Waiting > 0 ? 0 : r.Row.IsWorking ? 1 : r.Row.IsUnread ? 2 : 3).ThenByDescending(r => r.Row.At).ThenBy(r => r.Index).ToList();
         return all.Take(Math.Max(Few, all.Count(r => r.Row.NeedsYou || r.Row.Waiting > 0))).Select(r => (r.Row, r.Place));
     }

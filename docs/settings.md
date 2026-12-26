@@ -53,6 +53,7 @@ Other files in `~/.tausharp/agent`: `auth.json` (credentials), `models.json` ([M
 |---|---|---|
 | `httpProxy` | | Proxy URL. Your settings only. |
 | `updates.check` | `true` | Look for a new version at the start |
+| `updates.previews` | on in a preview | Also offer versions that are not released yet |
 | `httpIdleTimeoutMs` | `300000` | Give up when a provider sends nothing for this long; `0` or `"disabled"` never does |
 | `retry.enabled` | `true` | Try again after temporary failures |
 | `retry.maxRetries`, `retry.baseDelayMs`, `retry.maxAgentDelayMs` | `3`, `2000`, `60000` | How often, and how long to wait; the wait doubles each time |

@@ -195,7 +195,7 @@ public sealed partial class ConversationViewModel(AppViewModel app) : ComposerVi
     {
         _state = s;
         if (s.Id.Length > 0) Id = s.Id;
-        (Title, Place) = (s.Title, App.Models is not null ? s.Place : s.Place.Length > 0 ? $"{s.Place}, {s.Model}" : s.Model);
+        (Title, Place) = (s.Title, s.Place);
         ModelsChanged();
         (IsWorking, Doing, HasEarlier, Error, Computer) = (s.IsWorking, s.Doing is { Length: > 0 } d ? d : "Working", s.HasEarlier, s.Error, s.Computer);
         IsLoading = s.IsOpening;

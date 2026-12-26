@@ -17,6 +17,7 @@ public sealed class UpdateTests : IDisposable
     private readonly string _url;
     private readonly TaskCompletionSource _download = new();
     private byte[] _archive = [];
+    private string _more = "";
 
     public UpdateTests()
     {
@@ -53,7 +54,7 @@ public sealed class UpdateTests : IDisposable
     public void Dispose() { _download.TrySetResult(); _server.Close(); Directory.Delete(_dir, true); }
 
     private string Feed() => $$"""
-        [{"tag_name":"v0.2.0","html_url":"https://github.com/Berezhnyk/TauSharp/releases/tag/v0.2.0","body":"- Local models show up by themselves\n- **Projects** say what each thread does\n- Full screen has a way back",
+        [{{_more}}{"tag_name":"v0.2.0","html_url":"https://github.com/Berezhnyk/TauSharp/releases/tag/v0.2.0","body":"- Local models show up by themselves\n- **Projects** say what each thread does\n- Full screen has a way back",
           "assets":[{"name":"tausharp-0.2.0-{{Updates.Platform}}{{(OperatingSystem.IsWindows() ? ".zip" : ".tar.gz")}}","browser_download_url":"{{_url}}/archive","size":{{_archive.Length}},"digest":"sha256:{{Convert.ToHexString(SHA256.HashData(_archive))}}"}]}]
         """;
 
@@ -104,6 +105,23 @@ public sealed class UpdateTests : IDisposable
         Assert.False(u.HasUpdate);
         await u.CheckCommand.ExecuteAsync(null);
         Assert.True(u is { MustDownload: true, CanInstall: false });
+    });
+
+    [Fact]
+    public Task Previews_are_offered_once_they_are_turned_on() => TestApp.Run(async () =>
+    {
+        await using var d = new Desk();
+        var u = Install(d);
+        u.Version = "0.2.0";
+        _more = """{"tag_name":"v0.3.0-preview.1","prerelease":true,"body":"- Something new","assets":[]},""";
+        await u.StartAsync();
+        Assert.False(u.HasUpdate);
+        d.Main.ShowUpdatesCommand.Execute(null);
+        u.Previews.IsOn = true;
+        await d.Until(() => u is { Release.Version: "0.3.0-preview.1", IsCardOpen: true }, "the preview");
+        await d.ShotAsync("update-previews");
+        u.Previews.IsOn = false;
+        await d.Until(() => u is { HasUpdate: false, IsCardOpen: false }, "the preview to go");
     });
 
     [Fact]

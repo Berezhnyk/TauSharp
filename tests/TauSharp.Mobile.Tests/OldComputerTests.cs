@@ -38,7 +38,7 @@ public sealed class OldComputerTests
         }
 
         private void State(int view, bool isOpening) => phone.Send(new ConversationState(view, "s1", "New session", "shop", "Large", isOpening, false, null, false, [], null, null, null, null));
-        public void Greet() => phone.Send(new Overview([], new(null, "Conversations", [new("c1", RowKind.Conversation, "Talk", "2 h", false, false, false, 0)]), [new("f1", "shop", [new("s2", RowKind.Session, "Fix", "1 h", false, true, false, 0)])], true));
+        public void Greet() => phone.Send(new Overview([], new(null, "Conversations", [new("c1", RowKind.Conversation, "Talk", "2 h", false, false, false, 0), new("c2", RowKind.Conversation, "New conversation", "", false, false, false, 0)]), [new("f1", "shop", [new("s2", RowKind.Session, "Fix", "1 h", false, true, false, 0)])], true));
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
@@ -53,7 +53,12 @@ public sealed class OldComputerTests
         app.OpenLink(server.NewLink(["127.0.0.1"]).ToString());
         await app.PairCommand.ExecuteAsync(null);
         await Until(() => !app.Home.IsLoading);
-        Assert.Equal((null, null), (app.Home.ModelName, app.Home.EffortName));
+        // The app says what is missing.
+        Assert.Equal(("Choose a model", null), (app.Home.ModelName, app.Home.EffortName));
+        app.Home.ChooseModelCommand.Execute(null);
+        Assert.StartsWith("TauSharp on Desk is older than this app.", app.Sheet!.Note);
+        Assert.False(app.Sheet.IsEmpty);
+        Assert.True(app.GoBack());
         Assert.Equal(["Fix", "Talk"], app.Home.Recent.Select(r => r.Title));
 
         app.Home.ChoosePlaceCommand.Execute(null);
@@ -63,8 +68,7 @@ public sealed class OldComputerTests
         Assert.Equal((Page.Conversation, "Hi"), (app.Page, app.Conversation.First));
         await Until(() => app.Conversation.Items.Count == 2);
         Assert.Null(app.Conversation.First);
-        Assert.Equal("shop, Large", app.Conversation.Place);
-        Assert.Null(app.Conversation.ModelName);
+        Assert.Equal(("shop", "Large"), (app.Conversation.Place, app.Conversation.ModelName));
         lock (heard) Assert.Equal([new StartNew(1, "f1"), new Say(Assert.IsType<Say>(heard[1]).Number, "Hi", false)], heard);
         app.Pause();
     });
