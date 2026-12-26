@@ -36,7 +36,14 @@ public sealed class PackagesTests
         {
             var (i, zip) = (id.ToLowerInvariant(), new MemoryStream());
             using (var z = new ZipArchive(zip, ZipArchiveMode.Create, true))
-                foreach (var (path, text) in files) { using var w = new StreamWriter(z.CreateEntry(path).Open()); w.Write(text); }
+                foreach (var (path, text) in files)
+                {
+                    // Many packages have the same time in every version, so that a build can be repeated.
+                    var entry = z.CreateEntry(path);
+                    entry.LastWriteTime = new(2020, 1, 1, 0, 0, 0, TimeSpan.Zero);
+                    using var w = new StreamWriter(entry.Open());
+                    w.Write(text);
+                }
             var root = $"https://api.nuget.org/v3-flatcontainer/{i}";
             Text($"{root}/index.json", $$"""{"versions":["{{version}}"]}""");
             Text($"{root}/{version}/{i}.nuspec", """<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd"><metadata><repository type="git" url="https://github.com/ada/todo" /></metadata></package>""");
