@@ -13,13 +13,15 @@
       <Panel>
         <v:ConnectView IsVisible="{Binding IsConnect}" />
         <v:ConfirmView IsVisible="{Binding IsConfirm}" />
-        <v:HomeView IsVisible="{Binding IsHome}" />
+        <v:HomeView DataContext="{Binding Home}" IsVisible="{Binding $parent[v:MainView].((vm:AppViewModel)DataContext).IsHome}" />
+        <v:AllView IsVisible="{Binding IsAll}" />
         <v:ConversationView DataContext="{Binding Conversation}" IsVisible="{Binding $parent[v:MainView].((vm:AppViewModel)DataContext).IsConversation}" />
         <v:ThreadsView DataContext="{Binding Conversation}" IsVisible="{Binding $parent[v:MainView].((vm:AppViewModel)DataContext).IsThreads}" />
         <v:ThreadPage DataContext="{Binding Conversation.Thread}" IsVisible="{Binding $parent[v:MainView].((vm:AppViewModel)DataContext).IsThread}" />
         <v:ComputerView IsVisible="{Binding IsComputer}" />
       </Panel>
     </DockPanel>
+    <v:SheetView x:Name="Chooser" DataContext="{Binding Sheet}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" />
     <Border x:Name="NoteSheet" Classes="sheet floating" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="18,12" Margin="32"><TextBlock Text="{Binding Note}" TextWrapping="Wrap" /></Border>
   </Panel>
 </UserControl>

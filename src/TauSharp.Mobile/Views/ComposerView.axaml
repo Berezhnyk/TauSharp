@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:TauSharp.Mobile.ViewModels" xmlns:v="using:TauSharp.Mobile.Views" xmlns:c="using:TauSharp.Ui"
+             x:Class="TauSharp.Mobile.Views.ComposerView" x:DataType="vm:ComposerViewModel">
+  <Border Classes="composer">
+    <StackPanel Margin="4,4,4,4">
+      <TextBox x:Name="Input" Classes="bare" Text="{Binding Draft}" PlaceholderText="{Binding Hint}" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="150" TextInputOptions.ShowSuggestions="True" TextInputOptions.AutoCapitalization="True" />
+      <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+        <Button Classes="pick" Command="{Binding ChooseModelCommand}" IsVisible="{Binding ModelName, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.Name="Choose a model">
+          <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Classes="small" Text="{Binding ModelName}" MaxWidth="150" TextTrimming="CharacterEllipsis" /><c:Icon Classes="muted" NameKey="chevron-down" Size="14" /></StackPanel>
+        </Button>
+        <Button Grid.Column="1" Classes="pick" Command="{Binding ChooseEffortCommand}" IsVisible="{Binding EffortName, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.Name="Choose the effort">
+          <StackPanel Orientation="Horizontal" Spacing="6"><c:Icon Classes="muted" NameKey="gauge" Size="16" /><TextBlock Classes="small" Text="{Binding EffortName}" /><c:Icon Classes="muted" NameKey="chevron-down" Size="14" /></StackPanel>
+        </Button>
+        <StackPanel Grid.Column="3" Orientation="Horizontal">
+          <Button x:Name="StopButton" Classes="icon" Command="{Binding StopCommand}" IsVisible="{Binding IsWorking}" AutomationProperties.Name="Stop the agent"><c:Icon NameKey="square" Size="18" /></Button>
+          <Button x:Name="SendButton" Classes="icon primary send" Command="{Binding SendCommand}" AutomationProperties.Name="Send"><c:Icon NameKey="arrow-up" Size="20" /></Button>
+        </StackPanel>
+      </Grid>
+    </StackPanel>
+  </Border>
+</UserControl>

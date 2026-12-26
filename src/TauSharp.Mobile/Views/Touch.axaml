@@ -11,13 +11,17 @@
   <Style Selector="Button.inlineLink"><Setter Property="MinHeight" Value="0" /><Setter Property="Padding" Value="0" /></Style>
   <Style Selector="Button.choice"><Setter Property="MinHeight" Value="48" /><Setter Property="Padding" Value="14,10" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" /></Style>
   <Style Selector="Button.wide"><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Center" /><Setter Property="MinHeight" Value="50" /></Style>
-  <Style Selector="Button.line"><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="Padding" Value="20,0" /><Setter Property="MinHeight" Value="54" /><Setter Property="CornerRadius" Value="0" /><Setter Property="FontWeight" Value="Normal" /></Style>
+  <Style Selector="Button.line"><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="Padding" Value="20,0" /><Setter Property="MinHeight" Value="48" /><Setter Property="CornerRadius" Value="0" /><Setter Property="FontWeight" Value="Normal" /></Style>
   <Style Selector=":is(Button).step"><Setter Property="MinHeight" Value="44" /><Setter Property="Padding" Value="8,0" /></Style>
   <Style Selector="Button.send"><Setter Property="CornerRadius" Value="22" /></Style>
+  <!-- What is chosen, next to what it is for. -->
+  <Style Selector="Button.pick"><Setter Property="Padding" Value="12,0" /><Setter Property="FontWeight" Value="Medium" /><Setter Property="Foreground" Value="{DynamicResource Ink2}" /></Style>
+  <Style Selector="Button.send:disabled /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Hover}" /></Style>
   <Style Selector="TextBox"><Setter Property="MinHeight" Value="46" /><Setter Property="Padding" Value="14,11" /></Style>
   <Style Selector="TextBox.bare"><Setter Property="MinHeight" Value="44" /><Setter Property="Padding" Value="14,11,4,11" /></Style>
   <Style Selector="Border.bar"><Setter Property="Background" Value="{DynamicResource Canvas}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="BorderThickness" Value="0,0,0,1" /></Style>
   <Style Selector="Border.user"><Setter Property="Padding" Value="16,11" /><Setter Property="Margin" Value="0,18,0,8" /></Style>
   <Style Selector="Border.composer"><Setter Property="CornerRadius" Value="24" /></Style>
+  <Style Selector="Border.sheet.bottom"><Setter Property="CornerRadius" Value="20,20,0,0" /><Setter Property="BorderThickness" Value="0,1,0,0" /></Style>
   <Style Selector="Border.unread"><Setter Property="Width" Value="10" /><Setter Property="Height" Value="10" /><Setter Property="CornerRadius" Value="5" /><Setter Property="Background" Value="{DynamicResource Ink}" /></Style>
 </Styles>

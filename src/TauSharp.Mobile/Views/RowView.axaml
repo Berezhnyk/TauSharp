@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:TauSharp.Mobile.ViewModels" xmlns:v="using:TauSharp.Mobile.Views" xmlns:c="using:TauSharp.Ui"
+             x:Class="TauSharp.Mobile.Views.RowView" x:DataType="vm:RowViewModel">
+  <Button Classes="line" Command="{Binding Open}">
+    <DockPanel Margin="0,6">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0" VerticalAlignment="Center">
+        <TextBlock Classes="small muted" Text="{Binding When}" VerticalAlignment="Center" IsVisible="{Binding ShowsWhen}" />
+        <c:WorkingMark IsVisible="{Binding IsWorking}" />
+        <Border Classes="tag" IsVisible="{Binding NeedsYou}"><TextBlock Text="{Binding Asks}" /></Border>
+        <Border Classes="unread" IsVisible="{Binding IsUnread}" />
+      </StackPanel>
+      <StackPanel VerticalAlignment="Center">
+        <TextBlock Classes.strong="{Binding IsUnread}" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+        <TextBlock Classes="small muted" Text="{Binding Place}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasPlace}" />
+      </StackPanel>
+    </DockPanel>
+  </Button>
+</UserControl>

@@ -102,7 +102,9 @@ internal sealed class PhoneSession : IPhoneSession
     private readonly IPhone _phone;
     private readonly DispatcherTimer _timer;
     private int _tick;
-    private string? _overview, _state, _thread;
+    private string? _overview, _state, _thread, _sentModels;
+    private (ModelList List, string Json)? _models;
+    private bool _isReading, _isGone;
     private int _view;
     private SessionViewModel? _session;
     /// <summary>A project is being opened, and its session exists only then.</summary>
@@ -119,7 +121,7 @@ internal sealed class PhoneSession : IPhoneSession
         _timer.Start();
     }
 
-    public ValueTask DisposeAsync() { _timer.Stop(); return ValueTask.CompletedTask; }
+    public ValueTask DisposeAsync() { _isGone = true; _timer.Stop(); return ValueTask.CompletedTask; }
 
     public async Task ReceiveAsync(ToComputer message) => await Dispatcher.UIThread.InvokeAsync(() => { Receive(message); Look(); });
 
@@ -130,8 +132,8 @@ internal sealed class PhoneSession : IPhoneSession
         switch (message)
         {
             case Open o: Show(o.View, Find(o.Id)); break;
-            case StartNew n when n.Folder is null: Start(n.View, _main.Conversations.Path); break;
-            case StartNew n: if (_main.Folders.FirstOrDefault(f => Hash(f.Path) == n.Folder) is { } folder && Directory.Exists(folder.Path)) Start(n.View, folder.Path); else _phone.Send(new Closed(n.View)); break;
+            case StartNew n when n.Folder is null: Start(n, _main.Conversations.Path); break;
+            case StartNew n: if (_main.Folders.FirstOrDefault(f => Hash(f.Path) == n.Folder) is { } folder && Directory.Exists(folder.Path)) Start(n, folder.Path); else _phone.Send(new Closed(n.View)); break;
             case Leave: Show(0, null, false); break;
             case ShowEarlier: ShowMore(); break;
             case Say s:
@@ -139,6 +141,7 @@ internal sealed class PhoneSession : IPhoneSession
                 if (_session is null) _phone.Send(new Returned(_view, s.Text));
                 else if (_session.SendFromPhone(s.Text, s.Later ? MessageDelivery.FollowUp : MessageDelivery.Steer) is { } problem) Return(s.Text, problem);
                 break;
+            case Choose c when _session is { Conversation: not null } s: _ = ChooseAsync(s, c.Model, c.Effort); break;
             case StopWork: if (_session?.StopFromPhone() is { } waited) _phone.Send(new Returned(_view, waited)); break;
             case Answer a when _session?.CurrentDialog is { } d && Number(d) == a.Question: d.Answer(a.Choice is { } i ? d.Choices.ElementAtOrDefault(i)?.Value : a.Text); break;
             case GetDetails g: SendDetails(g.Item); break;
@@ -153,12 +156,33 @@ internal sealed class PhoneSession : IPhoneSession
         _phone.Send(new Returned(_view, text));
     }
 
-    private void Start(int view, string folder)
+    private void Start(StartNew n, string folder)
     {
         // The session is there at once, and it opens while the phone already shows it.
         var opening = _main.NewSessionAsync(folder, false);
-        if (opening.IsCompletedSuccessfully) Show(view, opening.Result);
-        else _phone.Send(new Closed(view));
+        if (!opening.IsCompletedSuccessfully) { _phone.Send(new Closed(n.View)); return; }
+        Show(n.View, opening.Result);
+        if (n.Number > 0) _phone.Send(new Heard(n.Number));
+        if (n.Text is { Length: > 0 } text) _ = StartWithAsync(opening.Result, n, text);
+    }
+
+    /// <summary>The phone may be gone before the session is open. Its message is sent all the same.</summary>
+    private async Task StartWithAsync(SessionViewModel s, StartNew n, string text)
+    {
+        s.IsTaken = true;
+        await s.OpenAsync();
+        await ChooseAsync(s, n.Model, n.Effort);
+        if (s.SendFromPhone(text, MessageDelivery.Steer) is not { } problem) return;
+        s.IsTaken = false;
+        if (_session == s) Return(text, problem);
+        else if (s.Draft.Length == 0) s.Draft = text;
+    }
+
+    private async Task ChooseAsync(SessionViewModel s, string? model, string? effort)
+    {
+        if (s.Conversation is null) return;
+        if (model is not null && model != s.Conversation.Session.Model?.Key && _main.FindModel(model) is { } m) await s.SetModelAsync(m);
+        if (ThinkingLevels.TryParse(effort, out var level)) s.SetThinkingCommand.Execute(level);
     }
 
     private object? Find(string id) => (object?)_main.Projects.FirstOrDefault(p => IdOf(p) == id) ?? _main.AllRows.FirstOrDefault(r => IdOf(r) == id);
@@ -220,6 +244,7 @@ internal sealed class PhoneSession : IPhoneSession
     {
         if (_waiting is { } p && _main.OpenInBackground(p) is { } opened) (_session, _waiting) = (opened, null);
         if (_session is { } gone && !_main.IsOpen(gone)) { _phone.Send(new Closed(_view)); Show(0, null, false); }
+        if (_tick % 25 == 0) _ = ReadModelsAsync();
         if (_tick++ % 5 == 0) SendOverview();
         if (_session is not { } s) return;
         SendState(s);
@@ -236,13 +261,32 @@ internal sealed class PhoneSession : IPhoneSession
         _phone.Send(message);
     }
 
+    private async Task ReadModelsAsync()
+    {
+        if (_isReading) return;
+        _isReading = true;
+        try
+        {
+            var now = await Task.Run(() => { var list = _main.ModelsForPhones(); return (list, JsonSerializer.Serialize(list, RemoteJson.Default.ModelList)); });
+            var isFirst = _models is null;
+            _models = now;
+            if (isFirst && !_isGone) SendOverview();
+        }
+        finally { _isReading = false; }
+    }
+
     private void SendOverview()
     {
-        RowGroup Group(string? id, string name, IEnumerable<SessionRow> rows, RowKind kind) => new(id, name, [.. rows.Take(MaxRows).Select(r => new Row(IdOf(r), kind, r.Title, r.When, r.IsRunning, r.NeedsYou, r.IsUnread, 0))]);
-        SendIfNew(ref _overview, new Overview(
+        // Without the models, the phone would take this for a computer that has none to choose from.
+        if (_models is not { } models) return;
+        if (_sentModels != models.Json) _overview = null;
+        RowGroup Group(string? id, string name, IEnumerable<SessionRow> rows, RowKind kind) => new(id, name, [.. rows.Take(MaxRows).Select(r => new Row(IdOf(r), kind, r.Title, r.When, r.IsRunning, r.NeedsYou, r.IsUnread, 0, r.Saved?.UpdatedAt.ToUnixTimeSeconds() ?? 0))]);
+        var overview = new Overview(
             [.. _main.Projects.Select(p => new Row(IdOf(p), RowKind.Project, p.Name, "", p.IsWorking, p.NeedsYou, false, p.Waiting))],
             Group(null, "Conversations", _main.Conversations.All, RowKind.Conversation),
-            [.. _main.Folders.Select(f => Group(Hash(f.Path), f.Name, f.All, RowKind.Session))], _main.HasProvider));
+            [.. _main.Folders.Select(f => Group(Hash(f.Path), f.Name, f.All, RowKind.Session))], _main.HasProvider);
+        if (_overview is null) { _phone.Send(overview with { Models = models.List }); _sentModels = models.Json; _overview = JsonSerializer.Serialize<ToPhone>(overview, RemoteJson.Default.ToPhone); }
+        else SendIfNew(ref _overview, overview);
     }
 
     private void SendState(SessionViewModel s)
@@ -253,7 +297,7 @@ internal sealed class PhoneSession : IPhoneSession
         var threads = _main.ProjectOf(s) is { } project
             ? project.Groups.Select(g => new ThreadSection(g.Title, [.. g.Threads.Select(t => new ThreadLine(t.Id, t.Title, t.State, t.Detail, t.IsWorking, t.NeedsYou))])).ToList() : null;
         SendIfNew(ref _state, new ConversationState(_view, _main.RowOf(s) is { } row ? IdOf(row) : "", ToolText.OneLine(s.Title), s.ProjectName is null ? s.FolderName : "Project", s.ModelName, s.IsOpening, s.IsRunning, s.UI.WorkingMessage,
-            s.OlderCount > 0 || s.Items.Count > _show, [.. s.Queue.Select(q => q.Text)], question, s.OpenError, s.UI.ComputerAccess, threads));
+            s.OlderCount > 0 || s.Items.Count > _show, [.. s.Queue.Select(q => q.Text)], question, s.OpenError, s.UI.ComputerAccess, threads, s.Conversation?.Session.Model?.Key, s.Conversation?.Session.ThinkingLevel.Wire()));
     }
 
     private void SendItems(SessionViewModel s)
