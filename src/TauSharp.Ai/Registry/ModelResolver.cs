@@ -84,9 +84,24 @@ public static class ModelResolver
         return p is null ? null : (p, t[(p.Length + 1)..].Trim());
     }
 
+    /// <summary>The model that <c>provider/id</c> names in full. Finds what <see cref="Match"/> would, but reads the list of one provider only.</summary>
+    static Model? Exact(ModelRegistry registry, string text, string? provider)
+    {
+        foreach (var p in registry.ProviderIds.Where(p => text.Length > p.Length + 1 && text.StartsWith(p + "/", StringComparison.OrdinalIgnoreCase)).OrderByDescending(p => p.Length))
+        {
+            if (provider is not null && !p.Equals(provider, StringComparison.OrdinalIgnoreCase)) return null;
+            var own = registry.GetModels(p).Where(m => m.Type == "chat").ToList();
+            if (own.Count == 0) continue;
+            var tail = text[(p.Length + 1)..].Trim();
+            return own.FirstOrDefault(m => m.Provider == p && m.Id.Equals(tail, StringComparison.OrdinalIgnoreCase));
+        }
+        return null;
+    }
+
     /// <summary>Resolves <c>--provider</c>, <c>--model</c> and <c>--thinking</c>. An unknown id of a known provider becomes a custom model.</summary>
     public static (Model? Model, ThinkingLevel? Thinking, string? Warning, string? Error) ForCommandLine(ModelRegistry registry, string model, string? provider, ThinkingLevel? thinking, bool inlineKey)
     {
+        if (Exact(registry, model.Trim(), provider) is { } exact && (provider is not null || !inlineKey && registry.HasAuth(exact.Provider))) return (exact, null, null, null);
         var models = registry.All;
         if (provider is not null && !models.Any(m => m.Provider.Equals(provider, StringComparison.OrdinalIgnoreCase)))
             return (null, null, null, $"Unknown provider \"{provider}\". Use --list-models to see available providers and models.");

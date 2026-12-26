@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
@@ -59,7 +60,7 @@ public static class ProviderHttp
         if (o.OnPayload is not null && await o.OnPayload(body, model) is { } replaced) body = replaced;
         headers = MergeHeaders(headers, model.Headers, o.Headers);
         if (o.OnHeaders is not null) await o.OnHeaders(headers, model);
-        var bytes = Encoding.UTF8.GetBytes(body.ToJsonString(Json.Options));
+        var bytes = JsonSerializer.SerializeToUtf8Bytes<JsonNode>(body, Json.Options);
 
         for (var attempt = 0; ; attempt++)
         {
@@ -147,9 +148,20 @@ public static class ProviderHttp
         using var reader = new StreamReader(stream, Encoding.UTF8);
         string? name = null;
         var data = new StringBuilder();
+        // One timer for the whole stream: a source per line costs more than reading the line.
+        using var idle = o.IdleTimeout is { } limit && limit > TimeSpan.Zero ? CancellationTokenSource.CreateLinkedTokenSource(ct) : null;
         while (true)
         {
-            var line = await Idle(async t => await reader.ReadLineAsync(t), o.IdleTimeout, "data", ct);
+            var read = reader.ReadLineAsync(idle?.Token ?? ct);
+            string? line;
+            if (read.IsCompletedSuccessfully) line = read.Result;
+            else
+            {
+                idle?.CancelAfter(o.IdleTimeout!.Value);
+                try { line = await read; }
+                catch (OperationCanceledException) when (idle is not null && !ct.IsCancellationRequested) { throw new TimeoutException($"Request timed out: no data for {o.IdleTimeout!.Value.TotalSeconds:0}s"); }
+                idle?.CancelAfter(Timeout.InfiniteTimeSpan);
+            }
             if (string.IsNullOrEmpty(line))
             {
                 if (data.Length > 0) { yield return (name, data.ToString()); data.Clear(); }

@@ -79,10 +79,23 @@ public sealed class MessageConverter : JsonConverter<Message>
 
     public override Message Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-        var obj = JsonNode.Parse(ref reader)!.AsObject();
-        var role = obj["role"].Str() ?? "";
+        var role = Role(reader) ?? "";
         Type? type; lock (Roles) Roles.TryGetValue(role, out type);
-        return type is null ? new UnknownMessage(role, obj) : (Message)obj.Deserialize(type, options)!;
+        return type is null ? new UnknownMessage(role, JsonNode.Parse(ref reader)!.AsObject()) : (Message)JsonSerializer.Deserialize(ref reader, type, options)!;
+    }
+
+    // Works on a copy of the reader, so the message itself is still to be read.
+    static string? Role(Utf8JsonReader reader)
+    {
+        if (reader.TokenType != JsonTokenType.StartObject) return null;
+        while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+        {
+            var found = reader.ValueTextEquals("role"u8);
+            reader.Read();
+            if (found) return reader.TokenType == JsonTokenType.String ? reader.GetString() : null;
+            reader.Skip();
+        }
+        return null;
     }
 
     public override void Write(Utf8JsonWriter writer, Message value, JsonSerializerOptions options)

@@ -61,7 +61,7 @@ public sealed partial class AltScreenTui : TuiBase
     {
         _options = options ?? new();
         _implicitScrollView = new(new OwnContent(this), new() { FollowEnd = true, Primary = true });
-        _host = new(RequestViewRender, dispatcher);
+        _host = new(RequestViewRender, dispatcher, RequestRender);
         _wheel = new(_options.WheelScrollLines);
         CopyOnSelect = _options.CopyOnSelect;
     }
@@ -118,6 +118,7 @@ public sealed partial class AltScreenTui : TuiBase
         ResetMouse();
         _flashes.Clear();
         if (!_active) return;
+        if (!preserveScreen) PrimaryView.Reveal(); // Everything goes to the terminal's scrollback.
         Terminal.Write(BeginSync + (UsesKitty ? TerminalImages.DeleteAllKitty() : "") + (_options.Mouse ? MouseOff : "") + AutowrapOn + EndSync);
         _uploads.Clear();
     }
@@ -196,8 +197,18 @@ public sealed partial class AltScreenTui : TuiBase
                 : Is(TuiKeybindings.AltScreenBottom) ? ScrollToBottom : null;
         }
         if (action is null) return false;
-        if (key.Phase != KeyPhase.Release) action();
+        if (key.Phase == KeyPhase.Release) return true;
+        Reveal();
+        action();
         return true;
+    }
+
+    /// <summary>Loads content that the main view left out so far. What works with rows of the layout needs all of them first.</summary>
+    private void Reveal()
+    {
+        if (!PrimaryView.Reveal()) return;
+        ContentChanged = true;
+        RenderFrame();
     }
 
     // ---- Messages ----

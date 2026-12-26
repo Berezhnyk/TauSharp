@@ -5,9 +5,12 @@
     <AssemblyName>tausharp</AssemblyName>
     <ServerGarbageCollection>false</ServerGarbageCollection>
     <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
-    <TieredPGO>true</TieredPGO>
+    <!-- Collecting profiles costs more than it returns in a program that mostly waits. -->
+    <TieredPGO>false</TieredPGO>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Without a limit, .NET lets garbage grow to the size of the processor's cache before it cleans up: 32 MB on many computers, hundreds on servers. -->
+    <RuntimeHostConfigurationOption Include="System.GC.Gen0MaxBudget" Value="4194304" />
     <ProjectReference Include="../TauSharp.Hosting/TauSharp.Hosting.csproj" />
     <!-- The agent reads these to answer questions about TauSharp and to write extensions. -->
     <!-- TauSharp.Extensions.BuiltIn brings its own pages. -->

@@ -11,7 +11,7 @@ namespace TauSharp.Ai;
 /// </summary>
 public sealed class ModelRegistry
 {
-    sealed record Composed(string Id, string Name, ProviderDefinition Base, IReadOnlyList<Model> Models, JsonObject? Config, bool Custom);
+    sealed record Composed(string Id, string Name, ProviderDefinition Base, Lazy<IReadOnlyList<Model>> Models, JsonObject? Config, bool Custom);
 
     readonly Lock _lock = new();
     readonly OrderedDictionary<string, ProviderDefinition> _builtIn = [];
@@ -103,7 +103,7 @@ public sealed class ModelRegistry
     public ProviderDefinition? GetProvider(string id) => Compose(id)?.Base;
     /// <summary>The login flow of a provider, including one configured in <c>models.json</c>.</summary>
     public IOAuthFlow? GetOAuth(string id) => Compose(id) is not { } p ? null : p.Config.Get("oauth") is JsonObject o ? new ConfiguredOAuthFlow(p.Name, o) : p.Base.OAuth;
-    public IReadOnlyList<Model> GetModels(string provider) => Compose(provider)?.Models ?? [];
+    public IReadOnlyList<Model> GetModels(string provider) => Compose(provider)?.Models.Value ?? [];
     /// <summary>Every known model of every type.</summary>
     public IReadOnlyList<Model> AllTypes => ProviderIds.SelectMany(GetModels).ToList();
     /// <summary>Every known chat model.</summary>
@@ -125,10 +125,19 @@ public sealed class ModelRegistry
             if (def is null && ext is null && file is null) return null;
             var custom = def is null;
             def ??= new ProviderDefinition { Id = id };
-            var models = (_refreshed.GetValueOrDefault(id) ?? LoadCached(def) ?? def.Models).ToList();
-            var baseUrl = def.BaseUrl;
-            foreach (var (cfg, replace) in new[] { (ext, true), (file, false) })
-                if (cfg is not null) models = Apply(id, cfg, models, ref baseUrl, replace);
+            var refreshed = _refreshed.GetValueOrDefault(id);
+            // Most callers only ask for names and credentials, and reading the lists of all providers takes a large part of the start.
+            var models = new Lazy<IReadOnlyList<Model>>(() =>
+            {
+                lock (_lock)
+                {
+                    var list = (refreshed ?? LoadCached(def) ?? def.Models).ToList();
+                    var baseUrl = def.BaseUrl;
+                    foreach (var (cfg, replace) in new[] { (ext, true), (file, false) })
+                        if (cfg is not null) list = Apply(id, cfg, list, ref baseUrl, replace);
+                    return list;
+                }
+            }, LazyThreadSafetyMode.PublicationOnly); // A lock of its own could wait for _lock and the other way round.
             var merged = ext is null && file is null ? null : Json.Merge((JsonObject)(ext?.DeepClone() ?? new JsonObject()), file);
             return _composed[id] = new(id, merged.Get("name").Str() ?? def.Name, def, models, merged, custom);
         }

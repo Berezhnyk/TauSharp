@@ -180,8 +180,12 @@ public sealed class Theme : ITheme
     public static Theme With(Theme t, string name, IReadOnlyDictionary<string, ThemeColor> changes) { var c = new Theme { Name = name, IsDark = t.IsDark, Export = t.Export, TrueColor = t.TrueColor, Enabled = t.Enabled }; foreach (var (k, v) in t._colors) c._colors[k] = changes.GetValueOrDefault(k, v); return c; }
 
     public ThemeColor this[string color] => _colors.TryGetValue(color, out var c) ? c : new(0, 0, 0, null, true);
-    public string Fg(string color, string text) => Enabled ? $"\u001b[{this[color].Sgr(false, TrueColor)}m{text}\u001b[39m" : text;
-    public string Bg(string color, string text) => Enabled ? $"\u001b[{this[color].Sgr(true, TrueColor)}m{text}\u001b[49m" : text;
+    public string Fg(string color, string text) => Enabled ? string.Concat(Start(color, false), text, "\u001b[39m") : text;
+    public string Bg(string color, string text) => Enabled ? string.Concat(Start(color, true), text, "\u001b[49m") : text;
+    // A long transcript asks for the same few sequences tens of thousands of times.
+    readonly System.Collections.Concurrent.ConcurrentDictionary<(string Color, bool Background, bool TrueColor), string> _starts = [];
+    string Start(string color, bool background) => _starts.TryGetValue((color, background, TrueColor), out var s) ? s
+        : _starts[(color, background, TrueColor)] = $"\u001b[{this[color].Sgr(background, TrueColor)}m";
     public string Bold(string text) => Enabled ? $"\u001b[1m{text}\u001b[22m" : text;
     public string Italic(string text) => Enabled ? $"\u001b[3m{text}\u001b[23m" : text;
 

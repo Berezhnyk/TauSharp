@@ -22,7 +22,7 @@ public static class HtmlExport
 
     public static string Render(SessionStore store, Theme theme, string? systemPrompt, JsonArray? tools)
     {
-        var data = new JsonObject { ["header"] = store.HeaderRecord, ["entries"] = new JsonArray([.. store.Entries.Select(e => e.Raw.DeepClone())]), ["leafId"] = store.LeafId };
+        var data = new JsonObject { ["header"] = store.HeaderRecord, ["entries"] = new JsonArray([.. store.Entries.Select(e => e.CopyRaw())]), ["leafId"] = store.LeafId };
         if (systemPrompt is not null) data["systemPrompt"] = systemPrompt;
         if (tools is not null) data["tools"] = tools;
 

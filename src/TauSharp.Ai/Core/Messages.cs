@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
@@ -10,18 +11,54 @@ namespace TauSharp.Ai;
 [JsonDerivedType(typeof(ToolCall), "toolCall")]
 public abstract class ContentBlock;
 
+/// <summary>
+/// Text that arrives in many small pieces. Joining them only when someone reads the text keeps long answers from being copied
+/// once per piece. One thread may append while others read.
+/// </summary>
+sealed class GrowingText
+{
+    string _value = "";
+    StringBuilder? _pending;
+
+    public string Value
+    {
+        get
+        {
+            if (Volatile.Read(ref _pending) is not { } b) return _value;
+            lock (b) return b.Length == _value.Length ? _value : _value = b.ToString();
+        }
+        set { _pending = null; _value = value; }
+    }
+
+    public void Append(string delta)
+    {
+        var b = _pending ?? new StringBuilder(_value);
+        lock (b) b.Append(delta);
+        Volatile.Write(ref _pending, b);
+    }
+
+    /// <summary>Drops the buffer once nothing more will come.</summary>
+    public void Finish() { var v = Value; _value = v; Volatile.Write(ref _pending, null); }
+}
+
 public sealed class TextContent : ContentBlock
 {
     public TextContent() { }
     public TextContent(string text) => Text = text;
-    public string Text { get; set; } = "";
+    readonly GrowingText _text = new();
+    public string Text { get => _text.Value; set => _text.Value = value; }
+    internal void Append(string delta) => _text.Append(delta);
+    internal void Finish() => _text.Finish();
     /// <summary>Provider replay data, such as an OpenAI Responses message id.</summary>
     public string? TextSignature { get; set; }
 }
 
 public sealed class ThinkingContent : ContentBlock
 {
-    public string Thinking { get; set; } = "";
+    readonly GrowingText _text = new();
+    public string Thinking { get => _text.Value; set => _text.Value = value; }
+    internal void Append(string delta) => _text.Append(delta);
+    internal void Finish() => _text.Finish();
     /// <summary>Opaque reasoning replay data; only valid for the model that produced it.</summary>
     public string? ThinkingSignature { get; set; }
     public bool? Redacted { get; set; }

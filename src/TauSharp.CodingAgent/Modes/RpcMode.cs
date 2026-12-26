@@ -175,7 +175,7 @@ public sealed class RpcMode : IExtensionUI
             case "get_entries":
                 var entries = s.Store.Entries.AsEnumerable();
                 if (c["since"].Str() is { } since) entries = s.Store.Find(since) is null ? throw new ArgumentException($"Entry not found: {since}") : entries.SkipWhile(e => e.Id != since).Skip(1);
-                Ok(new JsonObject { ["entries"] = new JsonArray([.. entries.Select(e => e.Raw.DeepClone())]), ["leafId"] = s.Store.LeafId }); break;
+                Ok(new JsonObject { ["entries"] = new JsonArray([.. entries.Select(e => e.CopyRaw())]), ["leafId"] = s.Store.LeafId }); break;
             case "get_tree": Ok(new JsonObject { ["tree"] = new JsonArray([.. s.Store.Tree().Select(Node)]), ["leafId"] = s.Store.LeafId }); break;
             case "get_last_assistant_text": Ok(new JsonObject { ["text"] = s.LastAssistantText }); break;
             case "set_session_name": s.Name = Need(c, "name").Trim() is { Length: > 0 } n ? n : throw new ArgumentException("Session name cannot be empty"); Ok(); break;
@@ -194,7 +194,7 @@ public sealed class RpcMode : IExtensionUI
 
     static JsonNode Node(SessionTreeNode n)
     {
-        var o = new JsonObject { ["entry"] = n.Entry.Raw.DeepClone(), ["children"] = new JsonArray([.. n.Children.Select(Node)]) };
+        var o = new JsonObject { ["entry"] = n.Entry.CopyRaw(), ["children"] = new JsonArray([.. n.Children.Select(Node)]) };
         if (n.Label is not null) o["label"] = n.Label;
         return o;
     }

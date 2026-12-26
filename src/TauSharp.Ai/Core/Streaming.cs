@@ -99,7 +99,7 @@ public sealed class ResponseBuilder(Model model, Action<AssistantEvent> emit)
     public void Text(string? delta)
     {
         if (string.IsNullOrEmpty(delta)) return;
-        Current<TextContent>("text_start").Text += delta;
+        Current<TextContent>("text_start").Append(delta);
         emit(new BlockDelta("text_delta", _open, delta, Message));
     }
 
@@ -111,7 +111,7 @@ public sealed class ResponseBuilder(Model model, Action<AssistantEvent> emit)
     public void Thinking(string? delta)
     {
         if (string.IsNullOrEmpty(delta)) return;
-        Current<ThinkingContent>("thinking_start").Thinking += delta;
+        Current<ThinkingContent>("thinking_start").Append(delta);
         emit(new BlockDelta("thinking_delta", _open, delta, Message));
     }
 
@@ -128,6 +128,7 @@ public sealed class ResponseBuilder(Model model, Action<AssistantEvent> emit)
     {
         if (_open < 0) return;
         var b = Message.Content[_open];
+        if (b is TextContent text) text.Finish(); else if (b is ThinkingContent thinking) thinking.Finish();
         emit(new BlockEnd(b is TextContent ? "text_end" : "thinking_end", _open, b, Message));
         _open = -1;
     }

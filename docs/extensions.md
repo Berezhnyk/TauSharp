@@ -42,7 +42,7 @@ Every public class that implements `IExtension` and has a constructor without pa
 
 A new object is created for each session: at the start and after `/new`, `/resume`, `/fork` and `/reload`. `InitializeAsync` registers things. Start timers, connections and processes in `SessionStartEvent` and end them in `SessionShutdownEvent`, because `InitializeAsync` also runs for commands such as `--list-models`.
 
-To keep state, use `tau.AppendEntry("my-type", data)` and read it from `ctx.Session.GetBranch()` in `SessionStartEvent` and `SessionTreeEvent`. It then follows the conversation when the user goes back in the tree. `todo.cs` keeps its state in the `Details` of tool results in the same way.
+To keep state, use `tau.AppendEntry("my-type", data)` and read it from `ctx.Session.GetBranch()` in `SessionStartEvent` and `SessionTreeEvent`. It then follows the conversation when the user goes back in the tree. `ctx.Session.LastEntryOf("my-type")` finds the newest entry in the whole file instead, and is much faster in a long conversation. `todo.cs` keeps its state in the `Details` of tool results in the same way.
 
 ## Tools
 
