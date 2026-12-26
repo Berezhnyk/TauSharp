@@ -4,6 +4,9 @@
 
 - Desktop app: export a whole conversation with the button above it, `/export` or the sidebar menu, as a web page, Markdown or session file. A dialog asks where to save. Before, `/export` wrote a web page into the project folder without asking
 - `/export talk.md` and `tausharp --export session.jsonl talk.md` write Markdown
+- Desktop app: all drop-downs and menus look the same. A fill shows where you are, and a check mark shows the current choice
+- Desktop app: the outline that shows where the keyboard is no longer has its edges cut off
+- Desktop app: switching an extension or a skill in the settings no longer moves the page. The button "Reload sessions" appears in the title bar
 - Computer use on Windows: Paint no longer hangs when its dialog "Edit colors" is open
 - The skill for Paint works with the names of the user's language, colors the ground up to the edges and draws stripes as lines, so that they do not run together
 

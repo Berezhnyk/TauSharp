@@ -88,12 +88,21 @@
   <Style Selector="Button.segment.on"><Setter Property="BorderBrush" Value="{DynamicResource Ink}" /><Setter Property="Background" Value="{DynamicResource Pressed}" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
   <!-- Looks like a drop-down, and opens a searchable list -->
   <Style Selector="Button.picker"><Setter Property="Width" Value="240" /><Setter Property="MinHeight" Value="34" /><Setter Property="Padding" Value="12,0,10,0" /><Setter Property="FontWeight" Value="Normal" /><Setter Property="Background" Value="{DynamicResource Raised}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /></Style>
-  <!-- Focus is always visible for keyboard users. -->
-  <Style Selector=":is(Button), ListBoxItem, ToggleSwitch, ComboBox">
+  <Style Selector="Button.picker:pointerover /template/ ContentPresenter, Button.picker:pressed /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Raised}" /><Setter Property="BorderBrush" Value="{DynamicResource Ink2}" /></Style>
+  <!-- Focus is always visible for keyboard users. The outline stays inside the control, because it is cut off at its edge. -->
+  <Style Selector=":is(Button), ListBoxItem, ComboBox">
     <Setter Property="FocusAdorner">
-      <FocusAdornerTemplate><Border BorderThickness="2" BorderBrush="{DynamicResource Ink}" CornerRadius="7" Margin="-1" /></FocusAdornerTemplate>
+      <FocusAdornerTemplate><Border BorderThickness="2" BorderBrush="{DynamicResource Ink}" CornerRadius="{DynamicResource RadiusControl}" /></FocusAdornerTemplate>
     </Setter>
   </Style>
+  <!-- Around the track of a switch and not on it, so nothing up to the scrolled page may cut it off. -->
+  <Style Selector="ToggleSwitch">
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate><Border BorderThickness="2" BorderBrush="{DynamicResource Ink}" CornerRadius="14" Width="48" Height="28" Margin="-4" HorizontalAlignment="Left" VerticalAlignment="Center" /></FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="v|SettingsView ItemsControl"><Setter Property="ClipToBounds" Value="False" /></Style>
 
   <!-- Inputs -->
   <Style Selector="TextBox">
@@ -107,6 +116,32 @@
   <Style Selector="TextBox.bare"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /></Style>
   <Style Selector="TextBox.bare:pointerover /template/ Border#PART_BorderElement, TextBox.bare:focus /template/ Border#PART_BorderElement"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /></Style>
   <Style Selector="ComboBox"><Setter Property="Width" Value="240" /><Setter Property="MinHeight" Value="34" /><Setter Property="Background" Value="{DynamicResource Raised}" /><Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" /><Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" /></Style>
+
+  <!-- One look for every list that opens from a control. The fill is where the keyboard or the pointer is, and the check mark is the current choice.
+       An outline would be cut off, because these lists scroll. -->
+  <Style Selector="ComboBoxItem">
+    <Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" /><Setter Property="FocusAdorner" Value="{x:Null}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <ContentPresenter x:Name="PART_ContentPresenter" Background="{TemplateBinding Background}" Foreground="{TemplateBinding Foreground}" CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" VerticalContentAlignment="Center" />
+          <c:Icon Classes="check" NameKey="check" Size="14" HorizontalAlignment="Right" Margin="0,0,8,0" IsHitTestVisible="False" />
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ComboBoxItem /template/ c|Icon.check"><Setter Property="IsVisible" Value="False" /></Style>
+  <Style Selector="ComboBoxItem:selected /template/ c|Icon.check"><Setter Property="IsVisible" Value="True" /></Style>
+  <Style Selector="ComboBoxItem:focus /template/ ContentPresenter, ComboBoxItem:selected:focus /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Pressed}" /></Style>
+  <Style Selector="Button.option"><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="Padding" Value="8,7" /><Setter Property="FontWeight" Value="Normal" /><Setter Property="FocusAdorner" Value="{x:Null}" /></Style>
+  <Style Selector="Button.option:focus /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Pressed}" /></Style>
+  <Style Selector="Button.option c|Icon.check"><Setter Property="IsVisible" Value="False" /></Style>
+  <Style Selector="Button.option.current c|Icon.check"><Setter Property="IsVisible" Value="True" /></Style>
+  <Style Selector="MenuItem"><Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" /><Setter Property="FocusAdorner" Value="{x:Null}" /></Style>
+
+  <!-- These open outside the window and do not inherit its text. -->
+  <Style Selector="FlyoutPresenter, MenuFlyoutPresenter"><Setter Property="FontFamily" Value="{DynamicResource Sans}" /><Setter Property="FontSize" Value="{DynamicResource TextUi}" /><Setter Property="Foreground" Value="{DynamicResource Ink}" /></Style>
+  <Style Selector="MenuFlyoutPresenter Separator"><Setter Property="Background" Value="{DynamicResource Line}" /><Setter Property="Margin" Value="8,4" /></Style>
 
   <!-- The caret stands before the hint, not on its first letter. -->
   <Style Selector="TextBox /template/ TextBlock#PART_Placeholder"><Setter Property="Margin" Value="2,0,0,0" /></Style>
