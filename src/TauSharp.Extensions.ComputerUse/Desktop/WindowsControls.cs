@@ -31,12 +31,8 @@ static class WindowsControls
         automation.ElementFromHandle(window, out var root);
         var controls = new List<ControlInfo>();
         if (root is null) return controls;
-        root.FindAllBuildCache(Descendants, condition, request, out var all);
-        if (all is null) return controls;
-        all.GetLength(out var count);
-        for (var i = 0; i < Math.Min(count, 3000); i++)
+        foreach (var element in Elements(window, root, condition, request).Take(3000))
         {
-            all.GetElement(i, out var element);
             object? Get(int id) { element.GetCachedPropertyValue(id, out var value); return value; }
             if (Get(TypeId) is not int type || !Kinds.TryGetValue(type, out var kind) || Get(OffscreenId) is true) continue;
             if (Get(BoundsId) is not double[] { Length: 4 } b || !(b[2] >= 1 && b[3] >= 1) || b.Any(double.IsInfinity)) continue;
@@ -67,16 +63,12 @@ static class WindowsControls
         const int range = 10003;
         var automation = (IUIAutomation)new CUIAutomation();
         automation.CreateCacheRequest(out var request);
-        foreach (var id in (int[])[BoundsId, TypeId, NameId]) request.AddProperty(id);
+        foreach (var id in (int[])[BoundsId, TypeId, NameId, IdId]) request.AddProperty(id);
         automation.GetControlViewCondition(out var condition);
         automation.ElementFromHandle(window, out var root);
         if (root is null) return null;
-        root.FindAllBuildCache(Descendants, condition, request, out var all);
-        if (all is null) return null;
-        all.GetLength(out var count);
-        for (var i = 0; i < count; i++)
+        foreach (var element in Elements(window, root, condition, request))
         {
-            all.GetElement(i, out var element);
             object? Get(int id) { element.GetCachedPropertyValue(id, out var v); return v; }
             if (Get(TypeId) is not int type || !Kinds.TryGetValue(type, out var kind) || kind != control.Kind || Text(Get(NameId)) != control.Name) continue;
             if (Get(BoundsId) is not double[] { Length: 4 } b || ((int)b[0], (int)b[1]) != (control.Bounds.X, control.Bounds.Y)) continue;
@@ -89,6 +81,45 @@ static class WindowsControls
         }
         return null;
     }
+
+    /// <summary>
+    /// Everything in the window, the outer elements before the inner ones. The Paint of Windows 11 hangs for good when a program asks for
+    /// what is in the list "Custom colors" of its dialog "Edit colors" while a place there is empty. So Paint is read level by level, without
+    /// that list. All other programs answer in one call, which is faster.
+    /// </summary>
+    static IEnumerable<IUIAutomationElement> Elements(nint window, IUIAutomationElement root, object condition, IUIAutomationCacheRequest request)
+    {
+        const int text = 50020;
+        return IsPaint(window) ? Below(root) : Find(root, Descendants);
+
+        IEnumerable<IUIAutomationElement> Find(IUIAutomationElement from, int scope)
+        {
+            from.FindAllBuildCache(scope, condition, request, out var all);
+            if (all is null) yield break;
+            all.GetLength(out var count);
+            for (var i = 0; i < count; i++) { all.GetElement(i, out var element); yield return element; }
+        }
+        IEnumerable<IUIAutomationElement> Below(IUIAutomationElement from)
+        {
+            foreach (var element in Find(from, Children))
+            {
+                yield return element;
+                element.GetCachedPropertyValue(TypeId, out var type);
+                element.GetCachedPropertyValue(IdId, out var id);
+                if (type is text || id is "CustomColorGrid") continue;
+                foreach (var inner in Below(element)) yield return inner;
+            }
+        }
+    }
+
+    static bool IsPaint(nint window)
+    {
+        if (GetWindowThreadProcessId(window, out var id) == 0) return false;
+        try { using var process = System.Diagnostics.Process.GetProcessById(id); return process.ProcessName.Equals("mspaint", StringComparison.OrdinalIgnoreCase); }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return false; } // It has just ended.
+    }
+
+    [DllImport("user32")] static extern int GetWindowThreadProcessId(nint window, out int process);
 
     static string? Text(object? value)
     {
