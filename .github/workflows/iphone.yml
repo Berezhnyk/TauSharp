@@ -67,6 +67,7 @@ jobs:
           retention-days: 14
 
       - name: Connect the app in a simulator to TauSharp
+        timeout-minutes: 25
         run: bash eng/iphone-test.sh artifacts/shots
 
       - name: Upload the pictures
