@@ -3,23 +3,31 @@
 #   tausharp-<version>-<rid>.zip or .tar.gz   self-contained tausharp and tausharp-desktop, no .NET needed on the machine
 #   *.nupkg                              the libraries, for people who write extensions
 #   SHA256SUMS
-# Usage: eng/package.sh <version> <output folder> [rid...]
+# Usage: eng/package.sh <version> <output folder> [rid or "libraries"...]
+# Without a last argument it builds everything. release.yml builds each part on a machine of its own.
 set -euo pipefail
 
 version="$1"
 mkdir -p "$2"
 out="$(cd "$2" && pwd)"
 shift 2
-rids=("$@")
-if [[ ${#rids[@]} -eq 0 ]]; then
-  rids=(win-x64 win-arm64 linux-x64 linux-arm64 osx-x64 osx-arm64)
+parts=("$@")
+if [[ ${#parts[@]} -eq 0 ]]; then
+  parts=(win-x64 win-arm64 linux-x64 linux-arm64 osx-x64 osx-arm64 libraries)
 fi
 
 cd "$(dirname "$0")/.."
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-for rid in "${rids[@]}"; do
+for rid in "${parts[@]}"; do
+  if [[ "$rid" == libraries ]]; then
+    for project in src/*/*.csproj; do
+      if [[ "$project" == src/TauSharp.Cli/* || "$project" == src/TauSharp.Desktop/* || "$project" == src/TauSharp.Ui/* || "$project" == src/TauSharp.Remote/* || "$project" == src/TauSharp.Mobile*/* ]]; then continue; fi
+      dotnet pack "$project" --configuration Release --output "$out" -p:Version="$version" -p:DebugType=embedded
+    done
+    continue
+  fi
   name="tausharp-$version-$rid"
   echo "== $name"
   # A plain folder, not trimmed, not AOT and not a single file: tausharp loads extension DLLs and compiles .cs extensions
@@ -45,11 +53,6 @@ for rid in "${rids[@]}"; do
     tar -C "$work" -czf "$out/$name.tar.gz" "$name"
   fi
   rm -rf "${work:?}/$name"
-done
-
-for project in src/*/*.csproj; do
-  if [[ "$project" == src/TauSharp.Cli/* || "$project" == src/TauSharp.Desktop/* || "$project" == src/TauSharp.Ui/* || "$project" == src/TauSharp.Remote/* || "$project" == src/TauSharp.Mobile*/* ]]; then continue; fi
-  dotnet pack "$project" --configuration Release --output "$out" -p:Version="$version" -p:DebugType=embedded
 done
 
 cd "$out"
