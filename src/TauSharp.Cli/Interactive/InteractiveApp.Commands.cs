@@ -14,7 +14,7 @@ sealed partial class InteractiveApp
     static readonly (string Name, string? Hint, string Description)[] BuiltInCommands =
     [
         ("settings", null, "Open settings"), ("model", "[provider/model]", "Select a model"), ("thinking", "[level]", "Set the thinking level"), ("scoped-models", null, "Choose the models that ctrl+p cycles through"),
-        ("export", "[path]", "Export the session as HTML, or JSONL when the path ends with .jsonl"), ("import", "<path>", "Import a session file"), ("share", null, "Upload the session as a secret GitHub gist"), ("bug", "[description]", "Report a bug"),
+        ("export", "[path]", "Export the session as HTML, or as Markdown or JSONL when the path ends with .md or .jsonl"), ("import", "<path>", "Import a session file"), ("share", null, "Upload the session as a secret GitHub gist"), ("bug", "[description]", "Report a bug"),
         ("copy", null, "Copy the last answer"), ("name", "[name]", "Set the session's name"), ("session", null, "Show session information"), ("changelog", null, "Show what changed"), ("hotkeys", null, "Show all keyboard shortcuts"),
         ("fork", null, "Start a new session from an earlier message"), ("clone", null, "Copy the session at its current position"), ("tree", null, "Go to another point of the session"), ("trust", null, "Decide whether to trust this project"),
         ("login", "[provider]", "Sign in to a provider or enter an API key"), ("logout", null, "Remove a provider's credentials"), ("new", null, "Start a new session"), ("compact", "[instructions]", "Summarize the conversation to free context"),
@@ -336,13 +336,7 @@ sealed partial class InteractiveApp
     async Task ExportCommand(string args)
     {
         var path = OnePath(args); var s = Session;
-        Status("Session exported to: " + await Task.Run(() =>
-        {
-            if (path?.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase) != true) return HtmlExport.Write(s, path);
-            var target = AppPaths.Expand(path, s.Cwd); Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.WriteAllLines(target, s.Store.Entries.Select(e => e.Raw).Prepend(s.Store.HeaderRecord).Select(o => o.ToJsonString(Json.Options)));
-            return target;
-        }));
+        Status("Session exported to: " + await Task.Run(() => SessionExport.Write(s, path)));
     }
 
     async Task ImportCommand(string args)
@@ -360,7 +354,7 @@ sealed partial class InteractiveApp
         Working("Creating gist...");
         try
         {
-            await Task.Run(() => HtmlExport.Write(s, file));
+            await Task.Run(() => SessionExport.Write(s, file));
             ProcessStartInfo start = new("gh", ["gist", "create", "--public=false", file]) { RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, UseShellExecute = false, CreateNoWindow = true };
             using var p = Process.Start(start)!;
             p.StandardInput.Close();

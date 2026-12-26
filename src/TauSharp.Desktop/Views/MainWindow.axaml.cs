@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using TauSharp.CodingAgent;
 using TauSharp.Desktop.ViewModels;
 
 namespace TauSharp.Desktop.Views;
@@ -80,6 +81,8 @@ public sealed partial class MainWindow : Window
         main.UrlRequested += async url => { if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https") await Launcher.LaunchUriAsync(uri); };
         main.Settings.Updates.RestartRequested += Close;
         main.Confirm = ConfirmAsync;
+        // A test has set its own way to save already.
+        main.PickExportFile ??= PickExportFileAsync;
         main.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(MainViewModel.IsPalette) && main.IsPalette) _beforeLayer = FocusManager?.GetFocusedElement();
@@ -94,6 +97,38 @@ public sealed partial class MainWindow : Window
     {
         var picked = await StorageProvider.OpenFolderPickerAsync(new() { Title = "Open a folder" });
         if (picked.FirstOrDefault()?.TryGetLocalPath() is { } path) await Main.NewSessionAsync(path);
+    }
+
+    private static FilePickerFileType FileType(ExportFormat format) => format switch
+    {
+        ExportFormat.Markdown => new("Markdown") { Patterns = ["*.md"], MimeTypes = ["text/markdown"], AppleUniformTypeIdentifiers = ["net.daringfireball.markdown"] },
+        ExportFormat.SessionFile => new("TauSharp session") { Patterns = ["*.jsonl"], MimeTypes = ["application/jsonl"], AppleUniformTypeIdentifiers = ["public.json"] },
+        _ => new("Web page") { Patterns = ["*.html"], MimeTypes = ["text/html"], AppleUniformTypeIdentifiers = ["public.html"] },
+    };
+
+    private async Task<ExportTarget?> PickExportFileAsync(string name)
+    {
+        var types = Enum.GetValues<ExportFormat>().ToDictionary(f => f, FileType);
+        var picked = await StorageProvider.SaveFilePickerWithResultAsync(new()
+        {
+            Title = "Export the whole conversation", SuggestedFileName = name + ".html", DefaultExtension = "html", FileTypeChoices = [.. types.Values], SuggestedFileType = types[ExportFormat.WebPage],
+        });
+        if (picked.File is not { } file) return null;
+        // Not every system changes the extension with the type. What the name says is what the file must hold.
+        var format = SessionExport.FormatOf(file.Name) ?? types.FirstOrDefault(t => t.Value == picked.SelectedFileType).Key;
+        return new(file.Name, file.TryGetLocalPath(), format, file.OpenWriteAsync);
+    }
+
+    private async void OnOpenExported(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (Main.Exported?.Path is not { } path) return;
+        if (await StorageProvider.TryGetFileFromPathAsync(path) is { } file && await Launcher.LaunchFileAsync(file)) Main.Exported = null;
+        else Main.Problem = "No program opens this file. Use “Show in folder” instead.";
+    }
+
+    private async void OnShowExported(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (Path.GetDirectoryName(Main.Exported?.Path) is { } dir && await StorageProvider.TryGetFolderFromPathAsync(dir) is { } folder && await Launcher.LaunchFileAsync(folder)) Main.Exported = null;
     }
 
     private Task<bool> ConfirmAsync(string title, string text)

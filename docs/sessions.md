@@ -21,7 +21,7 @@ When less than `compaction.reserveTokens` of the context is free, or the provide
 
 ## Names, export and sharing
 
-`/name` gives the session a name, `/session` shows its size and cost. `/export` writes an HTML page, or the session file itself with `/export copy.jsonl`, which `/import` reads. `/share` uploads the page as a secret GitHub gist with the `gh` command. Anyone with the address can read it, so look for passwords in the output of commands first.
+`/name` gives the session a name, `/session` shows its size and cost. `/export` writes an HTML page. `/export talk.md` writes Markdown, and `/export copy.jsonl` the session file itself, which `/import` reads. The page and the session file hold all branches; Markdown holds the current one, with everything from before a compaction. In the [desktop app](desktop.md#export), a dialog asks where to save. `/share` uploads the page as a secret GitHub gist with the `gh` command. Anyone with the address can read it, so look for passwords in the output of commands first.
 
 ## File format
 

@@ -18,7 +18,7 @@ Commands:
 Input and output:
   -p, --print                Run the prompts, print the answer and exit
   --mode <text|json|rpc>     Output format; rpc takes commands from stdin
-  --export <file> [output]   Convert a session file to HTML and exit
+  --export <file> [output]   Convert a session file to HTML, or Markdown for a .md file, and exit
 
 Models:
   --model <pattern>          Model id or name, provider/id, optionally with :<thinking>

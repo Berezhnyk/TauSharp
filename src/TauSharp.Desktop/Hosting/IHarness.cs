@@ -33,6 +33,8 @@ public interface IHarness : IAsyncDisposable
     IReadOnlyList<SavedSession> ListSessions(string? cwd = null);
     void RenameSession(SavedSession session, string name);
     void DeleteSession(SavedSession session);
+    /// <summary>The whole conversation of a session file as text. Reads the file, so call it off the UI thread.</summary>
+    string ExportSession(string file, ExportFormat format);
     /// <summary>Opens a saved session, or a new one when <paramref name="file"/> is null.</summary>
     Task<IConversation> OpenAsync(string cwd, string? file, IExtensionUI ui, Func<string, Task<bool>> askTrust);
     /// <summary>Loads the user's extensions without a session, so that the providers they add are known.</summary>
@@ -68,8 +70,8 @@ public interface IConversation : IAsyncDisposable
     Task CompactAsync(string? instructions);
     Task NewAsync();
     Task ReloadAsync();
-    /// <summary>Writes the conversation as a web page and returns its path.</summary>
-    string Export();
+    /// <summary>The whole conversation as text, for a file.</summary>
+    string Export(ExportFormat format);
     IReadOnlyList<HistoryPoint> History { get; }
     /// <summary>Returns to a point in the same session file. Returns the text to edit when the point is a user message.</summary>
     Task<string?> GoToAsync(string entryId, bool summarize);
