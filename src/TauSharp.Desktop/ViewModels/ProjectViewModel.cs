@@ -76,7 +76,7 @@ public sealed partial class ProjectViewModel : ObservableObject, IThreadLinks, I
     [ObservableProperty] public partial bool IsEmpty { get; private set; }
     public ObservableCollection<MemoryRow> Memory { get; } = [];
     public ObservableCollection<Schedule> Schedules { get; } = [];
-    public ObservableCollection<string> Files { get; } = [];
+    public ObservableCollection<ResultFile> Files { get; } = [];
     [ObservableProperty] public partial MemoryRow? OpenMemory { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(InstructionsChanged))] public partial string Instructions { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(InstructionsChanged))] private partial string SavedInstructions { get; set; }
@@ -114,7 +114,7 @@ public sealed partial class ProjectViewModel : ObservableObject, IThreadLinks, I
             IsEmpty = threads.Count == 0;
             Replace(Memory, memory.Select(m => new MemoryRow(m.Path, When(m.UpdatedAt), m.Content)));
             Replace(Schedules, _store.Schedules);
-            Replace(Files, _store.ListFiles());
+            if (_store.ListFiles() is var files && !files.SequenceEqual(Files.Select(f => f.Label!))) Replace(Files, files.Select(f => new ResultFile(Path.Combine(_store.FilesDirectory, f)) { Label = f }));
             if (Selected is { } s) Show(threads.FirstOrDefault(t => t.Id == s.Id), pulses.GetValueOrDefault(s.Id));
         }
         catch (Exception e) when (e is ProjectException or IOException or System.Text.Json.JsonException) { /* Another process is writing. The next tick reads again. */ _seen = ""; }

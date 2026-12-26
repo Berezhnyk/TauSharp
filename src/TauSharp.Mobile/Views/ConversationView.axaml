@@ -33,7 +33,7 @@
       </StackPanel>
     </DataTemplate>
     <DataTemplate x:DataType="vm:NoticeItem">
-      <DockPanel Margin="0,8" Background="Transparent" Holding="OnHold">
+      <DockPanel Margin="0,8" Background="Transparent" Holding="OnHold" IsVisible="{Binding Text.Length}">
         <c:Icon DockPanel.Dock="Left" Classes="muted" Classes.failed="{Binding IsError}" NameKey="{Binding Icon}" VerticalAlignment="Top" Margin="0,4,10,0" />
         <TextBlock Classes="soft" Text="{Binding Text}" TextWrapping="Wrap" LineHeight="23" />
       </DockPanel>

@@ -7,6 +7,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using System.Windows.Input;
 using Markdig;
 using Markdig.Extensions.Tables;
 using Markdig.Extensions.TaskLists;
@@ -26,17 +27,21 @@ public sealed class MarkdownView : StackPanel
     private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder().UsePipeTables().UseTaskLists().UseAutoLinks().UseEmphasisExtras().Build();
     /// <summary>Turns "#7" into a link to that thread. Without it, the text stays as it is.</summary>
     public static readonly StyledProperty<IThreadLinks?> ThreadsProperty = AvaloniaProperty.Register<MarkdownView, IThreadLinks?>(nameof(Threads));
+    /// <summary>Opens the file that a link leads to, given its target. Without it, such links stay text.</summary>
+    public static readonly StyledProperty<ICommand?> OpenFileProperty = AvaloniaProperty.Register<MarkdownView, ICommand?>(nameof(OpenFile));
     private readonly List<string> _sources = [];
 
     static MarkdownView()
     {
         TextProperty.Changed.AddClassHandler<MarkdownView>((v, _) => v.Update());
         ThreadsProperty.Changed.AddClassHandler<MarkdownView>((v, _) => { v._sources.Clear(); v.Children.Clear(); v.Update(); });
+        OpenFileProperty.Changed.AddClassHandler<MarkdownView>((v, _) => { v._sources.Clear(); v.Children.Clear(); v.Update(); });
     }
 
     public MarkdownView() => Spacing = 12;
 
     public string? Text { get => GetValue(TextProperty); set => SetValue(TextProperty, value); }
+    public ICommand? OpenFile { get => GetValue(OpenFileProperty); set => SetValue(OpenFileProperty, value); }
     public IThreadLinks? Threads { get => GetValue(ThreadsProperty); set => SetValue(ThreadsProperty, value); }
 
     private void Update()
@@ -159,9 +164,11 @@ public sealed class MarkdownView : StackPanel
         }
     }
 
-    private static Inline LinkTo(string? url, string label)
+    private Inline LinkTo(string? url, string label)
     {
-        // Only web and mail addresses open. Anything else, such as a file path, stays text with its target visible.
+        // A drive letter looks like a scheme.
+        if (OpenFile is { } open && url is { Length: > 0 } && url[0] != '#' && (!Uri.TryCreate(url, UriKind.Absolute, out var file) || file.IsFile)) return Link(label, url, _ => open.Execute(url));
+        // Only web and mail addresses open. Anything else stays text with its target visible.
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https" or "mailto"))
             return new Run(url is null || url == label ? label : $"{label} ({url})");
         return Link(label, uri.AbsoluteUri, async button => { if (TopLevel.GetTopLevel(button) is { } top) await top.Launcher.LaunchUriAsync(uri); });

@@ -150,7 +150,7 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
               <TextBlock Classes="soft" Margin="0,14,0,0" Text="Files" IsVisible="{Binding Files.Count}" />
-              <ItemsControl ItemsSource="{Binding Files}"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Classes="mono" Text="{Binding}" TextTrimming="CharacterEllipsis" Margin="0,2" /></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+              <ItemsControl ItemsSource="{Binding Files}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ResultFile"><Button Classes="row" Margin="-8,0,0,0" MinHeight="28" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).OpenFileCommand}" CommandParameter="{Binding}" ToolTip.Tip="Open this file"><TextBlock Classes="mono" Text="{Binding Label}" TextTrimming="CharacterEllipsis" /></Button></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
               <TextBlock Classes="soft" Margin="0,14,0,0" Text="Schedule" IsVisible="{Binding Schedules.Count}" />
               <ItemsControl ItemsSource="{Binding Schedules}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="p:Schedule"><DockPanel Margin="0,3"><TextBlock DockPanel.Dock="Right" Classes="mono muted" Text="{Binding Cron}" /><TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" /></DockPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
             </StackPanel>
@@ -165,12 +165,15 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:ChangedFile">
                     <StackPanel>
+                      <DockPanel>
+                      <Button DockPanel.Dock="Right" Classes="icon" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).OpenFileCommand}" CommandParameter="{Binding File}" ToolTip.Tip="Open this file" AutomationProperties.Name="{Binding Name, StringFormat='Open {0}'}"><c:Icon NameKey="external-link" Size="14" /></Button>
                       <Button Classes="row" Margin="-8,0,0,0" Command="{Binding ToggleCommand}" ToolTip.Tip="{Binding Path}" ToolTip.ShowDelay="800">
                         <DockPanel>
                           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0"><TextBlock Classes="mono add" Text="{Binding Added, StringFormat='+{0}'}" VerticalAlignment="Center" /><TextBlock Classes="mono remove" Text="{Binding Removed, StringFormat='−{0}'}" VerticalAlignment="Center" /></StackPanel>
                           <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontWeight="Medium" /><TextBlock Classes="small muted" Text="{Binding Folder}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="8,0,0,0" />
                         </DockPanel>
                       </Button>
+                      </DockPanel>
                       <ItemsControl ItemsSource="{Binding Patches}" IsVisible="{Binding IsExpanded}">
                         <ItemsControl.ItemTemplate><DataTemplate><c:DiffView Patch="{Binding}" Margin="0,4,0,8" /></DataTemplate></ItemsControl.ItemTemplate>
                       </ItemsControl>

@@ -27,6 +27,8 @@ public sealed partial class ChangedFile(string path, string shown) : ObservableO
     [ObservableProperty] public partial int Removed { get; set; }
     [ObservableProperty] public partial bool IsExpanded { get; set; }
     [RelayCommand] private void Toggle() => IsExpanded = !IsExpanded;
+    /// <summary>For the viewer.</summary>
+    public ResultFile File => new(path);
 }
 
 /// <summary>One conversation: the transcript, the message box and what the session changed.</summary>
@@ -39,6 +41,7 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
     private readonly Dictionary<int, TranscriptItem> _blocks = [];
     private readonly Dictionary<TranscriptItem, StringBuilder> _growing = [];
     private readonly List<TranscriptItem> _older = [];
+    private RunTrace _run = new();
     private IDisposable? _subscription;
     private Task? _opening;
     private bool _wasNew = true, _quiet;
@@ -172,10 +175,12 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
         // What is still queued belongs to the session as it was before.
         while (_incoming.TryDequeue(out _)) { }
         Changes.Clear(); _tools.Clear(); _blocks.Clear(); _growing.Clear();
+        _run = new();
         var all = new List<TranscriptItem>();
         foreach (var e in c.Transcript)
             if (e.Message is { } m) AddMessage(m, all);
             else all.Add(new NoticeItem(NotifyLevel.Info, e.Note!));
+        if (!c.Session.IsStreaming) AddResults(all);
         if (ProjectName is not null) all.RemoveRange(0, all.FindIndex(i => i is not NoticeItem { FromOutside: false }) is >= 0 and var n ? n : all.Count);
         ShowLatest(all);
         IsRunning = c.Session.IsStreaming;
@@ -213,8 +218,12 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
         switch (message)
         {
             case SystemMessage: break;
-            case UserMessage u: target.Add(new UserItem(u.Content.PlainText(), [.. u.Content.OfType<ImageContent>().Select(ToBitmap).OfType<Bitmap>()])); break;
+            case UserMessage u:
+                AddResults(target);
+                target.Add(new UserItem(u.Content.PlainText(), ResultFile.From(u.Content.OfType<ImageContent>(), "Image")));
+                break;
             case AssistantMessage a:
+                _run.Add(a);
                 foreach (var block in a.Content)
                     switch (block)
                     {
@@ -225,10 +234,18 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
                 AddFailure(a, target);
                 break;
             case ToolResultMessage r:
+                _run.Add(r);
                 if (_tools.TryGetValue(r.ToolCallId, out var tool)) { tool.SetResult(r.Content, r.Details, r.IsError, r.DurationMs); Track(tool); }
                 break;
-            default: if (Describe(message) is { } notice && !(_quiet && notice is NoticeItem { FromOutside: false })) target.Add(notice); break;
+            default: if (Describe(message) is { } notice && !(_quiet && notice is NoticeItem { FromOutside: false })) { if (notice.StartsTurn) AddResults(target); target.Add(notice); } break;
         }
+    }
+
+    /// <summary>Puts what the run made below its answer.</summary>
+    private void AddResults(ICollection<TranscriptItem> target)
+    {
+        if (_run.MayHaveFiles) target.Add(new FilesItem(_run, Cwd));
+        _run = new();
     }
 
     /// <summary>Shows messages of roles that the harness adds, such as summaries and extension messages, from their JSON form.</summary>
@@ -326,7 +343,7 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
             case MessageUpdateEvent { Delta: BlockEnd end }:
                 Receive(() => { if (_blocks.GetValueOrDefault(end.ContentIndex) is ThinkingItem t) t.IsRunning = false; });
                 break;
-            case MessageEndEvent { Message: AssistantMessage a }: Receive(() => { AddFailure(a, Items); RefreshStatus(); }); break;
+            case MessageEndEvent { Message: AssistantMessage a }: Receive(() => { _run.Add(a); AddFailure(a, Items); RefreshStatus(); }); break;
             case MessageEndEvent { Message: ToolResultMessage r }: Receive(() => AddMessage(r, Items)); break;
             case ToolExecutionStartEvent t:
                 var input = (System.Text.Json.Nodes.JsonObject)t.Args.DeepClone();
@@ -360,6 +377,7 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
         if (run <= _settled) return;
         _settled = run;
         foreach (var t in Items.OfType<ThinkingItem>()) t.IsRunning = false;
+        AddResults(Items);
         RefreshStatus();
         Saved?.Invoke();
         Settled?.Invoke(this);

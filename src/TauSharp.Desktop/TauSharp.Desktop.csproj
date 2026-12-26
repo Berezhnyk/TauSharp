@@ -16,6 +16,12 @@
     <PackageReference Include="Avalonia" Version="12.2.2" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <!-- Shows videos, sounds, drawings and web pages with the browser engine of the system. -->
+    <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.2" />
+    <!-- Draws PDF pages. Each package has the native library of one system. -->
+    <PackageReference Include="bblanchon.PDFium.Win32" Version="162.0.8230" />
+    <PackageReference Include="bblanchon.PDFium.Linux" Version="162.0.8230" />
+    <PackageReference Include="bblanchon.PDFium.macOS" Version="162.0.8230" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <!-- The core uses SkiaSharp 4, and Avalonia.Skia asks for the Linux library of version 3. -->
     <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="4.159.0" />

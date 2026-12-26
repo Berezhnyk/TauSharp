@@ -20,6 +20,23 @@ The sidebar lists sessions by folder. Several can be open and run at the same ti
 - The side panel shows the files that the session changed, its context use, tokens and cost. The cost is what the provider reports, or an estimate from list prices where it reports none; the panel says which.
 - Drag the inner edge of the sidebar or the side panel to make it wider or narrower. The app remembers both widths. Double-click the edge to go back to the automatic width. With the keyboard, move to the edge with Tab and use the arrow keys.
 
+## Images, videos and documents
+
+Images, videos and documents that an answer names, or that the agent made on the way to it, appear below the answer. Click one, or move to it with Tab and press Enter, and it opens in the app. So do links to files in an answer, pictures in your own messages, the files in the side panel, and pictures that a tool returned.
+
+| Files | How they are shown |
+|---|---|
+| PNG, JPEG, GIF, WebP, BMP, SVG | Images. All but SVG can be zoomed, and GIFs move |
+| MP4, WebM, MP3, WAV and others | With the usual controls. Which formats play depends on the system |
+| PDF | All pages, with zoom |
+| Word, PowerPoint | Text, tables and pictures without the exact layout |
+| Excel, CSV | Tables. Formulas show their saved result |
+| Markdown, web pages, text, code | As you would expect. Links in a web page open in your browser |
+
+Left and Right go to the other files of the same answer, `+`, `-` and `0` zoom, and Esc goes back to the conversation. The buttons at the top right open the file in its own program or show its folder.
+
+Videos, audio, SVG and web pages use the browser engine of the system. Windows 11 and macOS have one. Windows 10 may need Microsoft's [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), and Linux needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` on Ubuntu). Without it, everything else still opens. A web page runs its scripts, as in your browser.
+
 ## Conversations
 
 A conversation under **Conversations** in the sidebar needs no folder and belongs to no project. Press **+** there or Ctrl+Shift+N. Ask it about anything, including your projects, or have it [pass something on](projects.md#across-projects) to them. Files that the agent creates there go to `conversations/files/` in the agent directory, which all these conversations share.
