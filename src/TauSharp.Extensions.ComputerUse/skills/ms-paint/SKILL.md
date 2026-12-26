@@ -36,6 +36,8 @@ What makes it look good:
 
 Example, a cat's head from 370, 232 to 492, 368 with both ears: `{"action": "draw", "smooth": true, "path": [[370,320],[372,290],[378,232],[378,232],[412,262],[448,262],[482,232],[482,232],[490,290],[492,320],[475,352],[431,368],[388,352],[370,320]]}`. Its body begins at 475, 352 and ends at 388, 352.
 
+A cloud, a bush or curly fur is a row of round bumps: two or three points on each bump, and a corner only where two bumps meet, never at the top. Example, a cloud: `[[400,300],[385,285],[400,270],[415,275],[415,275],[425,248],[450,240],[472,258],[472,258],[495,252],[508,268],[502,282],[502,282],[515,290],[505,300],[505,300],[400,300]]`.
+
 The slider "Size" at the left edge is there while the pencil or a brush is chosen. Use the action `set` with `target` "Size" and `value`: 1 for thin whiskers, 3 for outlines, 8 to 20 for thick lines. Up to about 20 the line is one pixel wider than that, above it grows faster. The answer has the exact width. Do not click the slider.
 
 "Eraser" and "Fill" are close to each other. Click them by name.
