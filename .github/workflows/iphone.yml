@@ -78,11 +78,3 @@ jobs:
           path: artifacts/shots
           if-no-files-found: ignore
           retention-days: 7
-
-      - name: Show the pictures in the log
-        if: ${{ !cancelled() }}
-        run: |
-          for f in artifacts/shots/*.png; do
-            sips -Z 800 -s format jpeg -s formatOptions 40 "$f" --out small.jpg > /dev/null
-            echo "PICTURE $f"; base64 -i small.jpg; echo END
-          done
