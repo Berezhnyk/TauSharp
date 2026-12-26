@@ -3,6 +3,9 @@
 ## Unreleased
 
 - A preview version comes out every night after a change. **Settings > Updates > Get preview versions** offers it
+
+## 0.1.8
+
 - Extensions can add their own page to the settings: in the desktop app under **Settings > From extensions**, and in the terminal in `/settings`. [How to make one](https://github.com/Berezhnyk/TauSharp/blob/main/docs/extensions.md#settings-page)
 
 ## 0.1.7
