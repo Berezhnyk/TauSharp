@@ -50,6 +50,46 @@
       <SolidColorBrush x:Key="CodeString" Color="#17692E" />
       <SolidColorBrush x:Key="CodeNumber" Color="#0B57B7" />
       <SolidColorBrush x:Key="CodeType" Color="#8A4B00" />
+      <!-- Drop-downs and menus: the base theme fills the current choice with gray, and gives each kind other colors. -->
+      <StaticResource x:Key="ComboBoxBackgroundPointerOver" ResourceKey="Raised" />
+      <StaticResource x:Key="ComboBoxBackgroundPressed" ResourceKey="Raised" />
+      <StaticResource x:Key="ComboBoxBackgroundUnfocused" ResourceKey="Raised" />
+      <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="Raised" />
+      <StaticResource x:Key="FlyoutPresenterBackground" ResourceKey="Raised" />
+      <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="Raised" />
+      <StaticResource x:Key="ComboBoxDropDownBorderBrush" ResourceKey="Line" />
+      <StaticResource x:Key="FlyoutBorderThemeBrush" ResourceKey="Line" />
+      <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="Line" />
+      <StaticResource x:Key="ComboBoxBorderBrushPointerOver" ResourceKey="Ink2" />
+      <StaticResource x:Key="ComboBoxBorderBrushPressed" ResourceKey="Ink2" />
+      <StaticResource x:Key="ComboBoxBackgroundBorderBrushFocused" ResourceKey="Ink" />
+      <StaticResource x:Key="ComboBoxForeground" ResourceKey="Ink" />
+      <StaticResource x:Key="ComboBoxForegroundFocused" ResourceKey="Ink" />
+      <StaticResource x:Key="ComboBoxForegroundFocusedPressed" ResourceKey="Ink" />
+      <StaticResource x:Key="ComboBoxItemForeground" ResourceKey="Ink" />
+      <StaticResource x:Key="ComboBoxItemForegroundPointerOver" ResourceKey="Ink" />
+      <StaticResource x:Key="ComboBoxItemForegroundPressed" ResourceKey="Ink" />
+      <StaticResource x:Key="ComboBoxItemForegroundSelected" ResourceKey="Ink" />
+      <StaticResource x:Key="ComboBoxItemForegroundSelectedPointerOver" ResourceKey="Ink" />
+      <StaticResource x:Key="ComboBoxItemForegroundSelectedPressed" ResourceKey="Ink" />
+      <StaticResource x:Key="MenuFlyoutItemForeground" ResourceKey="Ink" />
+      <StaticResource x:Key="MenuFlyoutItemForegroundPointerOver" ResourceKey="Ink" />
+      <StaticResource x:Key="MenuFlyoutItemForegroundPressed" ResourceKey="Ink" />
+      <StaticResource x:Key="ComboBoxDropDownGlyphForeground" ResourceKey="Ink3" />
+      <StaticResource x:Key="ComboBoxDropDownGlyphForegroundFocused" ResourceKey="Ink3" />
+      <StaticResource x:Key="ComboBoxDropDownGlyphForegroundFocusedPressed" ResourceKey="Ink3" />
+      <StaticResource x:Key="MenuFlyoutItemForegroundDisabled" ResourceKey="Ink3" />
+      <StaticResource x:Key="MenuFlyoutItemKeyboardAcceleratorTextForeground" ResourceKey="Ink3" />
+      <StaticResource x:Key="MenuFlyoutItemKeyboardAcceleratorTextForegroundPointerOver" ResourceKey="Ink3" />
+      <StaticResource x:Key="MenuFlyoutItemKeyboardAcceleratorTextForegroundPressed" ResourceKey="Ink3" />
+      <StaticResource x:Key="MenuFlyoutItemKeyboardAcceleratorTextForegroundDisabled" ResourceKey="Ink3" />
+      <StaticResource x:Key="ComboBoxItemBackgroundPointerOver" ResourceKey="Hover" />
+      <StaticResource x:Key="ComboBoxItemBackgroundSelectedPointerOver" ResourceKey="Hover" />
+      <StaticResource x:Key="ComboBoxItemBackgroundPressed" ResourceKey="Pressed" />
+      <StaticResource x:Key="ComboBoxItemBackgroundSelectedPressed" ResourceKey="Pressed" />
+      <StaticResource x:Key="MenuFlyoutItemBackgroundPointerOver" ResourceKey="Pressed" />
+      <StaticResource x:Key="MenuFlyoutItemBackgroundPressed" ResourceKey="Pressed" />
+      <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" Color="Transparent" />
       <BoxShadows x:Key="Lift">0 1 2 0 #14000000, 0 12 32 -8 #33000000</BoxShadows>
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
@@ -98,6 +138,46 @@
       <SolidColorBrush x:Key="CodeString" Color="#9BD9A6" />
       <SolidColorBrush x:Key="CodeNumber" Color="#8CBBFF" />
       <SolidColorBrush x:Key="CodeType" Color="#F0BC7E" />
+      <!-- Drop-downs and menus: the base theme fills the current choice with gray, and gives each kind other colors. -->
+      <StaticResource x:Key="ComboBoxBackgroundPointerOver" ResourceKey="Raised" />
+      <StaticResource x:Key="ComboBoxBackgroundPressed" ResourceKey="Raised" />
+      <StaticResource x:Key="ComboBoxBackgroundUnfocused" ResourceKey="Raised" />
+      <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="Raised" />
+      <StaticResource x:Key="FlyoutPresenterBackground" ResourceKey="Raised" />
+      <StaticResource x:Key="MenuFlyoutPresenterBackground" ResourceKey="Raised" />
+      <StaticResource x:Key="ComboBoxDropDownBorderBrush" ResourceKey="Line" />
+      <StaticResource x:Key="FlyoutBorderThemeBrush" ResourceKey="Line" />
+      <StaticResource x:Key="MenuFlyoutPresenterBorderBrush" ResourceKey="Line" />
+      <StaticResource x:Key="ComboBoxBorderBrushPointerOver" ResourceKey="Ink2" />
+      <StaticResource x:Key="ComboBoxBorderBrushPressed" ResourceKey="Ink2" />
+      <StaticResource x:Key="ComboBoxBackgroundBorderBrushFocused" ResourceKey="Ink" />
+      <StaticResource x:Key="ComboBoxForeground" ResourceKey="Ink" />
+      <StaticResource x:Key="ComboBoxForegroundFocused" ResourceKey="Ink" />
+      <StaticResource x:Key="ComboBoxForegroundFocusedPressed" ResourceKey="Ink" />
+      <StaticResource x:Key="ComboBoxItemForeground" ResourceKey="Ink" />
+      <StaticResource x:Key="ComboBoxItemForegroundPointerOver" ResourceKey="Ink" />
+      <StaticResource x:Key="ComboBoxItemForegroundPressed" ResourceKey="Ink" />
+      <StaticResource x:Key="ComboBoxItemForegroundSelected" ResourceKey="Ink" />
+      <StaticResource x:Key="ComboBoxItemForegroundSelectedPointerOver" ResourceKey="Ink" />
+      <StaticResource x:Key="ComboBoxItemForegroundSelectedPressed" ResourceKey="Ink" />
+      <StaticResource x:Key="MenuFlyoutItemForeground" ResourceKey="Ink" />
+      <StaticResource x:Key="MenuFlyoutItemForegroundPointerOver" ResourceKey="Ink" />
+      <StaticResource x:Key="MenuFlyoutItemForegroundPressed" ResourceKey="Ink" />
+      <StaticResource x:Key="ComboBoxDropDownGlyphForeground" ResourceKey="Ink3" />
+      <StaticResource x:Key="ComboBoxDropDownGlyphForegroundFocused" ResourceKey="Ink3" />
+      <StaticResource x:Key="ComboBoxDropDownGlyphForegroundFocusedPressed" ResourceKey="Ink3" />
+      <StaticResource x:Key="MenuFlyoutItemForegroundDisabled" ResourceKey="Ink3" />
+      <StaticResource x:Key="MenuFlyoutItemKeyboardAcceleratorTextForeground" ResourceKey="Ink3" />
+      <StaticResource x:Key="MenuFlyoutItemKeyboardAcceleratorTextForegroundPointerOver" ResourceKey="Ink3" />
+      <StaticResource x:Key="MenuFlyoutItemKeyboardAcceleratorTextForegroundPressed" ResourceKey="Ink3" />
+      <StaticResource x:Key="MenuFlyoutItemKeyboardAcceleratorTextForegroundDisabled" ResourceKey="Ink3" />
+      <StaticResource x:Key="ComboBoxItemBackgroundPointerOver" ResourceKey="Hover" />
+      <StaticResource x:Key="ComboBoxItemBackgroundSelectedPointerOver" ResourceKey="Hover" />
+      <StaticResource x:Key="ComboBoxItemBackgroundPressed" ResourceKey="Pressed" />
+      <StaticResource x:Key="ComboBoxItemBackgroundSelectedPressed" ResourceKey="Pressed" />
+      <StaticResource x:Key="MenuFlyoutItemBackgroundPointerOver" ResourceKey="Pressed" />
+      <StaticResource x:Key="MenuFlyoutItemBackgroundPressed" ResourceKey="Pressed" />
+      <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" Color="Transparent" />
       <BoxShadows x:Key="Lift">0 0 0 1 #40000000, 0 16 40 -8 #99000000</BoxShadows>
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
@@ -119,4 +199,13 @@
   <!-- Radius: controls 6, surfaces 10. Spacing follows 4, 8, 12, 16, 24, 40. -->
   <CornerRadius x:Key="RadiusControl">6</CornerRadius>
   <CornerRadius x:Key="RadiusSurface">10</CornerRadius>
+
+  <!-- Drop-downs and menus share one shape. The list keeps 4 from the edge, so that the highlight follows its corners. -->
+  <CornerRadius x:Key="OverlayCornerRadius">10</CornerRadius>
+  <Thickness x:Key="ComboBoxDropdownContentMargin">4</Thickness>
+  <Thickness x:Key="FlyoutContentThemePadding">4</Thickness>
+  <Thickness x:Key="FlyoutBorderThemePadding">0</Thickness>
+  <Thickness x:Key="MenuFlyoutScrollerMargin">4</Thickness>
+  <Thickness x:Key="ComboBoxItemThemePadding">8,7</Thickness>
+  <Thickness x:Key="MenuFlyoutItemThemePaddingNarrow">8,7</Thickness>
 </ResourceDictionary>

@@ -320,7 +320,8 @@ public sealed partial class SessionView : UserControl
     private void OnThinkingOpened(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() =>
     {
         var levels = Levels.GetVisualDescendants().OfType<Button>().ToList();
-        (levels.FirstOrDefault(b => Equals(b.DataContext, Session?.Conversation?.Session.ThinkingLevel)) ?? levels.FirstOrDefault())?.Focus(NavigationMethod.Directional);
+        foreach (var level in levels) level.Classes.Set("current", Equals(level.DataContext, Session?.Conversation?.Session.ThinkingLevel));
+        (levels.FirstOrDefault(b => b.Classes.Contains("current")) ?? levels.FirstOrDefault())?.Focus(NavigationMethod.Directional);
     }, DispatcherPriority.Loaded);
 
     private void OnThinking(object? sender, RoutedEventArgs e)

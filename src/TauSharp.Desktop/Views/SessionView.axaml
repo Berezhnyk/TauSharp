@@ -186,7 +186,7 @@
                     <Button.Flyout>
                       <Flyout Placement="TopEdgeAlignedLeft" Opened="OnThinkingOpened">
                         <ItemsControl x:Name="Levels" ItemsSource="{Binding ThinkingLevels}" MinWidth="160" XYFocus.NavigationModes="Keyboard">
-                          <ItemsControl.ItemTemplate><DataTemplate x:DataType="ai:ThinkingLevel"><Button Classes="row" Content="{Binding Converter={x:Static v:Converters.ThinkingName}}" Click="OnThinking" /></DataTemplate></ItemsControl.ItemTemplate>
+                          <ItemsControl.ItemTemplate><DataTemplate x:DataType="ai:ThinkingLevel"><Button Classes="option" Click="OnThinking"><DockPanel><c:Icon DockPanel.Dock="Right" Classes="check" NameKey="check" Size="14" Margin="16,0,0,0" /><TextBlock Text="{Binding Converter={x:Static v:Converters.ThinkingName}}" /></DockPanel></Button></DataTemplate></ItemsControl.ItemTemplate>
                         </ItemsControl>
                       </Flyout>
                     </Button.Flyout>
