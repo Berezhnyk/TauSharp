@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:TauSharp.Mobile.ViewModels" xmlns:v="using:TauSharp.Mobile.Views" xmlns:c="using:TauSharp.Ui"
+             x:Class="TauSharp.Mobile.Views.QuestionView" x:DataType="vm:QuestionViewModel">
+  <Border Classes="sheet ask" Padding="16,8,8,16">
+    <StackPanel Spacing="8">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Classes="icon" VerticalAlignment="Top" Command="{Binding DismissCommand}" AutomationProperties.Name="Dismiss"><c:Icon NameKey="x" /></Button>
+        <Border DockPanel.Dock="Left" Classes="tag" HorizontalAlignment="Left"><TextBlock Text="Asks you" /></Border>
+        <Panel />
+      </DockPanel>
+      <!-- A long question scrolls, so that its answers stay on the screen. -->
+      <ScrollViewer MaxHeight="190" Margin="0,0,8,0">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="strong" Text="{Binding Title}" TextWrapping="Wrap" LineHeight="23" />
+          <TextBlock Classes="soft" Text="{Binding Message}" TextWrapping="Wrap" LineHeight="23" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+      </ScrollViewer>
+      <ScrollViewer MaxHeight="230" Margin="0,0,8,0" IsVisible="{Binding HasChoices}">
+        <ItemsControl x:Name="Choices" ItemsSource="{Binding Choices}" IsEnabled="{Binding CanAnswer}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ChoiceViewModel"><Button Classes="choice" Classes.primary="{Binding IsPrimary}" Command="{Binding Pick}"><TextBlock Text="{Binding Text}" TextWrapping="Wrap" /></Button></DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+      <StackPanel Spacing="8" Margin="0,0,8,0" IsVisible="{Binding IsText}" IsEnabled="{Binding CanAnswer}">
+        <TextBox Text="{Binding Text}" PlaceholderText="{Binding Placeholder}" PasswordChar="{Binding PasswordChar}" AcceptsReturn="{Binding IsLong}" TextWrapping="Wrap" Height="{Binding TextHeight}" />
+        <Button Classes="primary wide" Command="{Binding SubmitCommand}" Content="Continue" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

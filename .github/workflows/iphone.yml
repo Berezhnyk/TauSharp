@@ -1,0 +1,79 @@
+name: iPhone app
+
+on:
+  pull_request:
+    paths:
+      - src/TauSharp.Mobile/**
+      - src/TauSharp.Mobile.iOS/**
+      - src/TauSharp.Remote/**
+      - src/TauSharp.Ui/**
+      - tests/TauSharp.Mobile.Tests/**
+      - eng/iphone*.sh
+      - .github/workflows/iphone.yml
+      - global.json
+  workflow_dispatch:
+  # release.yml adds the app to a release.
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-${{ github.workflow }}-${{ github.workflow == 'iPhone app' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.workflow == 'iPhone app' }}
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  DOTNET_NOLOGO: 'true'
+
+jobs:
+  iphone:
+    name: iphone
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      # .NET's iOS workload asks for exactly this one.
+      - name: Choose Xcode
+        run: sudo xcode-select --switch /Applications/Xcode_27.2.app
+
+      - name: Install the iOS workload
+        run: dotnet workload install ios
+
+      - name: Build the app
+        env:
+          VERSION: ${{ inputs.version || format('0.0.0-build.{0}', github.run_number) }}
+        run: bash eng/iphone.sh "$VERSION" artifacts/iphone
+
+      - name: Upload the app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: iphone
+          path: artifacts/iphone
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Connect the app in a simulator to TauSharp
+        run: bash eng/iphone-test.sh artifacts/shots
+
+      - name: Upload the pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: iphone-pictures
+          path: artifacts/shots
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,5 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:h="using:TauSharp.Desktop.Hosting" xmlns:c="using:TauSharp.Desktop.Controls"
+             xmlns:h="using:TauSharp.Desktop.Hosting" xmlns:c="using:TauSharp.Ui"
              x:Class="TauSharp.Desktop.Views.DialogView" x:DataType="h:DialogViewModel">
   <Border Classes="sheet ask" Padding="16,12,16,16">
     <StackPanel Spacing="10">

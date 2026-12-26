@@ -203,7 +203,7 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
     }
 
     [RelayCommand]
-    private void ShowOlder()
+    internal void ShowOlder()
     {
         var from = Math.Max(0, _older.Count - PageSize);
         for (var i = _older.Count - 1; i >= from; i--) Items.Insert(0, _older[i]);
@@ -423,6 +423,35 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
         await RunAsync(() => text.StartsWith('!')
             ? Conversation!.RunShellAsync(text.TrimStart('!').Trim(), text.StartsWith("!!"))
             : Conversation!.SubmitAsync(text, images, delivery), text);
+    }
+
+    /// <summary>Commands that open something in this window, which nobody sees who writes from a phone.</summary>
+    private static readonly string[] ForPhones = ["compact", "reload"];
+
+    /// <summary>Sends a text that does not come from the message box here. Returns why it can't be sent, or null.</summary>
+    public string? SendFromPhone(string text, MessageDelivery delivery)
+    {
+        text = text.Trim();
+        if (Conversation is not { } c || text.Length == 0) return "The conversation is not open yet.";
+        _quiet = false;
+        if (text.StartsWith('/') && text[1..].Split((char[]?)null, 2) is [var name, .. var rest] && AppCommands.Any(a => a.Name == name) && !(name == "mcp" && rest is [{ Length: > 0 }]))
+        {
+            if (!ForPhones.Contains(name)) return $"/{name} only works on the computer.";
+            AppCommand?.Invoke(this, name, rest.FirstOrDefault()?.Trim() ?? "");
+            return null;
+        }
+        if (!HasModel && text[0] is not ('/' or '!')) return "Choose a model on the computer first.";
+        _ = RunAsync(() => text.StartsWith('!') ? c.RunShellAsync(text.TrimStart('!').Trim(), text.StartsWith("!!")) : c.SubmitAsync(text, [], delivery));
+        return null;
+    }
+
+    /// <summary>Stops the agent and returns the messages that still waited.</summary>
+    public string? StopFromPhone()
+    {
+        if (Conversation is not { } c || !IsRunning) return null;
+        var queued = c.ClearQueue();
+        _ = RunAsync(() => c.Session.AbortAsync());
+        return queued.Count > 0 ? string.Join("\n\n", queued) : null;
     }
 
     /// <summary>Runs a harness call off the UI thread and shows its failure in the transcript. The typed text returns to the box.</summary>

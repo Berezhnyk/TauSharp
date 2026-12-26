@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **iPhone app**: read your projects, conversations and sessions, write messages, answer questions and start new work from the phone, while the agents keep running on your computer. It connects directly over your own Wi-Fi or Tailscale. Turn it on in **Settings > Phone** and scan the code. [How to install it](phone.md)
+
 ## 0.1.5
 
 - Desktop app: **Settings > MCP servers**, or `/mcp`, adds, changes and removes MCP servers: programs, web addresses, and configuration pasted from a server's instructions. It shows which servers work and why others don't, signs you in, and turns servers and single tools on and off, for all folders or one

@@ -12,8 +12,11 @@
     <Project Path="src/TauSharp.Extensions.Projects/TauSharp.Extensions.Projects.csproj" />
     <Project Path="src/TauSharp.Hosting/TauSharp.Hosting.csproj" />
     <Project Path="src/TauSharp.Mcp/TauSharp.Mcp.csproj" />
+    <Project Path="src/TauSharp.Mobile/TauSharp.Mobile.csproj" />
     <Project Path="src/TauSharp.Projects/TauSharp.Projects.csproj" />
+    <Project Path="src/TauSharp.Remote/TauSharp.Remote.csproj" />
     <Project Path="src/TauSharp.Tui/TauSharp.Tui.csproj" />
+    <Project Path="src/TauSharp.Ui/TauSharp.Ui.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/TauSharp.Desktop.Tests/TauSharp.Desktop.Tests.csproj" />
@@ -21,6 +24,7 @@
     <Project Path="tests/TauSharp.Extensions.ComputerUse.Tests/TauSharp.Extensions.ComputerUse.Tests.csproj" />
     <Project Path="tests/TauSharp.Extensions.Mcp.Tests/TauSharp.Extensions.Mcp.Tests.csproj" />
     <Project Path="tests/TauSharp.Mcp.Tests/TauSharp.Mcp.Tests.csproj" />
+    <Project Path="tests/TauSharp.Mobile.Tests/TauSharp.Mobile.Tests.csproj" />
     <Project Path="tests/TauSharp.Projects.Tests/TauSharp.Projects.Tests.csproj" />
     <Project Path="tests/TauSharp.Tests/TauSharp.Tests.csproj" />
     <Project Path="tests/TauSharp.Tui.Tests/TauSharp.Tui.Tests.csproj" />

@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TauSharp.Agent;
 using TauSharp.Ai;
-using TauSharp.Desktop.Controls;
+using TauSharp.Ui;
 using TauSharp.Desktop.Hosting;
 using TauSharp.Extensibility;
 

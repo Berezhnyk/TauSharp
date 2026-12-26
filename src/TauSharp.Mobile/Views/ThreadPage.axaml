@@ -1,0 +1,47 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:TauSharp.Mobile.ViewModels" xmlns:v="using:TauSharp.Mobile.Views" xmlns:c="using:TauSharp.Ui" xmlns:r="using:TauSharp.Remote"
+             x:Class="TauSharp.Mobile.Views.ThreadPage" x:DataType="vm:ThreadViewModel">
+  <Grid RowDefinitions="Auto,*,Auto">
+    <Border Classes="bar">
+      <DockPanel Height="54" Margin="4,0">
+        <Button DockPanel.Dock="Left" Classes="icon" Command="{Binding $parent[v:MainView].((vm:AppViewModel)DataContext).BackCommand}" AutomationProperties.Name="Back"><c:Icon NameKey="chevron-left" Size="22" /></Button>
+        <StackPanel VerticalAlignment="Center" Margin="4,0,8,0"><TextBlock Classes="strong" Text="{Binding Title}" TextTrimming="CharacterEllipsis" /><TextBlock Classes="small muted" Text="{Binding State}" /></StackPanel>
+      </DockPanel>
+    </Border>
+    <ScrollViewer Grid.Row="1">
+      <StackPanel Margin="20,16,20,24" Spacing="18">
+        <StackPanel Spacing="10" IsVisible="{Binding Question, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <Border Classes="tag" HorizontalAlignment="Left"><TextBlock Text="Asks you" /></Border>
+          <c:MarkdownView Text="{Binding Question}" />
+          <ItemsControl x:Name="Choices" ItemsSource="{Binding Choices}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ThreadChoice"><Button Classes="choice" Classes.primary="{Binding IsRecommended}" Command="{Binding Pick}"><StackPanel><TextBlock Text="{Binding Text}" TextWrapping="Wrap" /><TextBlock Classes="small" Text="Recommended" FontWeight="Normal" IsVisible="{Binding IsRecommended}" /></StackPanel></Button></DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+        <TextBlock Classes="soft" Text="{Binding Detail}" TextWrapping="Wrap" LineHeight="23" IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <ItemsControl ItemsSource="{Binding Buttons}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ThreadButton"><Button Classes="outline" Command="{Binding Run}" Content="{Binding Text}" /></DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ItemsControl ItemsSource="{Binding Steps}" IsVisible="{Binding Steps.Count}">
+          <ItemsControl.ItemTemplate><DataTemplate x:DataType="r:ThreadStep"><DockPanel Margin="0,4">
+            <Panel DockPanel.Dock="Left" Width="26"><c:Icon Classes="muted" NameKey="check" Size="15" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,3,0,0" IsVisible="{Binding IsDone}" /><Border Classes="stepMark" Classes.current="{Binding IsCurrent}" VerticalAlignment="Top" IsVisible="{Binding !IsDone}" /></Panel>
+            <TextBlock Classes.muted="{Binding IsDone}" Text="{Binding Text}" TextWrapping="Wrap" /></DockPanel></DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel>
+          <Button Classes="step" Command="{Binding ToggleTaskCommand}"><DockPanel><Panel DockPanel.Dock="Right" Width="14"><c:Icon Classes="muted" NameKey="chevron-right" Size="14" IsVisible="{Binding !IsTaskOpen}" /><c:Icon Classes="muted" NameKey="chevron-down" Size="14" IsVisible="{Binding IsTaskOpen}" /></Panel><TextBlock Classes="soft" Text="What it was asked to do" VerticalAlignment="Center" /></DockPanel></Button>
+          <c:MarkdownView Text="{Binding Task}" IsVisible="{Binding IsTaskOpen}" Margin="0,4,0,8" />
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding Messages}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="20" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate><DataTemplate x:DataType="r:ThreadMessage"><StackPanel Spacing="4"><StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Classes="small strong" Text="{Binding From}" /><TextBlock Classes="small muted" Text="{Binding When}" /></StackPanel><c:MarkdownView Text="{Binding Text}" /></StackPanel></DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+    <Border Grid.Row="2" Classes="composer" Margin="12,0,12,8">
+      <DockPanel Margin="4,2">
+        <Button DockPanel.Dock="Right" Classes="icon primary send" VerticalAlignment="Bottom" Command="{Binding SendCommand}" AutomationProperties.Name="Send"><c:Icon NameKey="arrow-up" Size="20" /></Button>
+        <TextBox Classes="bare" Text="{Binding Draft}" PlaceholderText="{Binding Hint}" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="150" TextInputOptions.ShowSuggestions="True" TextInputOptions.AutoCapitalization="True" />
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

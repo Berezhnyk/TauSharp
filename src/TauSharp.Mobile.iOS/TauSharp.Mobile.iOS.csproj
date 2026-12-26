@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Needs a Mac with Xcode and `dotnet workload install ios`, so TauSharp.slnx leaves it out. .github/workflows/iphone.yml builds it. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-ios</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>TauSharpMobile</AssemblyName>
+    <RootNamespace>TauSharp.Mobile.iOS</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <SupportedOSPlatformVersion>16.0</SupportedOSPlatformVersion>
+    <ApplicationId>io.github.berezhnyk.tausharp</ApplicationId>
+    <ApplicationTitle>TauSharp</ApplicationTitle>
+    <AppIcon>AppIcon</AppIcon>
+    <!-- Opens a link by itself and connects, so that a simulator can be tested without a finger. Never in a build for a phone. -->
+    <DefineConstants Condition="'$(OpenTestLink)' == 'true'">$(DefineConstants);OPEN_TEST_LINK</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.iOS" Version="12.2.2" />
+    <ProjectReference Include="../TauSharp.Mobile/TauSharp.Mobile.csproj" />
+  </ItemGroup>
+</Project>

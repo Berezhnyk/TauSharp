@@ -1,6 +1,6 @@
 using System.Collections.Frozen;
 
-namespace TauSharp.Desktop.Controls;
+namespace TauSharp.Ui;
 
 public enum TokenKind { Plain, Keyword, String, Comment, Number, Type }
 

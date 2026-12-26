@@ -15,6 +15,10 @@ The first start in such a directory asks. `/trust` changes the answer, which is 
 
 `AGENTS.md` and `CLAUDE.md` are read without trust, because they are only text for the model. `--no-context-files` leaves them out. Trust says nothing about what the agent may do later.
 
+## Phones
+
+The desktop app can let your [phone](phone.md#safety) use its agents. That is off until you turn it on in **Settings > Phone**. Only phones that scanned a code there get in, only from private networks and Tailscale, and only encrypted. A phone that is connected can do what you can do in a conversation, so remove it there when you lose it.
+
 ## Data
 
 Prompts, files the agent reads and command output go to the provider of the chosen model. At the start, TauSharp asks GitHub whether there is a new version; `--offline`, `TAUSHARP_SKIP_VERSION_CHECK=1` or the setting `updates.check` stops that. The desktop app also asks every few hours while it is open. Updates come from [GitHub](https://github.com/Berezhnyk/TauSharp/releases) over HTTPS and are checked against the checksum GitHub lists; they have no signature of their own. There is no telemetry.

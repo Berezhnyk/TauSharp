@@ -4,7 +4,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using TauSharp.Desktop.Controls;
+using TauSharp.Ui;
 using TauSharp.Desktop.Hosting;
 using TauSharp.Desktop.ViewModels;
 using TauSharp.Desktop.Views;

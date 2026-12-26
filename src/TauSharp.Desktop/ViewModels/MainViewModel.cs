@@ -38,6 +38,8 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         Settings.VisionModelPickRequested += PickVisionModel;
         Settings.DefaultModelChanged += OnDefaultModelChanged;
         Settings.ReloadRequested += () => { foreach (var s in _open.Where(s => !s.IsRunning)) _ = s.RunAsync(() => s.Conversation?.ReloadAsync() ?? Task.CompletedTask); };
+        Phones = new(this, harness);
+        Settings.Phone = new(Phones);
         PanelOpen = state.PanelOpen;
         _projects.Tick += (_, _) => RefreshProjects();
         _projects.Start();
@@ -47,6 +49,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     public DesktopState State { get; }
     public SettingsViewModel Settings { get; }
+    public PhoneBridge Phones { get; }
     public ObservableCollection<FolderGroup> Folders { get; } = [];
     /// <summary>Sessions that were started without a folder.</summary>
     public FolderGroup Conversations { get; }
@@ -129,7 +132,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     }
 
     /// <summary>What the window needs once it is open.</summary>
-    public Task StartAsync() => Task.WhenAll(LoadAsync(), Settings.LoadProvidersAsync(), Settings.Updates.StartAsync());
+    public Task StartAsync() => Task.WhenAll(Phones.StartAsync(), LoadAsync(), Settings.LoadProvidersAsync(), Settings.Updates.StartAsync());
 
     /// <summary>What closing the app now would stop or lose.</summary>
     private string? Interruption()
@@ -271,16 +274,30 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         MarkSelected();
     }
 
-    public async Task NewSessionAsync(string cwd)
+    /// <param name="show">False starts it in the background, for a phone.</param>
+    /// <returns>The session, which may still be opening when <paramref name="show"/> is false.</returns>
+    public async Task<SessionViewModel> NewSessionAsync(string cwd, bool show = true)
     {
         if (cwd == Conversations.Path) Directory.CreateDirectory(cwd);
         else State.Remember(cwd);
         // One empty session per folder is enough.
         var s = _open.FirstOrDefault(o => o.Cwd == cwd && o.IsNew && !_sides.ContainsKey(o)) ?? Add(cwd, null, cwd == Conversations.Path ? "New conversation" : "New session");
-        Show(s);
+        if (show) Show(s);
         _ = LoadAsync();
-        await s.OpenAsync();
+        var opening = s.OpenAsync();
+        if (show) await opening;
+        return s;
     }
+
+    // ---- For a phone, which looks at sessions without changing what is in front here ----
+
+    internal SessionViewModel OpenInBackground(SessionRow row) { _ = OpenAsync(row, false); return row.Open!; }
+
+    internal SessionViewModel? OpenInBackground(ProjectRow row) { _ = OpenProjectAsync(row, false); return _coordinators.GetValueOrDefault(row.Id); }
+
+    internal bool IsOpen(SessionViewModel s) => _open.Contains(s);
+    internal ProjectViewModel? ProjectOf(SessionViewModel s) => _sides.GetValueOrDefault(s);
+    internal SidebarRow? RowOf(SessionViewModel s) => _coordinators.FirstOrDefault(c => c.Value == s).Key is { } id ? Projects.FirstOrDefault(p => p.Id == id) : AllRows.FirstOrDefault(r => r.Open == s);
 
     [RelayCommand]
     private Task New(string? cwd)
@@ -527,6 +544,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     {
         _projects.Stop();
         Settings.Updates.Stop();
+        await Phones.DisposeAsync();
         foreach (var s in _open.ToList()) await CloseAsync(s);
         await _harness.DisposeAsync();
     }

@@ -7,7 +7,7 @@ using Avalonia.Input.Platform;
 using Avalonia.VisualTree;
 using TauSharp.Ai;
 using TauSharp.CodingAgent;
-using TauSharp.Desktop.Controls;
+using TauSharp.Ui;
 using TauSharp.Desktop.Hosting;
 using TauSharp.Desktop.ViewModels;
 using TauSharp.Desktop.Views;

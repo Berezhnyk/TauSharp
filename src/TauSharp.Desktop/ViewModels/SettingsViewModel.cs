@@ -86,7 +86,7 @@ public sealed partial class ToggleSetting(IHarness harness, string path, string 
     }
 }
 
-public enum SettingsSection { Providers, Model, Appearance, Extensions, Mcp, Computer, Shortcuts, Updates, Logs }
+public enum SettingsSection { Providers, Model, Appearance, Extensions, Mcp, Computer, Phone, Shortcuts, Updates, Logs }
 
 public sealed partial class SettingsViewModel : ObservableObject, ILoginInteraction
 {
@@ -119,7 +119,7 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
         RefreshModels();
     }
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsProviders), nameof(IsModel), nameof(IsAppearance), nameof(IsExtensions), nameof(IsMcp), nameof(NeedsReload), nameof(IsComputer), nameof(IsShortcuts), nameof(IsUpdates), nameof(IsLogs))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsProviders), nameof(IsModel), nameof(IsAppearance), nameof(IsExtensions), nameof(IsMcp), nameof(NeedsReload), nameof(IsComputer), nameof(IsPhone), nameof(IsShortcuts), nameof(IsUpdates), nameof(IsLogs))]
     public partial SettingsSection Section { get; set; }
     public bool IsProviders => Section == SettingsSection.Providers;
     public bool IsModel => Section == SettingsSection.Model;
@@ -127,12 +127,16 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
     public bool IsExtensions => Section == SettingsSection.Extensions;
     public bool IsMcp => Section == SettingsSection.Mcp;
     public bool IsComputer => Section == SettingsSection.Computer;
+    public bool IsPhone => Section == SettingsSection.Phone;
     public bool IsShortcuts => Section == SettingsSection.Shortcuts;
     public bool IsUpdates => Section == SettingsSection.Updates;
     public bool IsLogs => Section == SettingsSection.Logs;
     public UpdateViewModel Updates { get; }
     public LogsViewModel Logs { get; }
     public McpViewModel Mcp { get; }
+    public PhoneViewModel? Phone { get; internal set; }
+    /// <summary>A code only stays valid while someone looks at it.</summary>
+    partial void OnSectionChanged(SettingsSection value) { if (value != SettingsSection.Phone) Phone?.HideCode(); }
 
     [RelayCommand]
     private async Task Show(SettingsSection section)

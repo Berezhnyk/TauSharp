@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>The TauSharp phone app: its views and what is behind them. TauSharp.Mobile.iOS puts it on an iPhone.</Description>
+    <IsPackable>false</IsPackable>
+    <IsTrimmable>true</IsTrimmable>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="Assets/**" />
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <ProjectReference Include="../TauSharp.Remote/TauSharp.Remote.csproj" />
+    <ProjectReference Include="../TauSharp.Ui/TauSharp.Ui.csproj" />
+    <InternalsVisibleTo Include="TauSharp.Mobile.Tests" />
+  </ItemGroup>
+</Project>

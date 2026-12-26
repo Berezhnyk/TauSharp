@@ -1,5 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:TauSharp.Desktop.ViewModels" xmlns:c="using:TauSharp.Desktop.Controls" xmlns:p="using:TauSharp.Projects" xmlns:v="using:TauSharp.Desktop.Views"
+             xmlns:vm="using:TauSharp.Desktop.ViewModels" xmlns:c="using:TauSharp.Ui" xmlns:p="using:TauSharp.Projects" xmlns:v="using:TauSharp.Desktop.Views"
              x:Class="TauSharp.Desktop.Views.SidePanel" x:DataType="vm:MainViewModel">
   <Border BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0">
     <Panel>

@@ -4,7 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 
-namespace TauSharp.Desktop.Controls;
+namespace TauSharp.Ui;
 
 public enum DiffKind { Context, Added, Removed, Gap }
 public sealed record DiffLine(DiffKind Kind, int? Old, int? New, string Text);

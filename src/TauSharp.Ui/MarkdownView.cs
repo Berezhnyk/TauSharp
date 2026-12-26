@@ -14,7 +14,7 @@ using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 using Inline = Avalonia.Controls.Documents.Inline;
 
-namespace TauSharp.Desktop.Controls;
+namespace TauSharp.Ui;
 
 /// <summary>
 /// Shows markdown with native controls. While text streams in, only the blocks whose source changed are built again.

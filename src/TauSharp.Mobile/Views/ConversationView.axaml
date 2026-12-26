@@ -1,0 +1,83 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:TauSharp.Mobile.ViewModels" xmlns:v="using:TauSharp.Mobile.Views" xmlns:c="using:TauSharp.Ui"
+             x:Class="TauSharp.Mobile.Views.ConversationView" x:DataType="vm:ConversationViewModel">
+  <UserControl.DataTemplates>
+    <DataTemplate x:DataType="vm:YouItem">
+      <Border Classes="user" Holding="OnHold">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="md" Text="{Binding Text}" TextWrapping="Wrap" IsVisible="{Binding Text.Length}" />
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Pictures, Converter={x:Static ObjectConverters.IsNotNull}}"><c:Icon Classes="muted" NameKey="image" /><TextBlock Classes="small muted" Text="{Binding Pictures}" /></StackPanel>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+    <DataTemplate x:DataType="vm:TextItem"><Border Background="Transparent" Holding="OnHold" Padding="0,8"><c:MarkdownView Text="{Binding Text}" /></Border></DataTemplate>
+    <DataTemplate x:DataType="vm:StepItem">
+      <StackPanel>
+        <Button Classes="step" Command="{Binding ToggleCommand}">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="10,0,0,0">
+              <c:WorkingMark IsVisible="{Binding IsRunning}" />
+              <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasChanges}"><TextBlock Classes="mono add" Text="{Binding Added}" VerticalAlignment="Center" /><TextBlock Classes="mono remove" Text="{Binding Removed}" VerticalAlignment="Center" /></StackPanel>
+              <TextBlock Classes="small muted" Classes.remove="{Binding IsFailed}" Text="{Binding Summary}" VerticalAlignment="Center" />
+              <Panel Width="14" IsVisible="{Binding CanOpen}"><c:Icon Classes="muted" NameKey="chevron-right" Size="14" IsVisible="{Binding !IsOpen}" /><c:Icon Classes="muted" NameKey="chevron-down" Size="14" IsVisible="{Binding IsOpen}" /></Panel>
+            </StackPanel>
+            <c:Icon Classes="muted" Classes.failed="{Binding IsFailed}" NameKey="{Binding Icon}" Margin="0,0,10,0" />
+            <TextBlock Classes="soft" Text="{Binding Verb}" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <TextBlock Classes.mono="{Binding IsMono}" Classes.muted="{Binding !IsMono}" Text="{Binding Target}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          </DockPanel>
+        </Button>
+        <Panel Margin="0,2,0,10" IsVisible="{Binding IsOpen}">
+          <c:WorkingMark IsVisible="{Binding IsLoading}" HorizontalAlignment="Left" Margin="0,8" />
+          <c:DiffView Patch="{Binding Patch}" IsVisible="{Binding Patch, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <Border Classes="codeBlock" Padding="14,10" IsVisible="{Binding Output, Converter={x:Static ObjectConverters.IsNotNull}}"><TextBlock Classes="codeText" Text="{Binding Output}" TextWrapping="Wrap" /></Border>
+        </Panel>
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:DataType="vm:NoticeItem">
+      <DockPanel Margin="0,8" Background="Transparent" Holding="OnHold">
+        <c:Icon DockPanel.Dock="Left" Classes="muted" Classes.failed="{Binding IsError}" NameKey="{Binding Icon}" VerticalAlignment="Top" Margin="0,4,10,0" />
+        <TextBlock Classes="soft" Text="{Binding Text}" TextWrapping="Wrap" LineHeight="23" />
+      </DockPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <Grid RowDefinitions="Auto,*,Auto">
+    <Border Classes="bar">
+      <DockPanel Height="54" Margin="4,0">
+        <Button DockPanel.Dock="Left" Classes="icon" Command="{Binding $parent[v:MainView].((vm:AppViewModel)DataContext).BackCommand}" AutomationProperties.Name="Back"><c:Icon NameKey="chevron-left" Size="22" /></Button>
+        <Button x:Name="ThreadsButton" DockPanel.Dock="Right" Command="{Binding ShowThreadsCommand}" IsVisible="{Binding IsProject}" Padding="12,0" AutomationProperties.Name="Threads">
+          <StackPanel Orientation="Horizontal" Spacing="8"><c:Icon NameKey="layers" Size="20" /><Border Classes="tag" IsVisible="{Binding WaitingThreads}"><TextBlock Text="{Binding WaitingThreads}" /></Border></StackPanel>
+        </Button>
+        <StackPanel VerticalAlignment="Center" Margin="4,0,8,0"><TextBlock Classes="strong" Text="{Binding Title}" TextTrimming="CharacterEllipsis" /><TextBlock Classes="small muted" Text="{Binding Place}" TextTrimming="CharacterEllipsis" IsVisible="{Binding Place.Length}" /></StackPanel>
+      </DockPanel>
+    </Border>
+
+    <ScrollViewer Grid.Row="1" x:Name="Scroll" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="20,4,20,20">
+        <Button Classes="outline" HorizontalAlignment="Center" Margin="0,12" Command="{Binding EarlierCommand}" Content="Show earlier messages" IsVisible="{Binding HasEarlier}" />
+        <ItemsControl ItemsSource="{Binding Items}" />
+        <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,14,0,0" IsVisible="{Binding IsWorking}"><c:WorkingMark /><TextBlock Classes="muted" Text="{Binding Doing}" TextWrapping="Wrap" /></StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,14,0,0" IsVisible="{Binding IsLoading}"><c:WorkingMark /><TextBlock Classes="muted" Text="Opening on the computer" /></StackPanel>
+        <TextBlock Classes="muted" Margin="0,20" LineHeight="24" TextWrapping="Wrap" Text="Nothing here yet. Write what should happen." IsVisible="{Binding IsEmpty}" />
+        <StackPanel Spacing="4" Margin="0,16" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}"><TextBlock Classes="strong" Text="This could not be opened" /><TextBlock Classes="soft" Text="{Binding Error}" TextWrapping="Wrap" /></StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+    <Button Grid.Row="1" x:Name="ToEnd" Classes="outline toEnd" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,8" IsVisible="False" Click="OnToEnd" Content="Jump to latest" />
+
+    <StackPanel Grid.Row="2" Margin="12,0,12,8" Spacing="8">
+      <v:QuestionView DataContext="{Binding Question}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <Border Classes="note" Padding="14,10" IsVisible="{Binding Computer, Converter={x:Static ObjectConverters.IsNotNull}}"><TextBlock Classes="small" Text="{Binding Computer}" TextWrapping="Wrap" /></Border>
+      <Border Classes="codeBlock" Padding="14,8" IsVisible="{Binding HasQueue}">
+        <ItemsControl ItemsSource="{Binding Queue}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><DockPanel><TextBlock DockPanel.Dock="Left" Classes="small muted" Text="Up next" Margin="0,0,8,0" VerticalAlignment="Center" /><TextBlock Classes="soft" Text="{Binding}" MaxLines="1" TextTrimming="CharacterEllipsis" /></DockPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+      </Border>
+      <Border Classes="composer">
+        <DockPanel Margin="4,2">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
+            <Button x:Name="StopButton" Classes="icon" Command="{Binding StopCommand}" IsVisible="{Binding IsWorking}" AutomationProperties.Name="Stop the agent"><c:Icon NameKey="square" Size="18" /></Button>
+            <Button x:Name="SendButton" Classes="icon primary send" Command="{Binding SendCommand}" AutomationProperties.Name="Send"><c:Icon NameKey="arrow-up" Size="20" /></Button>
+          </StackPanel>
+          <TextBox x:Name="Input" Classes="bare" Text="{Binding Draft}" PlaceholderText="{Binding Hint}" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="150" TextInputOptions.ShowSuggestions="True" TextInputOptions.AutoCapitalization="True" />
+        </DockPanel>
+      </Border>
+    </StackPanel>
+  </Grid>
+</UserControl>

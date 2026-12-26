@@ -4,8 +4,8 @@
   <Application.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
-        <ResourceInclude Source="/Theme/Tokens.axaml" />
-        <ResourceInclude Source="/Theme/Icons.axaml" />
+        <ResourceInclude Source="avares://TauSharp.Ui/Theme/Tokens.axaml" />
+        <ResourceInclude Source="avares://TauSharp.Ui/Theme/Icons.axaml" />
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
   </Application.Resources>
@@ -16,6 +16,7 @@
         <ColorPaletteResources x:Key="Dark" Accent="#F0F0EC" RegionColor="#1A1A19" />
       </FluentTheme.Palettes>
     </FluentTheme>
-    <StyleInclude Source="/Theme/Controls.axaml" />
+    <StyleInclude Source="avares://TauSharp.Ui/Theme/Controls.axaml" />
+    <StyleInclude Source="/Theme/Desktop.axaml" />
   </Application.Styles>
 </Application>
