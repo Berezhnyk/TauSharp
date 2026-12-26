@@ -496,4 +496,19 @@ public class ExtensionTests
         await h.Session.PromptAsync($"/computer model {LocalModel}");
         Assert.Equal((LocalModel, style), (ComputerUseConfig.Load(h.AgentDir).VisionModel, ComputerUseConfig.Load(h.AgentDir).Coordinates));
     }
+
+    [Fact]
+    public void A_curve_is_soft_but_keeps_the_points_and_corners()
+    {
+        (int X, int Y)[] circle = [(200, 100), (171, 171), (100, 200), (29, 171), (0, 100), (29, 29), (100, 0), (171, 29), (200, 100)];
+        var curve = Computer.Curve(circle);
+        Assert.All(circle, p => Assert.Contains(p, curve));
+        Assert.Equal(curve[0], curve[^1]);
+        Assert.All(curve, p => Assert.InRange(Math.Sqrt(Math.Pow(p.X - 100, 2) + Math.Pow(p.Y - 100, 2)), 96, 104));
+        // Between two corners there is a straight line.
+        var ear = Computer.Curve([(0, 100), (50, 0), (50, 0), (100, 100)]);
+        Assert.All(ear, p => Assert.InRange(Math.Abs(p.X - 50) * 2 - p.Y, -2, 2));
+        Assert.Equal([(5, 5)], Computer.Curve([(5, 5)]));
+        Assert.Equal([(5, 5)], Computer.Curve([(5, 5), (5, 5)]));
+    }
 }

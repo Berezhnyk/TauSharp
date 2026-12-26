@@ -107,7 +107,7 @@ public class DesktopTests
         if (!OperatingSystem.IsWindows() || !OnBuildServer) Assert.Skip("Needs the active window, so it only runs on the Windows build server");
         using var dir = new TempDir();
         var script = dir.Write("controls.ps1", """
-            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing, PresentationFramework, WindowsFormsIntegration
             $form = New-Object Windows.Forms.Form
             $form.Text = 'Controls test'; $form.TopMost = $true; $form.StartPosition = 'Manual'; $form.Location = '250,180'; $form.ClientSize = '500,300'
             $check = New-Object Windows.Forms.CheckBox; $check.Text = 'Eraser'; $check.Checked = $true; $check.Location = '20,20'
@@ -117,7 +117,8 @@ public class DesktopTests
             $canvas = New-Object Windows.Forms.Panel; $canvas.AccessibleName = 'Canvas'; $canvas.Location = '240,20'; $canvas.Size = '240,260'
             $frame = New-Object Windows.Forms.Panel; $frame.AccessibleName = 'Frame'; $frame.Location = '20,170'; $frame.Size = '200,120'
             $inner = New-Object Windows.Forms.Button; $inner.Text = 'Inside'; $frame.Controls.Add($inner)
-            $slider = New-Object Windows.Forms.TrackBar; $slider.AccessibleName = 'Size'; $slider.Minimum = 1; $slider.Maximum = 50; $slider.Location = '120,130'; $slider.Width = 110
+            $size = New-Object Windows.Controls.Slider; [Windows.Automation.AutomationProperties]::SetName($size, 'Size'); $size.Minimum = 1; $size.Maximum = 50
+            $slider = New-Object Windows.Forms.Integration.ElementHost; $slider.Child = $size; $slider.Location = '120,130'; $slider.Size = '110,30'
             $form.Controls.AddRange(@($check, $box, $secret, $save, $canvas, $frame, $slider))
             [Windows.Forms.Application]::Run($form)
             """);

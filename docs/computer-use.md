@@ -28,7 +28,7 @@ The frame, label and ring are not in the screenshots that the model gets, and cl
 
 ## Many steps at once
 
-The agent can put many steps into one call: open a program, click, type, press keys, and draw lines along a list of points. On Windows the answer says which controls have changed, such as the selected tool or the value of a slider, and sliders can be set to an exact number. The agent can also look at the result in the same call. That is much faster than one step at a time, because each call waits for the model.
+The agent can put many steps into one call: open a program, click, type, press keys, and draw lines or soft curves along a list of points. On Windows the answer says which controls have changed, such as the selected tool or the value of a slider, and sliders can be set to an exact number. The agent can also look at the result in the same call. That is much faster than one step at a time, because each call waits for the model.
 
 ## Skill for Paint
 

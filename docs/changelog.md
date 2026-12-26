@@ -6,7 +6,9 @@
 - Computer use on Windows: sliders and number fields are set to an exact value, and windows are maximized, in one step
 - Computer use: a look at a finished drawing sends only the canvas, in one request instead of two
 - Computer use: TauSharp tells you when a local vision model writes unusually slowly, which mostly means that it does not run entirely on the graphics card
-- The skill for Paint sets the brush size directly and checks a drawing once instead of after each part
+- Computer use: clicks take about half the time and strokes about a quarter
+- Computer use: the agent draws soft curves from a few points
+- The skill for Paint draws animals, people and plants freehand and fills them, and uses shapes only for things like a ball. It sets the brush size directly and checks a drawing once instead of after each part
 
 ## 0.1.3
 

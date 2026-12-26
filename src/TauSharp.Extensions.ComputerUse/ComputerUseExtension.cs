@@ -303,7 +303,7 @@ public sealed class ComputerUseExtension : IExtension
             Use the user's mouse and keyboard. Give all steps that you are sure of in one call: every call takes many seconds, a step almost none. Each step has an action:
             open: starts the program, file or address in text and brings its window to the front. activate: brings the window with text in its title to the front. maximize: the same, and lets it fill the screen.
             click, double_click, right_click, middle_click, move: at x and y, or target. scroll: direction and amount, over x and y or target if given.
-            drag: from x and y or target to to_x and to_y or to_target. draw: holds the button along path, a list of points; a curve needs a point every few pixels. Put a whole drawing with all its strokes into one call.
+            drag: from x and y or target to to_x and to_y or to_target. draw: holds the button along path, a list of points; with smooth, a few points make a soft curve. Put a whole drawing with all its strokes into one call.
             set: gives the slider or number field named target the number in value, at once and exactly. Do not click or drag a slider.
             type: text, into the focused field. key: a combination in text, such as "enter" or "ctrl+s". wait: seconds.
             x and y are positions as the tool "screen" gave them. target is the exact name of a control, which is found at once, or a description that is then looked for on the screen, which takes longer.
@@ -322,6 +322,7 @@ public sealed class ComputerUseExtension : IExtension
                 ("x", S.Number(), false), ("y", S.Number(), false), ("target", S.String("Instead of x and y, for example \"the Save button in the dialog\""), false),
                 ("to_x", S.Number(), false), ("to_y", S.Number(), false), ("to_target", S.String(), false),
                 ("path", S.Array(S.Array(S.Number()), "For draw: points as [x, y]"), false),
+                ("smooth", S.Boolean("For draw: a soft curve through the points instead of straight lines, so few points are enough. The same point twice in a row is a corner"), false),
                 ("text", S.String("Text to type, keys to press, or what to open or activate"), false), ("hold", S.String("Keys to hold during a click or drag, such as \"ctrl\""), false),
                 ("direction", S.Enum(null, "up", "down", "left", "right"), false), ("amount", S.Integer("Wheel steps, 3 by default"), false), ("value", S.Number("For set"), false),
                 ("seconds", S.Number("1 by default, 30 at most"), false)), "What to do, in this order"), true),
@@ -356,8 +357,11 @@ public sealed class ComputerUseExtension : IExtension
             {
                 CheckAllowed(ComputerUseMode.Control);
                 done.Add(await StepAsync(steps[i], call, context, usage, ct));
-                // Programs need a moment to react, menus and windows most of all.
-                if (steps[i]["action"].Str() is not ("wait" or "move" or "draw") || i == steps.Count - 1) await Task.Delay(i == steps.Count - 1 ? 300 : 100, ct);
+                // Programs need a moment to react, menus and windows most of all. A next step that names its target or draws needs less:
+                // it waits for the target anyway, and a program handles a stroke after the click before it.
+                var next = i < steps.Count - 1 ? steps[i + 1] : null;
+                if (next is null) await Task.Delay(300, ct);
+                else if (steps[i]["action"].Str() is not ("wait" or "move" or "draw")) await Task.Delay(next["target"] is not null || next["action"].Str() is "draw" or "drag" ? 20 : 100, ct);
             }
             catch (Exception e) when (steps.Count > 1 && e is ArgumentException or InvalidOperationException && !ct.IsCancellationRequested)
             {
@@ -478,9 +482,11 @@ public sealed class ComputerUseExtension : IExtension
             var points = (arguments["path"] as JsonArray ?? []).Select(p => p is JsonArray { Count: 2 } xy && xy[0].Num() is { } x && xy[1].Num() is { } y ? machine.ToDesktop(x, y) : throw new ArgumentException("path is a list of points, each [x, y].")).ToList();
             if (points.Count == 0) throw new ArgumentException("draw needs a path.");
             Show(points[0]);
-            _drawn.AddRange(points);
-            await machine.DragAsync(points, Held(), careful: false, ct);
-            return $"Drew a line of {points.Count} points.";
+            var smooth = arguments["smooth"].Bool() == true;
+            var line = smooth ? Computer.Curve(points) : points;
+            _drawn.AddRange(line);
+            await machine.DragAsync(line, Held(), careful: false, ct);
+            return $"Drew a {(smooth ? "curve" : "line")} of {points.Count} points.";
         }
         async Task<string> Scroll()
         {
