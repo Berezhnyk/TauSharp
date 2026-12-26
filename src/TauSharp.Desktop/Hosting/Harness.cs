@@ -143,6 +143,7 @@ internal sealed class Conversation : IConversation
     private readonly List<Action<ExtensionEvent>> _handlers = [];
     private readonly Lock _lock = new();
     private bool _disposed;
+    private int _runs;
 
     public Conversation(AgentRuntime runtime, Action<Conversation> closed)
     {
@@ -174,11 +175,14 @@ internal sealed class Conversation : IConversation
             case CompactionStartEvent: Noticed?.Invoke(NotifyLevel.Info, "Summarizing earlier messages to free up context."); break;
             case CompactionEndEvent { Result: { } r }: Noticed?.Invoke(NotifyLevel.Info, $"Summarized. The context went from {r.TokensBefore:N0} to about {r.EstimatedTokensAfter:N0} tokens."); break;
             case SessionTreeEvent: SessionChanged?.Invoke(); break;
+            case AgentSettledEvent: Interlocked.Increment(ref _runs); break;
         }
         Action<ExtensionEvent>[] all;
         lock (_lock) all = [.. _handlers];
         foreach (var h in all) h(e);
     }
+
+    public int Runs => Volatile.Read(ref _runs);
 
     public IDisposable Subscribe(Action<ExtensionEvent> handler)
     {

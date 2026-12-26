@@ -132,6 +132,9 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
 
     public Task OpenAsync() => _opening ??= OpenCoreAsync();
 
+    /// <summary>The last run whose end was handled.</summary>
+    private int _settled;
+
     private async Task OpenCoreAsync()
     {
         IsOpening = true;
@@ -145,6 +148,8 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
             Conversation.QueueChanged += texts => Receive(() => { Queue.Clear(); foreach (var t in texts) Queue.Add(new(t)); });
             _subscription = Conversation.Subscribe(OnEvent);
             Rebuild();
+            // A message that waited is taken at once, and its answer can be done before anyone listens here.
+            if (!IsRunning) OnSettled(Conversation.Runs);
         }
         catch (Exception e)
         {
@@ -312,7 +317,7 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
         switch (e)
         {
             case AgentStartEvent: Receive(() => IsRunning = true); break;
-            case AgentSettledEvent: Receive(OnSettled); break;
+            case AgentSettledEvent: var run = Conversation!.Runs; Receive(() => OnSettled(run)); break;
             case MessageStartEvent { Message: UserMessage u }: Receive(() => { AddMessage(u, Items); NameFrom(u); }); break;
             case MessageStartEvent { Message: AssistantMessage }: Receive(() => { _blocks.Clear(); }); break;
             case MessageStartEvent { Message: not (ToolResultMessage or SystemMessage) } m: Receive(() => AddMessage(m.Message, Items)); break;
@@ -357,9 +362,11 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
         Saved?.Invoke();
     }
 
-    private void OnSettled()
+    private void OnSettled(int run)
     {
         IsRunning = false;
+        if (run <= _settled) return;
+        _settled = run;
         foreach (var t in Items.OfType<ThinkingItem>()) t.IsRunning = false;
         RefreshStatus();
         Saved?.Invoke();
