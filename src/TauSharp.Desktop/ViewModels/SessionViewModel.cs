@@ -79,6 +79,9 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
     public string? File { get; private set; }
     public bool IsNew => Items.Count == 0 && OlderCount == 0 && !(IsOpening && File is not null);
 
+    /// <summary>A message for it is on its way, so another new session must not use this one.</summary>
+    internal bool IsTaken { get; set; }
+
     [ObservableProperty] public partial string Title { get; set; }
     public ObservableCollection<TranscriptItem> Items { get; } = [];
     public ObservableCollection<ChangedFile> Changes { get; } = [];

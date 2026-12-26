@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:TauSharp.Mobile.ViewModels" xmlns:v="using:TauSharp.Mobile.Views" xmlns:c="using:TauSharp.Ui"
+             x:Class="TauSharp.Mobile.Views.AllView" x:DataType="vm:AppViewModel">
+  <Grid RowDefinitions="Auto,*">
+    <Border Classes="bar">
+      <DockPanel Height="54" Margin="4,0">
+        <Button DockPanel.Dock="Left" Classes="icon" Command="{Binding BackCommand}" AutomationProperties.Name="Back"><c:Icon NameKey="chevron-left" Size="22" /></Button>
+        <TextBlock Classes="strong" Text="{Binding ComputerName, StringFormat='Everything on {0}'}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="4,0,16,0" />
+      </DockPanel>
+    </Border>
+    <ScrollViewer Grid.Row="1">
+      <ItemsControl ItemsSource="{Binding Home.Sections}" Margin="0,4,0,32">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:SectionViewModel">
+            <StackPanel Margin="0,12,0,0">
+              <DockPanel Margin="20,0,8,0" MinHeight="44">
+                <Button DockPanel.Dock="Right" Classes="icon" Command="{Binding New}" IsVisible="{Binding CanStart}" AutomationProperties.Name="{Binding NewLabel}"><c:Icon NameKey="plus" Size="20" /></Button>
+                <TextBlock Classes="small muted strong" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              </DockPanel>
+              <TextBlock Classes="muted" Margin="20,4,20,8" Text="{Binding Empty}" TextWrapping="Wrap" IsVisible="{Binding ShowsEmpty}" />
+              <ItemsControl ItemsSource="{Binding Rows}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:RowViewModel"><v:RowView /></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

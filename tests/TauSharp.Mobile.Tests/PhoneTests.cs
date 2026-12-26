@@ -48,6 +48,9 @@ public sealed class Pair : IAsyncDisposable
     public ConversationViewModel Open => Phone.Conversation;
     public string? Saved => _platform.Secret;
 
+    /// <summary>What the model was asked with.</summary>
+    public (string Model, ThinkingLevel Effort)? Used => Desk.AllRows.Select(r => r.Open?.Conversation?.Session).FirstOrDefault(s => s?.Model is not null) is { } s ? (s.Model!.Id, s.ThinkingLevel) : null;
+
     public Pair(bool dark = false, Action<Pair>? prepare = null)
     {
         Cwd = Directory.CreateDirectory(Path.Combine(Root, "shop")).FullName;
@@ -60,7 +63,8 @@ public sealed class Pair : IAsyncDisposable
             services.Models.Register("faux", new JsonObject
             {
                 ["name"] = "Faux", ["baseUrl"] = "http://faux", ["api"] = FauxApi.ApiId, ["apiKey"] = "faux-key",
-                ["models"] = new JsonArray(new JsonObject { ["id"] = "faux-1", ["name"] = "Faux Large", ["reasoning"] = true, ["contextWindow"] = 200_000, ["maxTokens"] = 8192, ["input"] = new JsonArray("text", "image") }),
+                ["models"] = new JsonArray(new JsonObject { ["id"] = "faux-1", ["name"] = "Faux Large", ["reasoning"] = true, ["contextWindow"] = 200_000, ["maxTokens"] = 8192, ["input"] = new JsonArray("text", "image") },
+                    new JsonObject { ["id"] = "faux-2", ["name"] = "Faux Small", ["reasoning"] = false, ["contextWindow"] = 64_000, ["maxTokens"] = 8192, ["input"] = new JsonArray("text") }),
             });
         });
         Harness.SetSetting("defaultProvider", "faux");
@@ -83,7 +87,7 @@ public sealed class Pair : IAsyncDisposable
         Phone.OpenLink(Desk.Phones.NewLink(["127.0.0.1"])!.ToString());
         Assert.Equal(Page.Confirm, Phone.Page);
         Tap("Connect");
-        await Until(() => Phone is { Page: Page.Home, IsOnline: true, Home.IsLoading: false }, "the phone to connect");
+        await Until(() => Phone is { Page: Page.Home, IsOnline: true, Home.IsLoading: false, Home.ModelName: not null }, "the phone to connect");
     }
 
     /// <summary>The app was closed and starts again.</summary>
@@ -109,7 +113,7 @@ public sealed class Pair : IAsyncDisposable
     public IEnumerable<string> Texts() => Window.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text ?? t.Inlines?.Text ?? "").Where(t => t.Length > 0);
     public T Find<T>(string name) where T : Control => Window.GetVisualDescendants().OfType<T>().First(c => c.Name == name && c.IsEffectivelyVisible);
 
-    private Button Button(string text) => Window.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.IsEffectivelyVisible && (Avalonia.Automation.AutomationProperties.GetName(b) == text || b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == text)))
+    private Button Button(string text) => Window.GetVisualDescendants().OfType<Button>().LastOrDefault(b => b.IsEffectivelyVisible && (Avalonia.Automation.AutomationProperties.GetName(b) == text || b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == text)))
         ?? throw new Xunit.Sdk.XunitException($"No button {text}. Texts: {string.Join(" | ", Texts())}");
 
     /// <summary>A finger on the middle of a button, so that anything in front of it or too small fails.</summary>
@@ -182,15 +186,20 @@ public sealed class PhoneTests
         await p.Until(() => p.Phone.Home.Sections.Any(s => s.Title == "shop"), "the folder");
         await p.ShotAsync($"home-{name}");
 
-        // A new session starts in the folder. The computer's window stays where it is.
+        // The app opens where the user writes. A new session starts in the chosen folder. The computer's window stays where it is.
         var shown = p.Desk.Session;
-        p.Phone.Home.Sections.Single(s => s.Title == "shop").New!.Execute(null);
-        await p.Until(() => p.Open is { IsLoading: false, IsEmpty: true }, "the new session");
-        Assert.Same(shown, p.Desk.Session);
-        await p.ShotAsync($"new-{name}");
+        p.Tap("Choose a folder");
+        await p.ShotAsync($"places-{name}");
+        p.Tap("shop");
+        Assert.Equal("What should happen in shop?", p.Phone.Home.Heading);
         Script(p);
-        p.Write("Receipts and the cart differ by a cent. Find out why and fix it.");
-        Assert.Equal("", p.Open.Draft);
+        p.Find<TextBox>("Input").Text = "Receipts and the cart differ by a cent. Find out why and fix it.";
+        await p.ShotAsync($"write-{name}");
+        p.Tap("Send");
+        Assert.Equal(Page.Conversation, p.Phone.Page);
+        Assert.Equal(("", ""), (p.Open.Draft, p.Phone.Home.Draft));
+        await p.ShotAsync($"new-{name}");
+        Assert.Same(shown, p.Desk.Session);
         await p.Until(() => p.Open is { IsWorking: false } && p.Open.Items.OfType<TextItem>().Any(t => t.Text.EndsWith("1.02 |")), "the answer");
         Assert.Equal(["Receipts and the cart differ by a cent. Find out why and fix it."], p.Open.Items.OfType<YouItem>().Select(y => y.Text));
         await p.ShotAsync($"session-{name}");
@@ -205,8 +214,17 @@ public sealed class PhoneTests
 
         p.Tap("Back");
         Assert.Equal(Page.Home, p.Phone.Page);
-        await p.Until(() => p.Phone.Home.Sections.Single(s => s.Title == "shop").Rows.Any(r => r.Title.StartsWith("Receipts")), "the session in the list");
+        await p.Until(() => p.Phone.Home.Recent.Any(r => r.Title.StartsWith("Receipts")), "the session in the list");
         await p.ShotAsync($"home-session-{name}");
+        p.Tap("See all");
+        await p.ShotAsync($"all-{name}");
+        p.Tap("Receipts and the cart differ by a cent. Find out why and fix it.");
+        await p.Until(() => p.Open.Items.Count > 3, "the session again");
+        p.Tap("Back");
+        Assert.Equal(Page.All, p.Phone.Page);
+        p.Tap("New in shop");
+        Assert.Equal((Page.Home, "shop"), (p.Phone.Page, p.Phone.Home.PlaceName));
+        await p.Until(() => p.Find<TextBox>("Input").IsFocused, "the message box to take the keyboard");
         p.Tap("This computer");
         await p.ShotAsync($"computer-{name}");
         p.Tap("Disconnect this phone");
@@ -223,7 +241,7 @@ public sealed class PhoneTests
         var session = (await p.Desk.NewSessionAsync(p.Cwd))!;
         await p.Until(() => !session.IsOpening, "the session");
         var pick = session.UI.SelectAsync("Which database should the tests use?", ["SQLite in memory", "PostgreSQL in a container, which takes a minute to start but behaves like production", "Skip these tests"]);
-        await p.Until(() => p.Phone.Home.Sections.SelectMany(s => s.Rows).Any(r => r.NeedsYou), "the mark in the list");
+        await p.Until(() => p.Phone.Home.Recent is [{ NeedsYou: true }, ..], "the mark in the list");
         p.Tap("Asks you");
         await p.Until(() => p.Open.Question is not null, "the question");
         await p.ShotAsync($"question-{(dark ? "dark" : "light")}");
@@ -253,8 +271,6 @@ public sealed class PhoneTests
     {
         await using var p = new Pair();
         await p.ConnectAsync();
-        p.Phone.Home.Sections[0].New!.Execute(null);
-        await p.Until(() => p.Open.IsEmpty, "the conversation");
         p.Model.DeltaDelay = TimeSpan.FromMilliseconds(60);
         p.Model.Reply(string.Join(' ', Enumerable.Range(1, 400).Select(i => $"word{i}")));
         p.Write("Count.");
@@ -315,8 +331,6 @@ public sealed class PhoneTests
     {
         await using var p = new Pair();
         await p.ConnectAsync();
-        p.Phone.Home.Sections[0].New!.Execute(null);
-        await p.Until(() => p.Open.IsEmpty, "the conversation");
         p.Model.Reply("Hello.");
         p.Write("Hi");
         await p.Until(() => p.Open is { IsWorking: false } && p.Open.Items.Count == 2, "the answer");
@@ -368,6 +382,7 @@ public sealed class PhoneTests
         for (var i = 0; i < 6; i++) p.Model.Reply("Noted.");
         await p.ConnectAsync();
         await p.ShotAsync($"projects-{name}");
+        p.Tap("See all");
         p.Tap("Checkout rewrite");
         await p.Until(() => p.Open is { IsLoading: false, IsProject: true, WaitingThreads: 1 }, "the project");
         await p.ShotAsync($"project-{name}");
@@ -380,6 +395,108 @@ public sealed class PhoneTests
         await p.Until(() => p.Harness.Projects.List().Single().TryGetThread(1)!.Decisions.Count == 0, "the answer to arrive");
         await p.Until(() => p.Open.Thread is { Question: null }, "the question to go");
         p.Tap("Back"); p.Tap("Back"); p.Tap("Back");
+        Assert.Equal(Page.All, p.Phone.Page);
+        p.Tap("Back");
         Assert.Equal(Page.Home, p.Phone.Page);
+    });
+
+    [Theory, InlineData(false), InlineData(true)]
+    public Task The_model_and_its_effort_are_chosen_as_on_the_computer(bool dark) => TestApp.Run(async () =>
+    {
+        var name = dark ? "dark" : "light";
+        await using var p = new Pair(dark);
+        await p.ConnectAsync();
+        Assert.Equal(("Faux Large", "Medium"), (p.Phone.Home.ModelName, p.Phone.Home.EffortName));
+        p.Tap("Choose a model");
+        await p.ShotAsync($"models-{name}");
+        p.Tap("Faux Small");
+        // It can't think, so there is no effort to choose.
+        Assert.Equal(("Faux Small", null), (p.Phone.Home.ModelName, p.Phone.Home.EffortName));
+        p.Tap("Choose a model");
+        p.Tap("Close");
+        Assert.Null(p.Phone.Sheet);
+        p.Tap("Choose a model");
+        p.Tap("Faux Large");
+        p.Tap("Choose the effort");
+        await p.ShotAsync($"efforts-{name}");
+        p.Tap("High");
+        Assert.Equal("High", p.Phone.Home.EffortName);
+        p.Model.Reply("Hello.");
+        p.Write("Hi");
+        Assert.Equal("High", p.Open.EffortName);
+        await p.Until(() => p.Open is { IsWorking: false } && p.Open.Items.Count == 2, "the answer");
+        Assert.Equal(("faux-1", ThinkingLevel.High), p.Used);
+        // The next conversation starts with the computer's defaults, which did not change.
+        Assert.Equal("Medium", p.Phone.Home.EffortName);
+        Assert.Null(p.Harness.GetSetting("defaultThinkingLevel"));
+
+        p.Tap("Choose the effort");
+        p.Tap("Low");
+        await p.Until(() => p.Open.EffortName == "Low", "the computer to say so");
+        p.Tap("Choose a model");
+        p.Tap("Faux Small");
+        await p.Until(() => p.Open is { ModelName: "Faux Small", EffortName: null }, "the other model");
+        Assert.Equal(("faux-2", ThinkingLevel.Off), p.Used);
+
+        // Changed on the computer, it shows here as well.
+        var session = p.Desk.AllRows.Single(r => r.Open is not null).Open!;
+        await session.SetModelAsync(p.Harness.Models.Available.Single(m => m.Id == "faux-1"));
+        await p.Until(() => p.Open.ModelName == "Faux Large", "the computer's choice");
+        p.Desk.Settings.MakeDefault(p.Harness.Models.Available.Single(m => m.Id == "faux-2"));
+        await p.Until(() => p.Phone.Home.ModelName == "Faux Small", "the new default");
+    });
+
+    [Fact]
+    public Task Many_models_can_be_searched() => TestApp.Run(async () =>
+    {
+        await using var p = new Pair(prepare: p => p.Harness.Models.Register("many", new JsonObject
+        {
+            ["name"] = "Many", ["baseUrl"] = "http://faux", ["api"] = FauxApi.ApiId, ["apiKey"] = "faux-key",
+            ["models"] = new JsonArray([.. Enumerable.Range(1, 300).Select(i => new JsonObject { ["id"] = $"m{i}", ["name"] = $"Model number {i}", ["contextWindow"] = 1000, ["maxTokens"] = 100, ["input"] = new JsonArray("text") })]),
+        }));
+        await p.ConnectAsync();
+        p.Tap("Choose a model");
+        await p.ShotAsync("search");
+        Assert.InRange(p.Window.GetVisualDescendants().OfType<Button>().Count(b => b.DataContext is SheetRow), 3, 60);
+        p.Find<TextBox>("Search").Text = "many 299";
+        p.Tap("Model number 299");
+        Assert.Equal("Model number 299", p.Phone.Home.ModelName);
+    });
+
+    [Fact]
+    public Task A_message_reaches_the_computer_when_the_phone_leaves_at_once() => TestApp.Run(async () =>
+    {
+        await using var p = new Pair();
+        await p.ConnectAsync();
+        p.Model.Reply("One.");
+        p.Model.Reply("Two.");
+        p.Write("First");
+        p.Tap("Back");
+        p.Write("Second");
+        p.Tap("Back");
+        // Two conversations, although the first one was still opening when the second one began.
+        await p.Until(() => p.Phone.Home.Recent.Select(r => r.Title).Order().SequenceEqual(["First", "Second"]), "both conversations");
+        // Offline, the text stays in the box.
+        await p.Desk.Phones.SetAsync(false);
+        await p.Until(() => p.Phone.ShowOffline, "the phone to notice");
+        p.Write("Third");
+        Assert.Equal((Page.Home, "Third"), (p.Phone.Page, p.Phone.Home.Draft));
+    });
+
+    [Theory, InlineData(false), InlineData(true)]
+    public Task What_needs_the_user_comes_first(bool dark) => TestApp.Run(async () =>
+    {
+        await using var p = new Pair(dark);
+        await p.ConnectAsync();
+        static Row Talk(string title, string when, long at, RowKind kind = RowKind.Session, bool works = false, bool asks = false, bool isNew = false) => new(title, kind, title, when, works, asks, isNew, 0, at);
+        // The computer sends its next overview only when something changes there.
+        p.Phone.Home.Show(new([new("p", RowKind.Project, "Checkout rewrite", "", false, false, false, 2), new("q", RowKind.Project, "Website", "", false, false, false, 0)],
+            new(null, "Conversations", [Talk("Compare three standing desks", "2 h", 700, RowKind.Conversation), Talk("New conversation", "", 0, RowKind.Conversation)]),
+            [new("a", "shop", [Talk("Round receipts per line", "now", 900, works: true), Talk("Speed up the product search", "5 h", 500, isNew: true), Talk("Move the logs", "1 d", 300)]),
+             new("b", "website", [Talk("Update the price page", "3 h", 600), Talk("Fix the footer links", "2 d", 200)])], true));
+        Assert.Equal(["Checkout rewrite", "Round receipts per line", "Speed up the product search", "Compare three standing desks", "Update the price page"], p.Phone.Home.Recent.Select(r => r.Title));
+        await p.ShotAsync($"recent-{(dark ? "dark" : "light")}");
+        p.Tap("See all");
+        await p.ShotAsync($"everything-{(dark ? "dark" : "light")}");
     });
 }

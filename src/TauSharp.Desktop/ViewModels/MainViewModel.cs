@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using TauSharp.Ai;
 using TauSharp.CodingAgent;
 using TauSharp.Desktop.Hosting;
+using TauSharp.Remote;
 
 namespace TauSharp.Desktop.ViewModels;
 
@@ -284,7 +285,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         if (cwd == Conversations.Path) Directory.CreateDirectory(cwd);
         else State.Remember(cwd);
         // One empty session per folder is enough.
-        var s = _open.FirstOrDefault(o => o.Cwd == cwd && o.IsNew && !_sides.ContainsKey(o)) ?? Add(cwd, null, cwd == Conversations.Path ? "New conversation" : "New session");
+        var s = _open.FirstOrDefault(o => o.Cwd == cwd && o is { IsNew: true, IsTaken: false } && !_sides.ContainsKey(o)) ?? Add(cwd, null, cwd == Conversations.Path ? "New conversation" : "New session");
         if (show) Show(s);
         _ = LoadAsync();
         var opening = s.OpenAsync();
@@ -512,9 +513,22 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     ]);
 
     private IEnumerable<PaletteItem> ModelItems(IEnumerable<Model> models, Model? current, Model? standard, Func<Model, Task> pick) =>
-        models.OrderBy(m => m.Key != current?.Key).ThenBy(m => m.Provider).ThenBy(m => m.Rank ?? 0).ThenBy(m => m.Name)
+        ModelOrder(models).OrderBy(m => m.Key != current?.Key)
             .Select(m => new PaletteItem(Settings.Label(m), $"{_harness.Models.ProviderName(m.Provider)}, {SessionViewModel.Tokens(m.ContextWindow)} context{(m.Label is { } l ? ", " + l : "")}{(m.Key == standard?.Key ? ", default" : "")}",
                 m.Key == current?.Key ? "check" : "cpu", "Models", () => pick(m)));
+
+    /// <summary>The same models in the same words, for a phone. Reads the settings file, so call it off the UI thread.</summary>
+    internal ModelList ModelsForPhones()
+    {
+        var own = _harness.GetSetting("modelThinkingLevels");
+        var usual = ThinkingLevels.TryParse(_harness.GetSetting("defaultThinkingLevel").Str(), out var set) ? set : ThinkingLevel.Medium;
+        return new([.. ModelOrder(_harness.Models.Available).Select(m => new ModelOption(m.Key, Settings.Label(m), _harness.Models.ProviderName(m.Provider),
+            $"{SessionViewModel.Tokens(m.ContextWindow)} context{(m.Label is { } l ? ", " + l : "")}", [.. m.SupportedThinkingLevels.Select(t => t.Wire())],
+            m.Clamp(ThinkingLevels.TryParse(own.Get(m.Key).Str(), out var level) ? level : usual).Wire()))], Settings.DefaultModel?.Key);
+    }
+
+    internal Model? FindModel(string key) => _harness.Models.Available.FirstOrDefault(m => m.Key == key);
+    private static IOrderedEnumerable<Model> ModelOrder(IEnumerable<Model> models) => models.OrderBy(m => m.Provider).ThenBy(m => m.Rank ?? 0).ThenBy(m => m.Name);
 
     [RelayCommand]
     private void OpenHistory(bool fork)

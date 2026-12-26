@@ -1,45 +1,28 @@
-<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:TauSharp.Mobile.ViewModels" xmlns:c="using:TauSharp.Ui"
-             x:Class="TauSharp.Mobile.Views.HomeView" x:DataType="vm:AppViewModel">
-  <ScrollViewer x:Name="Scroll">
-    <StackPanel Margin="0,8,0,32">
-      <Button Classes="line" Command="{Binding ShowComputerCommand}" AutomationProperties.Name="This computer">
-        <DockPanel><c:Icon DockPanel.Dock="Right" Classes="muted" NameKey="settings" Size="20" /><TextBlock Classes="title" Text="{Binding ComputerName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" /></DockPanel>
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:TauSharp.Mobile.ViewModels" xmlns:v="using:TauSharp.Mobile.Views" xmlns:c="using:TauSharp.Ui"
+             x:Class="TauSharp.Mobile.Views.HomeView" x:DataType="vm:HomeViewModel">
+  <Grid RowDefinitions="Auto,*,Auto">
+    <Button Classes="line" HorizontalAlignment="Left" Command="{Binding $parent[v:MainView].((vm:AppViewModel)DataContext).ShowComputerCommand}" AutomationProperties.Name="This computer">
+      <StackPanel Orientation="Horizontal" Spacing="8"><c:Icon Classes="muted" NameKey="monitor" Size="18" /><TextBlock Classes="soft" Text="{Binding $parent[v:MainView].((vm:AppViewModel)DataContext).ComputerName}" MaxWidth="280" TextTrimming="CharacterEllipsis" /></StackPanel>
+    </Button>
+
+    <ScrollViewer Grid.Row="1" x:Name="Scroll">
+      <StackPanel Margin="0,16,0,16">
+        <TextBlock Classes="title" Margin="20,0,40,0" Text="{Binding Heading}" TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" Spacing="10" Margin="20,24" IsVisible="{Binding IsLoading}"><c:WorkingMark /><TextBlock Classes="muted" Text="Connecting" /></StackPanel>
+        <Border Classes="note" Margin="20,24,20,0" Padding="14,12" IsVisible="{Binding NeedsProvider}"><TextBlock Text="Connect a provider in TauSharp on the computer first. Then you can start conversations here." TextWrapping="Wrap" LineHeight="22" /></Border>
+        <DockPanel Margin="20,20,4,0" IsVisible="{Binding !IsLoading}">
+          <Button DockPanel.Dock="Right" Command="{Binding $parent[v:MainView].((vm:AppViewModel)DataContext).ShowAllCommand}"><TextBlock Classes="small" Text="See all" /></Button>
+          <TextBlock Classes="small muted strong" Text="Recent" VerticalAlignment="Center" IsVisible="{Binding HasRecent}" />
+        </DockPanel>
+        <ItemsControl ItemsSource="{Binding Recent}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:RowViewModel"><v:RowView /></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+
+    <StackPanel Grid.Row="2" Margin="12,0,12,8">
+      <Button Classes="pick" HorizontalAlignment="Left" Command="{Binding ChoosePlaceCommand}" IsVisible="{Binding CanChoosePlace}" AutomationProperties.Name="Choose a folder">
+        <StackPanel Orientation="Horizontal" Spacing="6"><c:Icon Classes="muted" NameKey="{Binding PlaceIcon}" Size="16" /><TextBlock Classes="small" Text="{Binding PlaceName}" MaxWidth="260" TextTrimming="CharacterEllipsis" /><c:Icon Classes="muted" NameKey="chevron-down" Size="14" /></StackPanel>
       </Button>
-      <StackPanel Orientation="Horizontal" Spacing="10" Margin="20,20" IsVisible="{Binding Home.IsLoading}"><c:WorkingMark /><TextBlock Classes="muted" Text="Connecting" /></StackPanel>
-      <Border Classes="note" Margin="20,8" Padding="14,12" IsVisible="{Binding Home.NeedsProvider}"><TextBlock Text="Connect a provider in TauSharp on the computer first. Then you can start conversations here." TextWrapping="Wrap" LineHeight="22" /></Border>
-      <ItemsControl ItemsSource="{Binding Home.Sections}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:SectionViewModel">
-            <StackPanel Margin="0,14,0,0">
-              <DockPanel Margin="20,0,8,0" MinHeight="44">
-                <Button DockPanel.Dock="Right" Classes="icon" Command="{Binding New}" IsVisible="{Binding CanStart}" AutomationProperties.Name="{Binding NewLabel}"><c:Icon NameKey="plus" Size="20" /></Button>
-                <TextBlock Classes="small muted strong" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-              </DockPanel>
-              <TextBlock Classes="muted" Margin="20,4,20,8" Text="{Binding Empty}" TextWrapping="Wrap" IsVisible="{Binding ShowsEmpty}" />
-              <ItemsControl ItemsSource="{Binding Rows}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:RowViewModel">
-                    <Button Classes="line" Command="{Binding Open}">
-                      <DockPanel Margin="0,8">
-                        <Panel DockPanel.Dock="Right" Margin="14,0,0,0" VerticalAlignment="Center">
-                          <c:WorkingMark IsVisible="{Binding IsWorking}" />
-                          <Border Classes="tag" IsVisible="{Binding NeedsYou}"><TextBlock Text="{Binding Asks}" /></Border>
-                          <Border Classes="unread" IsVisible="{Binding IsUnread}" />
-                          <c:Icon Classes="muted" NameKey="chevron-right" IsVisible="{Binding IsQuiet}" />
-                        </Panel>
-                        <StackPanel VerticalAlignment="Center" Spacing="1">
-                          <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontWeight="Medium" />
-                          <TextBlock Classes="small muted" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasDetail}" />
-                        </StackPanel>
-                      </DockPanel>
-                    </Button>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </StackPanel>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
+      <v:ComposerView x:Name="Composer" />
     </StackPanel>
-  </ScrollViewer>
+  </Grid>
 </UserControl>

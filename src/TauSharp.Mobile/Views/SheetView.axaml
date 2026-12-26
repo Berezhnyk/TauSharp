@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:TauSharp.Mobile.ViewModels" xmlns:v="using:TauSharp.Mobile.Views" xmlns:c="using:TauSharp.Ui"
+             x:Class="TauSharp.Mobile.Views.SheetView" x:DataType="vm:SheetViewModel">
+  <UserControl.DataTemplates>
+    <DataTemplate x:DataType="vm:SheetHeading"><TextBlock Classes="small muted strong" Text="{Binding Text}" TextTrimming="CharacterEllipsis" Margin="20,16,20,4" /></DataTemplate>
+    <DataTemplate x:DataType="vm:SheetRow">
+      <Button Classes="line" Command="{Binding Pick}">
+        <DockPanel Margin="0,6">
+          <c:Icon DockPanel.Dock="Right" NameKey="check" Size="20" Margin="12,0,0,0" IsVisible="{Binding IsCurrent}" />
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Classes.strong="{Binding IsCurrent}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes="small muted" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+        </DockPanel>
+      </Button>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <Panel>
+    <Border Background="{DynamicResource Scrim}" PointerReleased="OnOutside" />
+    <Border x:Name="Card" Classes="sheet bottom" VerticalAlignment="Bottom" MaxHeight="620" Margin="0,40,0,0" Padding="0,8">
+      <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+        <DockPanel Margin="20,0,8,0">
+          <Button DockPanel.Dock="Right" Classes="icon" Command="{Binding CloseCommand}" AutomationProperties.Name="Close"><c:Icon NameKey="x" Size="20" /></Button>
+          <TextBlock Classes="heading" Text="{Binding Title}" VerticalAlignment="Center" />
+        </DockPanel>
+        <TextBlock Grid.Row="1" Classes="small muted" Margin="20,0,20,8" Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBox Grid.Row="2" x:Name="Search" Margin="20,4,20,4" Text="{Binding Query}" PlaceholderText="Search" IsVisible="{Binding HasSearch}" />
+        <ScrollViewer Grid.Row="3" x:Name="Rows"><ItemsControl ItemsSource="{Binding Rows}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl></ScrollViewer>
+        <TextBlock Grid.Row="4" Classes="muted" Margin="20,12,20,20" Text="Nothing found" IsVisible="{Binding IsEmpty}" />
+      </Grid>
+    </Border>
+  </Panel>
+</UserControl>

@@ -115,7 +115,7 @@ public sealed record ThreadRowViewModel(ThreadLine Line, IRelayCommand Open)
 public sealed record ThreadSectionViewModel(string Title, IReadOnlyList<ThreadRowViewModel> Threads);
 
 /// <summary>The open conversation, as the computer describes it.</summary>
-public sealed partial class ConversationViewModel(AppViewModel app) : ObservableObject
+public sealed partial class ConversationViewModel(AppViewModel app) : ComposerViewModel(app)
 {
     private ConversationState? _state;
     private readonly Dictionary<int, ItemViewModel> _byId = [];
@@ -129,7 +129,6 @@ public sealed partial class ConversationViewModel(AppViewModel app) : Observable
     [ObservableProperty] public partial string Title { get; private set; } = "";
     [ObservableProperty] public partial string Place { get; private set; } = "";
     [ObservableProperty] public partial bool IsLoading { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Hint))] public partial bool IsWorking { get; private set; }
     [ObservableProperty] public partial string Doing { get; private set; } = "Working";
     [ObservableProperty] public partial bool HasEarlier { get; private set; }
     [ObservableProperty] public partial bool IsEmpty { get; private set; }
@@ -140,8 +139,11 @@ public sealed partial class ConversationViewModel(AppViewModel app) : Observable
     [ObservableProperty] public partial bool IsProject { get; private set; }
     [ObservableProperty] public partial int WaitingThreads { get; private set; }
     [ObservableProperty] public partial bool HasThreads { get; private set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SendCommand), nameof(SendLaterCommand))] public partial string Draft { get; set; } = "";
-    public string Hint => IsWorking ? "Add something" : "Message";
+    /// <summary>The first message of a new conversation, until the computer shows it.</summary>
+    [ObservableProperty] public partial string? First { get; private set; }
+    /// <summary>The first message, while an older computer opens the session. Newer ones keep it themselves.</summary>
+    private string? _held;
+    public override string Hint => IsWorking ? "Add something" : "Message";
     /// <summary>All items are new, so the view goes to the end.</summary>
     public event Action? Opened;
 
@@ -151,13 +153,26 @@ public sealed partial class ConversationViewModel(AppViewModel app) : Observable
         (View, Id, Title, IsLoading) = (view, id, title, true);
     }
 
+    /// <summary>A new conversation that starts with a text. Returns what asks the computer for it.</summary>
+    public StartNew BeginNew(int view, string? folder, string text, string? model, string? effort)
+    {
+        Begin(view, "", folder is null ? "New conversation" : "New session");
+        First = text;
+        ShowChoice(model, effort);
+        if (App.Models is null) { _held = text; return new(view, folder); }
+        var start = new StartNew(view, folder, model, effort, text, _unheard.Next);
+        _unheard.Add(text);
+        return start;
+    }
+
     /// <summary>The connection is back. What is on the screen stays until the computer sends it anew.</summary>
     public int Reopen(int view) => View = view;
 
     public void Clear()
     {
         (View, Id, Title, Place, IsLoading, IsWorking, HasEarlier, IsEmpty, HasQueue, Error, Computer, Question, IsProject, WaitingThreads, HasThreads, Draft) = (0, "", "", "", false, false, false, false, false, null, null, null, false, 0, false, "");
-        (_state, Thread) = (null, null);
+        (_state, Thread, First, _held) = (null, null, null, null);
+        ModelsChanged();
         _unheard.Take();
         Items.Clear(); _byId.Clear(); Queue.Clear(); Threads.Clear();
     }
@@ -171,7 +186,7 @@ public sealed partial class ConversationViewModel(AppViewModel app) : Observable
             case MoreText m when m.View == View: _byId.GetValueOrDefault(m.Item)?.Append(m.Text); break;
             case Details d when d.View == View: (_byId.GetValueOrDefault(d.Item) as StepItem)?.Show(d); break;
             case Heard h: _unheard.Remove(h.Number); Thread?.Heard(h.Number); break;
-            case Returned r when r.View == View: Draft = Unheard.Join(r.Text, Draft); break;
+            case Returned r when r.View == View: First = null; Draft = Unheard.Join(r.Text, Draft); ModelsChanged(); break;
             case ThreadView t when t.View == View && t.Id == Thread?.Id: Thread.Show(t); break;
         }
     }
@@ -180,10 +195,11 @@ public sealed partial class ConversationViewModel(AppViewModel app) : Observable
     {
         _state = s;
         if (s.Id.Length > 0) Id = s.Id;
-        (Title, Place) = (s.Title, s.Place.Length > 0 ? $"{s.Place}, {s.Model}" : s.Model);
+        (Title, Place) = (s.Title, App.Models is not null ? s.Place : s.Place.Length > 0 ? $"{s.Place}, {s.Model}" : s.Model);
+        ModelsChanged();
         (IsWorking, Doing, HasEarlier, Error, Computer) = (s.IsWorking, s.Doing is { Length: > 0 } d ? d : "Working", s.HasEarlier, s.Error, s.Computer);
         IsLoading = s.IsOpening;
-        if (s.Question?.Id != Question?.Id) Question = s.Question is { } q ? new(q, app.Send) : null;
+        if (s.Question?.Id != Question?.Id) Question = s.Question is { } q ? new(q, App.Send) : null;
         if (!Queue.SequenceEqual(s.Queue)) { Queue.Clear(); foreach (var t in s.Queue) Queue.Add(t); }
         HasQueue = Queue.Count > 0;
         IsProject = s.Threads is not null;
@@ -193,10 +209,18 @@ public sealed partial class ConversationViewModel(AppViewModel app) : Observable
         if (!Threads.SelectMany(x => x.Threads).Select(t => t.Line).SequenceEqual(sections.SelectMany(x => x.Threads)))
         {
             Threads.Clear();
-            foreach (var x in sections) Threads.Add(new(x.Title, [.. x.Threads.Select(t => new ThreadRowViewModel(t, new RelayCommand(() => app.ShowThread(t.Id))))]));
+            foreach (var x in sections) Threads.Add(new(x.Title, [.. x.Threads.Select(t => new ThreadRowViewModel(t, new RelayCommand(() => App.ShowThread(t.Id))))]));
         }
         SetEmpty();
+        if (_held is { } text && !s.IsOpening)
+        {
+            _held = null;
+            if (s.Error is null) SayText(text, false); else (First, Draft) = (null, Unheard.Join(text, Draft));
+        }
     }
+
+    /// <summary>A new session starts with the computer's default for a moment, before it gets what the user chose. That moment does not show.</summary>
+    public void ModelsChanged() { if (First is null) ShowChoice(_state?.ModelId, _state?.Effort, _state is { IsOpening: false } s ? s.Model : null); }
 
     private void Show(Items items)
     {
@@ -206,6 +230,7 @@ public sealed partial class ConversationViewModel(AppViewModel app) : Observable
         else foreach (var i in items.List)
             if (_byId.TryGetValue(i.Id, out var known)) known.Update(i);
             else Items.Add(_byId[i.Id] = New(i));
+        if (First is not null && Items.Any(i => i is YouItem)) { First = null; ModelsChanged(); }
         SetEmpty();
         if (first || opened) Opened?.Invoke();
     }
@@ -228,37 +253,47 @@ public sealed partial class ConversationViewModel(AppViewModel app) : Observable
         ItemKind.You => new YouItem(i),
         ItemKind.Text => new TextItem(i),
         ItemKind.Notice => new NoticeItem(i),
-        _ => new StepItem(i, id => app.Send(new GetDetails(id))),
+        _ => new StepItem(i, id => App.Send(new GetDetails(id))),
     };
 
-    private void SetEmpty() => IsEmpty = Items.Count == 0 && _state is { IsOpening: false, HasEarlier: false, Error: null };
+    private void SetEmpty() => IsEmpty = Items.Count == 0 && First is null && _state is { IsOpening: false, HasEarlier: false, Error: null };
 
-    private bool CanSend => !string.IsNullOrWhiteSpace(Draft);
-    [RelayCommand(CanExecute = nameof(CanSend))] private void Send() => Say(false);
-    [RelayCommand(CanExecute = nameof(CanSend))] private void SendLater() => Say(true);
-    private void Say(bool later)
+    protected override void OnSend(string text)
     {
         // Without a connection, the text stays in the box.
-        var text = Draft.Trim();
-        if (app.Send(new Say(_unheard.Next, text, later))) { _unheard.Add(text); Draft = ""; Opened?.Invoke(); }
-        else app.Tell("Not connected. Your message is still here.");
+        if (SayText(text, false)) { Draft = ""; Opened?.Invoke(); }
+        else App.Tell("Not connected. Your message is still here.");
     }
+
+    private bool SayText(string text, bool later)
+    {
+        if (!App.Send(new Say(_unheard.Next, text, later))) return false;
+        _unheard.Add(text);
+        return true;
+    }
+
+    protected override void OnChoose(ModelOption? model, string? effort)
+    {
+        if (!App.Send(new Choose(model?.Id, effort))) App.Tell("Not connected. The model stays the same.");
+    }
+
     /// <summary>The connection ended. What the computer may not have got goes back to where the user wrote it.</summary>
     public void Lost()
     {
-        Draft = Unheard.Join(_unheard.Take(), Draft);
+        Draft = Unheard.Join(_unheard.Take(), _held ?? "", Draft);
+        (_held, First) = (null, null);
         if (Question is { } q) q.IsSent = false;
         Thread?.Lost();
     }
 
-    [RelayCommand] private void Stop() => app.Send(new StopWork());
-    [RelayCommand] private void Earlier() => app.Send(new ShowEarlier());
-    [RelayCommand] private void ShowThreads() => app.ShowThreadsCommand.Execute(null);
+    protected override void OnStop() => App.Send(new StopWork());
+    [RelayCommand] private void Earlier() => App.Send(new ShowEarlier());
+    [RelayCommand] private void ShowThreads() => App.ShowThreadsCommand.Execute(null);
 
     // ---- One thread of a project ----
 
     [ObservableProperty] public partial ThreadViewModel? Thread { get; private set; }
-    public void BeginThread(int id) => Thread = new(app, id, Threads.SelectMany(s => s.Threads).FirstOrDefault(t => t.Line.Id == id)?.Title ?? "");
+    public void BeginThread(int id) => Thread = new(App, id, Threads.SelectMany(s => s.Threads).FirstOrDefault(t => t.Line.Id == id)?.Title ?? "");
 }
 
 /// <summary>Sent texts, until the computer says that it has them.</summary>
