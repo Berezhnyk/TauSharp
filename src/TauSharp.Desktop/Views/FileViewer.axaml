@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:TauSharp.Desktop.ViewModels" xmlns:c="using:TauSharp.Ui"
+             x:Class="TauSharp.Desktop.Views.FileViewer" x:DataType="vm:FileViewerViewModel" Focusable="True" KeyboardNavigation.TabNavigation="Cycle">
+  <Border Background="{DynamicResource Canvas}">
+    <Grid RowDefinitions="44,Auto,*">
+      <!-- Takes the place of the window's title bar. Nothing may lie over the part below, because a video covers it. -->
+      <Grid x:Name="Bar" ColumnDefinitions="Auto,*,Auto" Background="Transparent" WindowDecorationProperties.ElementRole="TitleBar">
+        <Button x:Name="CloseViewer" Classes="icon" Margin="8,0,0,0" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).CloseViewerCommand}" WindowDecorationProperties.ElementRole="User" ToolTip.Tip="Back to the conversation (Esc)" AutomationProperties.Name="Back to the conversation"><c:Icon NameKey="chevron-left" /></Button>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" Margin="8,0" IsHitTestVisible="False" ClipToBounds="True">
+          <TextBlock x:Name="FileName" Classes="strong" Text="{Binding Current.Name}" TextTrimming="CharacterEllipsis" MaxWidth="480" VerticalAlignment="Center" />
+          <TextBlock Classes="muted" Text="{Binding Current.Detail}" VerticalAlignment="Center" />
+          <TextBlock x:Name="PageText" Classes="muted" VerticalAlignment="Center" />
+        </StackPanel>
+        <StackPanel x:Name="Tools" Grid.Column="2" Orientation="Horizontal" Spacing="2" Margin="0,0,8,0" WindowDecorationProperties.ElementRole="User">
+          <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,0,10,0" IsVisible="{Binding HasSeveral}">
+            <Button Classes="icon" Command="{Binding PreviousCommand}" ToolTip.Tip="Previous file (Left)" AutomationProperties.Name="Previous file"><c:Icon NameKey="chevron-left" /></Button>
+            <TextBlock Classes="soft" Text="{Binding Position}" VerticalAlignment="Center" />
+            <Button Classes="icon" Command="{Binding NextCommand}" ToolTip.Tip="Next file (Right)" AutomationProperties.Name="Next file"><c:Icon NameKey="chevron-right" /></Button>
+          </StackPanel>
+          <StackPanel x:Name="ZoomTools" Orientation="Horizontal" Margin="0,0,10,0" IsVisible="False">
+            <Button Classes="icon" Click="OnZoomOut" ToolTip.Tip="Smaller (−)" AutomationProperties.Name="Smaller"><c:Icon NameKey="minus" /></Button>
+            <Button x:Name="ZoomText" Click="OnFit" Padding="4,0" MinWidth="52" HorizontalContentAlignment="Center" ToolTip.Tip="Fit to the window (0)" />
+            <Button Classes="icon" Click="OnZoomIn" ToolTip.Tip="Larger (+)" AutomationProperties.Name="Larger"><c:Icon NameKey="plus" /></Button>
+          </StackPanel>
+          <Button Classes="icon" Click="OnLaunch" IsVisible="{Binding CanLaunch}" ToolTip.Tip="Open in its own program" AutomationProperties.Name="Open in its own program"><c:Icon NameKey="external-link" /></Button>
+          <Button Classes="icon" Click="OnShowInFolder" ToolTip.Tip="Show in folder" AutomationProperties.Name="Show in folder"><c:Icon NameKey="folder-open" /></Button>
+        </StackPanel>
+      </Grid>
+      <Border x:Name="Note" Grid.Row="1" Classes="note" Margin="24,4,24,8" Padding="14,8" HorizontalAlignment="Left" IsVisible="False"><TextBlock x:Name="NoteText" TextWrapping="Wrap" /></Border>
+      <Panel x:Name="Back" Grid.Row="2" Classes="back">
+        <ContentControl x:Name="Body" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+        <c:WorkingMark x:Name="Busy" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        <StackPanel x:Name="Failure" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16" MaxWidth="460" Margin="24">
+          <TextBlock x:Name="FailureText" TextWrapping="Wrap" TextAlignment="Center" LineHeight="22" />
+          <Button x:Name="FailureOpen" Classes="primary" HorizontalAlignment="Center" Content="Open in its own program" Click="OnLaunch" IsVisible="{Binding CanLaunch}" />
+        </StackPanel>
+      </Panel>
+    </Grid>
+  </Border>
+</UserControl>

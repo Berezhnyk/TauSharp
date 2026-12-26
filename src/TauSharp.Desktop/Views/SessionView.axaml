@@ -1,6 +1,19 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:TauSharp.Desktop.ViewModels" xmlns:v="using:TauSharp.Desktop.Views" xmlns:c="using:TauSharp.Ui" xmlns:h="using:TauSharp.Desktop.Hosting" xmlns:ai="using:TauSharp.Ai"
              x:Class="TauSharp.Desktop.Views.SessionView" x:DataType="vm:SessionViewModel" DragDrop.AllowDrop="True">
+  <UserControl.Resources>
+    <DataTemplate x:Key="FileCard" x:DataType="vm:ResultFile">
+      <Button Classes="file" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).OpenFileCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding Tip}" ToolTip.ShowDelay="800" AutomationProperties.Name="{Binding Name, StringFormat='Open {0}'}">
+        <Panel>
+          <Image Source="{Binding Thumbnail}" MaxHeight="200" MaxWidth="320" IsVisible="{Binding HasThumbnail}" />
+          <StackPanel Orientation="Horizontal" Spacing="12" Margin="14,10,18,10" IsVisible="{Binding !HasThumbnail}">
+            <c:Icon NameKey="{Binding Icon}" Size="20" />
+            <StackPanel Spacing="1"><TextBlock Text="{Binding Name}" FontWeight="Medium" MaxWidth="280" TextTrimming="CharacterEllipsis" /><TextBlock Classes="small muted" Text="{Binding Detail}" /></StackPanel>
+          </StackPanel>
+        </Panel>
+      </Button>
+    </DataTemplate>
+  </UserControl.Resources>
   <UserControl.DataTemplates>
     <DataTemplate x:DataType="vm:UserItem">
       <Border Classes="user">
@@ -16,15 +29,14 @@
           </Button>
           <StackPanel Spacing="8">
             <c:MentionText Classes="md" Source="{Binding Text}" Threads="{Binding $parent[Window].((vm:MainViewModel)DataContext).Project}" TextWrapping="Wrap" IsVisible="{Binding Text.Length}" />
-            <ItemsControl ItemsSource="{Binding Images}" IsVisible="{Binding Images.Count}">
-              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate><DataTemplate><Border CornerRadius="6" ClipToBounds="True" Margin="0,0,8,0"><Image Source="{Binding}" MaxHeight="180" MaxWidth="280" /></Border></DataTemplate></ItemsControl.ItemTemplate>
+            <ItemsControl ItemsSource="{Binding Images}" ItemTemplate="{StaticResource FileCard}" IsVisible="{Binding Images.Count}" XYFocus.NavigationModes="Keyboard">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             </ItemsControl>
           </StackPanel>
         </DockPanel>
       </Border>
     </DataTemplate>
-    <DataTemplate x:DataType="vm:TextItem"><c:MarkdownView Text="{Binding Text}" Threads="{Binding $parent[Window].((vm:MainViewModel)DataContext).Project}" Margin="0,8" /></DataTemplate>
+    <DataTemplate x:DataType="vm:TextItem"><c:MarkdownView Text="{Binding Text}" OpenFile="{Binding $parent[Window].((vm:MainViewModel)DataContext).OpenLinkCommand}" Threads="{Binding $parent[Window].((vm:MainViewModel)DataContext).Project}" Margin="0,8" /></DataTemplate>
     <DataTemplate x:DataType="vm:ThinkingItem">
       <StackPanel>
         <ToggleButton Classes="step" IsChecked="{Binding IsExpanded}">
@@ -68,12 +80,26 @@
             <TextBlock Classes="mono" Text="{Binding Target}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding Target}" ToolTip.ShowDelay="800" />
           </DockPanel>
         </Button>
-        <Panel Margin="26,4,0,10" IsVisible="{Binding IsExpanded}">
+        <StackPanel Margin="26,4,0,10" Spacing="8" IsVisible="{Binding IsExpanded}">
           <c:DiffView Patch="{Binding Patch}" IsVisible="{Binding HasPatch}" MaxHeight="460" />
           <Border Classes="codeBlock" IsVisible="{Binding HasOutput}" MaxHeight="340">
             <ScrollViewer HorizontalScrollBarVisibility="Auto" Padding="14,10"><SelectableTextBlock Classes="codeText" Text="{Binding Output}" /></ScrollViewer>
           </Border>
-        </Panel>
+          <ItemsControl ItemsSource="{Binding Images}" ItemTemplate="{StaticResource FileCard}" IsVisible="{Binding Images.Count}" XYFocus.NavigationModes="Keyboard">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          </ItemsControl>
+        </StackPanel>
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:DataType="vm:FilesItem">
+      <StackPanel Margin="0,4,0,12" Spacing="8" IsVisible="{Binding HasFiles}">
+        <ItemsControl ItemsSource="{Binding Pictures}" ItemTemplate="{StaticResource FileCard}" IsVisible="{Binding Pictures.Count}" XYFocus.NavigationModes="Keyboard">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        </ItemsControl>
+        <ItemsControl ItemsSource="{Binding Documents}" ItemTemplate="{StaticResource FileCard}" IsVisible="{Binding Documents.Count}" XYFocus.NavigationModes="Keyboard">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        </ItemsControl>
+        <Button Classes="outline" HorizontalAlignment="Left" Command="{Binding ShowAllCommand}" IsVisible="{Binding HiddenCount}" Content="{Binding HiddenCount, StringFormat='Show {0} more files'}" />
       </StackPanel>
     </DataTemplate>
     <DataTemplate x:DataType="vm:NoticeItem">

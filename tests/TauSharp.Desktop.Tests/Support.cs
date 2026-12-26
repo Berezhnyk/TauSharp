@@ -15,6 +15,8 @@ namespace TauSharp.Desktop.Tests;
 
 public static class TestApp
 {
+    // A window that exists only in memory cannot hold the browser engine of the system.
+    static TestApp() => WebPane.IsAvailable = false;
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
     private static readonly Lazy<HeadlessUnitTestSession> Session = new(() => HeadlessUnitTestSession.StartNew(typeof(TestApp)));
     public static Task Run(Func<Task> test) => Session.Value.Dispatch(async () => { await test(); return true; }, CancellationToken.None);

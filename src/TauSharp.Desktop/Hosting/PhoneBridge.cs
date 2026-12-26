@@ -331,6 +331,7 @@ internal sealed class PhoneSession : IPhoneSession
         ThinkingItem t => new(Number(t), ItemKind.Thought, t.Gist, "brain", t.Label, t.IsRunning ? StepState.Running : StepState.Done, HasDetails: true),
         ToolItem t => new(Number(t), ItemKind.Step, $"{t.ThreadText} {t.Target}".Trim(), t.Icon, t.Verb, t.IsFailed ? StepState.Failed : t.IsRunning ? StepState.Running : StepState.Done, t.Summary, t.Added, t.Removed, t.CanExpand),
         WorkItem w => new(Number(w), ItemKind.Step, "", "list-checks", w.Label, w.IsLive ? StepState.Running : StepState.Done, HasDetails: true),
+        FilesItem f => new(Number(f), ItemKind.Notice, f.HasFiles ? $"Files on the computer: {string.Join(", ", f.Files.Select(x => x.Name))}" : "", "file-text"),
         NoticeItem n => new(Number(n), ItemKind.Notice, Cut(n.Text), n.Icon, State: n.IsError ? StepState.Failed : StepState.None, HasDetails: n.Detail is not null),
         _ => new(Number(item), ItemKind.Notice, ""),
     };

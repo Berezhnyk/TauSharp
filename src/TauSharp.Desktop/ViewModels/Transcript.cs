@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TauSharp.Agent;
@@ -59,10 +58,10 @@ public sealed partial class WorkItem(Action changed) : TranscriptItem
     internal static string Count(int n, string one) => $"{n:N0} {one}{(n == 1 ? "" : "s")}";
 }
 
-public sealed class UserItem(string text, IReadOnlyList<Bitmap> images, bool isCommand = false) : TranscriptItem
+public sealed class UserItem(string text, IReadOnlyList<ResultFile> images, bool isCommand = false) : TranscriptItem
 {
     public string Text => text;
-    public IReadOnlyList<Bitmap> Images => images;
+    public IReadOnlyList<ResultFile> Images => images;
     public bool IsCommand => isCommand;
 }
 
@@ -130,7 +129,9 @@ public sealed partial class ToolItem : TranscriptItem
     public bool HasStartedThread => Name == "project_start_thread" && State == ToolState.Done && Output.StartsWith("Started ", StringComparison.Ordinal);
     public bool HasPatch => Patch is not null;
     public bool HasOutput => Output.Length > 0 && Patch is null;
-    public bool CanExpand => HasPatch || HasOutput;
+    /// <summary>Pictures that the tool returned.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanExpand))] public partial IReadOnlyList<ResultFile> Images { get; private set; } = [];
+    public bool CanExpand => HasPatch || HasOutput || Images.Count > 0;
     /// <summary>Full path of the file that this call changed.</summary>
     public string? ChangedFile { get; private set; }
 
@@ -149,6 +150,7 @@ public sealed partial class ToolItem : TranscriptItem
     {
         Output = Clean(content.PlainText());
         State = isError ? ToolState.Failed : ToolState.Done;
+        Images = ResultFile.From(content.OfType<ImageContent>(), Name == "read" && _args["path"].Str() is { } read ? Path.GetFileName(read) : "Image");
         // A new thread gets its number from the result, so its title becomes the link.
         if (!isError && Name == "project_start_thread" && ToolText.StartedThread(Output) is { } id && Target.Length > 0) (Thread, ThreadText, Target) = (id, Target, "");
         var patch = isError ? null : details.Get("patch").Str() ?? (Name == "write" ? ToolText.NewFilePatch(_args) : null);

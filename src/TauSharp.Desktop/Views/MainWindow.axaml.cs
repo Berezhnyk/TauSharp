@@ -30,7 +30,7 @@ public sealed partial class MainWindow : Window
 
     private IInputElement? _beforeLayer;
     /// <summary>The search list or a confirmation lies over the window and has the keyboard.</summary>
-    public bool HasLayer => ConfirmLayer.IsVisible || DataContext is MainViewModel { IsPalette: true };
+    public bool HasLayer => ConfirmLayer.IsVisible || DataContext is MainViewModel { IsPalette: true } or MainViewModel { Viewer: not null };
     /// <summary>What had the keyboard is gone, so key presses would reach nothing.</summary>
     public bool HasLostFocus => FocusManager?.GetFocusedElement() is not Visual { IsEffectivelyVisible: true } v || v == this;
 
@@ -86,7 +86,8 @@ public sealed partial class MainWindow : Window
         main.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(MainViewModel.IsPalette) && main.IsPalette) _beforeLayer = FocusManager?.GetFocusedElement();
-            else if (e.PropertyName is nameof(MainViewModel.IsPalette) or nameof(MainViewModel.IsSettings)) RestoreFocus();
+            else if (e.PropertyName == nameof(MainViewModel.Viewer) && main.Viewer is not null) _beforeLayer = FocusManager?.GetFocusedElement();
+            else if (e.PropertyName is nameof(MainViewModel.Viewer) or nameof(MainViewModel.IsPalette) or nameof(MainViewModel.IsSettings)) RestoreFocus();
         };
         main.AttentionRequested += (_, _) => { if (!IsActive) Attention.Request(this); };
     }
@@ -133,6 +134,8 @@ public sealed partial class MainWindow : Window
 
     private Task<bool> ConfirmAsync(string title, string text)
     {
+        // A video or a web page in the viewer would cover the question.
+        Main.CloseViewerCommand.Execute(null);
         var answer = new TaskCompletionSource<bool>();
         (ConfirmTitle.Text, ConfirmText.Text) = (title, text);
         ConfirmYes.Content = title.Split(' ')[0];
@@ -150,6 +153,12 @@ public sealed partial class MainWindow : Window
         var main = Main;
         if (ConfirmLayer.IsVisible) { if (e.Key == Key.Escape) { ConfirmNo.Command?.Execute(null); e.Handled = true; } return; }
         if (main.IsPalette) return;
+        if (main.Viewer is not null)
+        {
+            if (e.Key == Key.Escape) main.CloseViewerCommand.Execute(null); else if (e.Key == Key.F11) ToggleFullScreen(); else return;
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.Escape && (e.Source as Visual)?.FindAncestorOfType<SidebarView>(true)?.TakesEscape(e.Source) == true) return;
         var ctrl = e.KeyModifiers == (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control);
         // In the sidebar, it is about the row that has the keyboard.

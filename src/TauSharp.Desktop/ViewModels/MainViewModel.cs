@@ -69,6 +69,22 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     [ObservableProperty] public partial bool HasProvider { get; set; }
     [ObservableProperty] public partial bool IsLoading { get; set; } = true;
     [ObservableProperty] public partial string? Problem { get; set; }
+    /// <summary>The files that are open over the conversation.</summary>
+    [ObservableProperty] public partial FileViewerViewModel? Viewer { get; private set; }
+    [RelayCommand]
+    private void OpenFile(ResultFile file)
+    {
+        var index = file.Siblings.ToList().IndexOf(file);
+        Viewer = index < 0 ? new([file], 0) : new(file.Siblings, index);
+    }
+    /// <summary>Opens the target of a link in an answer, such as "docs/plan.md#goals" or "src/App.cs:12".</summary>
+    [RelayCommand]
+    private void OpenLink(string target)
+    {
+        var path = Uri.TryCreate(target, UriKind.Absolute, out var uri) && target.StartsWith("file:", StringComparison.OrdinalIgnoreCase) ? uri.LocalPath : System.Text.RegularExpressions.Regex.Replace(target, @"(#[^/\\]*|(:\d+)+)$", "");
+        if (Session is { } s && ResultFiles.Find(path, s.Cwd) is { } found) OpenFile(new(found)); else Problem = $"There is no file {path}.";
+    }
+    [RelayCommand] private void CloseViewer() => Viewer = null;
     public bool HasSession => Session is not null && !IsSettings;
     public bool IsStart => Session is null && !IsSettings;
     public string WindowTitle => Session is { } s ? $"{s.Title} · TauSharp" : "TauSharp";

@@ -10,4 +10,8 @@
   <Style Selector="v|DialogView.nested Border.tag, v|DialogView.nested Button.icon"><Setter Property="IsVisible" Value="False" /></Style>
   <Style Selector="v|UpdateCard:not(.aside) Panel.aside"><Setter Property="IsVisible" Value="False" /></Style>
   <Style Selector="v|UpdateCard.aside Border.note"><Setter Property="Background" Value="{DynamicResource Canvas}" /></Style>
+  <!-- What a page or a picture lies on -->
+  <Style Selector="Panel.back.desk"><Setter Property="Background" Value="{DynamicResource Rail}" /></Style>
+  <Style Selector="ListBox.table"><Setter Property="Padding" Value="16,0" /></Style>
+  <Style Selector="ListBox.table ListBoxItem"><Setter Property="Padding" Value="0,5" /><Setter Property="FontWeight" Value="Normal" /><Setter Property="MinHeight" Value="0" /><Setter Property="CornerRadius" Value="0" /><Setter Property="BorderThickness" Value="0,0,0,1" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /></Style>
 </Styles>
