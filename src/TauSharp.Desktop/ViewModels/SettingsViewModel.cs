@@ -474,9 +474,9 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
 
     public static IReadOnlyList<(string Keys, string What)> Shortcuts { get; } =
     [
-        ("Ctrl K", "Search sessions and commands"), ("Ctrl N", "New session"), ("Ctrl O", "Open a folder"), ("Ctrl Tab", "Next open session"), ("Ctrl B", "Show or hide the sidebar"),
+        ("Ctrl K", "Search sessions and commands"), ("Ctrl N", "New session"), ("Ctrl Shift N", "New conversation without a folder"), ("Ctrl O", "Open a folder"), ("Ctrl Tab", "Next open session"), ("Ctrl B", "Show or hide the sidebar"),
         ("Ctrl J", "Show or hide the side panel"), ("Ctrl ,", "Settings"), ("Enter", "Send, or steer the running agent"), ("Alt Enter", "Send when the agent is done"), ("Shift Enter", "New line"),
-        ("Esc", "Stop the agent"), ("Ctrl M", "Choose a model"), ("Ctrl T", "Next thinking level"), ("F11", "Full screen on or off"), ("/", "Commands, at the start of a message"), ("@", "Mention a file"), ("!", "Run a shell command yourself"),
+        ("Esc", "Stop the agent"), ("Shift Tab", "Go from the message box to a question that waits"), ("Ctrl M", "Choose a model"), ("Ctrl T", "Next thinking level"), ("F2", "Rename the project or conversation that has the focus in the sidebar"), ("Alt ↑ ↓", "Move it"), ("Del", "Delete it"), ("F11", "Full screen on or off"), ("/", "Commands, at the start of a message"), ("@", "Mention a file"), ("!", "Run a shell command yourself"),
     ];
     public IReadOnlyList<ShortcutRow> ShortcutRows { get; } = [.. Shortcuts.Select(s => new ShortcutRow(OperatingSystem.IsMacOS() ? s.Keys.Replace("Ctrl", "⌘") : s.Keys, s.What))];
 }

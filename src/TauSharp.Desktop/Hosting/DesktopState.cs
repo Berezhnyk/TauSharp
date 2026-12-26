@@ -16,10 +16,18 @@ public sealed class DesktopState
     public double Height { get; set; } = 820;
     public bool Maximized { get; set; }
     public bool PanelOpen { get; set; } = true;
+    /// <summary>Widths the user chose. Without one, the app picks it.</summary>
+    public double? SidebarWidth { get; set; }
+    public double? PanelWidth { get; set; }
     /// <summary>Folders the user opened, latest first.</summary>
     public List<string> Folders { get; set; } = [];
     /// <summary>Session file of each project's coordinator, by project id.</summary>
     public Dictionary<string, string> Coordinators { get; set; } = [];
+
+    /// <summary>Ids of the projects in the order the user gave them.</summary>
+    public List<string> ProjectOrder { get; set; } = [];
+    /// <summary>Session files in the order the user gave them, by folder. A folder that is missing here shows the latest first.</summary>
+    public Dictionary<string, List<string>> SessionOrder { get; set; } = [];
 
     [JsonIgnore] public string? Path { get; private set; }
 

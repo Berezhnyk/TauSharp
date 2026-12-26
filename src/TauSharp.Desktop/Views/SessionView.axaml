@@ -184,8 +184,8 @@
                   <Button Padding="8,0" IsVisible="{Binding ThinkingLevels.Count, Converter={x:Static v:Converters.MoreThanOne}}" ToolTip.Tip="How long the model thinks before it acts (Ctrl T)">
                     <TextBlock Classes="muted" Text="{Binding ThinkingName, StringFormat='Thinking: {0}'}" />
                     <Button.Flyout>
-                      <Flyout Placement="TopEdgeAlignedLeft">
-                        <ItemsControl ItemsSource="{Binding ThinkingLevels}" MinWidth="160">
+                      <Flyout Placement="TopEdgeAlignedLeft" Opened="OnThinkingOpened">
+                        <ItemsControl x:Name="Levels" ItemsSource="{Binding ThinkingLevels}" MinWidth="160" XYFocus.NavigationModes="Keyboard">
                           <ItemsControl.ItemTemplate><DataTemplate x:DataType="ai:ThinkingLevel"><Button Classes="row" Content="{Binding Converter={x:Static v:Converters.ThinkingName}}" Click="OnThinking" /></DataTemplate></ItemsControl.ItemTemplate>
                         </ItemsControl>
                       </Flyout>
@@ -203,7 +203,8 @@
         </StackPanel>
       </Grid>
 
-      <v:SidePanel Grid.Column="1" Width="{Binding PanelWidth, FallbackValue=348, x:DataType=vm:MainViewModel}" DataContext="{Binding $parent[Window].DataContext}" IsVisible="{Binding PanelOpen, FallbackValue=False, x:DataType=vm:MainViewModel}" />
+      <v:SidePanel x:Name="Panel" Grid.Column="1" Width="{Binding PanelWidth, FallbackValue=348, x:DataType=vm:MainViewModel}" DataContext="{Binding $parent[Window].DataContext}" IsVisible="{Binding PanelOpen, FallbackValue=False, x:DataType=vm:MainViewModel}" />
+      <v:PanelEdge x:Name="PanelEdge" Grid.Column="1" IsRight="True" HorizontalAlignment="Left" DataContext="{Binding $parent[Window].DataContext}" IsVisible="{Binding PanelOpen, FallbackValue=False, x:DataType=vm:MainViewModel}" AutomationProperties.Name="Width of the side panel" />
     </Grid>
   </Grid>
 </UserControl>

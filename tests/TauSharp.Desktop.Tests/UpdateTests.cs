@@ -13,7 +13,7 @@ namespace TauSharp.Desktop.Tests;
 public sealed class UpdateTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("tausharp-update-").FullName;
-    private readonly HttpListener _server = new();
+    private readonly HttpListener _server;
     private readonly string _url;
     private readonly TaskCompletionSource _download = new();
     private byte[] _archive = [];
@@ -23,7 +23,8 @@ public sealed class UpdateTests : IDisposable
         for (; ; )
         {
             _url = $"http://127.0.0.1:{Random.Shared.Next(20000, 60000)}";
-            _server.Prefixes.Clear();
+            // A listener that could not start is disposed.
+            _server = new();
             _server.Prefixes.Add(_url + "/");
             try { _server.Start(); break; } catch (HttpListenerException) { /* The port is taken. */ }
         }

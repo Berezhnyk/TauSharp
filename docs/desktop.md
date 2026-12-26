@@ -13,9 +13,17 @@ Without a folder, the app starts with your earlier sessions. From the source cod
 The sidebar lists sessions by folder. Several can be open and run at the same time. The yellow **Asks you** label marks a session that waits for an answer.
 
 - While the agent works, **Enter** sends a message that reaches it before its next step, and **Alt+Enter** sends one for when it is done. **Take back** returns waiting messages to the message box.
+- Answer a question with the arrow keys and Enter, or with the number of the choice. Type to filter a long list. While you write a message, the keyboard stays there: **Shift+Tab** goes to the question. Letters you type at a short question go to the message box.
 - `/` lists commands, `@` lists files, and `!` runs a shell command yourself. Paste or drop images and files into the message box.
 - Point at one of your messages and use its arrow button to edit it and try again, or to copy the conversation up to there into a new session.
 - The side panel shows the files that the session changed, its context use, tokens and cost. The cost is what the provider reports, or an estimate from list prices where it reports none; the panel says which.
+- Drag the inner edge of the sidebar or the side panel to make it wider or narrower. The app remembers both widths. Double-click the edge to go back to the automatic width. With the keyboard, move to the edge with Tab and use the arrow keys.
+
+## Conversations
+
+A conversation under **Conversations** in the sidebar needs no folder and belongs to no project. Press **+** there or Ctrl+Shift+N. Ask it about anything, including your projects, or have it [pass something on](projects.md#across-projects) to them. Files that the agent creates there go to `conversations/files/` in the agent directory, which all these conversations share.
+
+When a message arrives for a project or conversation that is closed, the app opens it in the background. **Asks you** marks it if it needs an answer from you.
 
 ## Projects
 
@@ -25,9 +33,19 @@ Where a message mentions a thread, such as "Thread #8", the mention is a link th
 
 Threads are grouped by state, so working, failed, interrupted, stopped and finished ones are easy to tell apart. Open a thread to see how long it has worked, the command or tool that runs now, and its latest steps. After two minutes without anything new, the thread says so: the command may just take long, or it may wait for something, such as a window to be closed. **Stop** ends it and keeps the work, and **Continue** starts it again.
 
+## Rename, delete and reorder
+
+Point at a project, a conversation or a session in the sidebar and press **…**, or right-click it.
+
+- **Rename** changes the name on the spot. Enter saves it, and Esc keeps the old one.
+- Drag a row to move it within its list. New conversations and sessions still come first. **Sort by latest** in the menu gives up your order and sorts that list by time again.
+- **Delete** asks first. Deleting a project removes its conversation, threads, memory, rules and project files. Your own folders and the threads' git branches stay. Changes that a thread has not committed are lost, so the question names the threads that have any.
+
+A project that is open in another program, such as a terminal, can't be deleted until it is closed there.
+
 ## Settings
 
-Settings has providers and sign-in, the default provider and model for new sessions, appearance, extensions and shortcuts. Everything except the look of the app is stored in the [shared settings](settings.md). Theme, text size, window size and open folders are in `desktop.json` in the agent directory.
+Settings has providers and sign-in, the default provider and model for new sessions, appearance, extensions and shortcuts. Everything except the look of the app is stored in the [shared settings](settings.md). Theme, text size, window size, panel widths, open folders and the order of the sidebar are in `desktop.json` in the agent directory.
 
 ### Local models
 
@@ -61,6 +79,7 @@ The log is in `logs/` in the agent directory, 6 MB at most. Your messages, the m
 |---|---|
 | Ctrl+K | Search sessions and commands |
 | Ctrl+N | New session |
+| Ctrl+Shift+N | New conversation without a folder |
 | Ctrl+O | Open a folder |
 | Ctrl+Tab | Next open session |
 | Ctrl+B | Show or hide the sidebar |
@@ -68,9 +87,13 @@ The log is in `logs/` in the agent directory, 6 MB at most. Your messages, the m
 | Ctrl+M | Choose a model |
 | Ctrl+T | Next thinking level |
 | Ctrl+, | Settings |
+| F2 | Rename the focused sidebar row |
+| Alt+Up, Alt+Down | Move the focused sidebar row |
+| Delete | Delete the focused sidebar row, after a question |
 | F11 | Full screen on or off |
 | Shift+Enter | New line |
-| Esc | Stop the agent |
+| Shift+Tab | From the message box to a question that waits |
+| Esc | Stop the agent, or dismiss the question that has the keyboard |
 
 The app does not read `keybindings.json`.
 

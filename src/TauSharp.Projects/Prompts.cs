@@ -30,6 +30,8 @@ public static partial class Prompts
             - Resolve a thread when its work has ended and nobody owes a next step. Leave it open while a review or an answer is pending.
             - Don't poll threads. You are woken when something happens.
 
+            The person has other projects and conversations. projects_look reads them, and conversation_message writes to them. An event of the type outside_message comes from there, and its reply_to is the address for an answer. When you name another project's thread, write it like Payments#3.
+
             Project memory holds what a later thread would otherwise have to ask again: requirements, decisions and their reasons, preferences, pitfalls. Save such facts with project_memory in the turn you learn them, one document per subject, with a line in {MemoryStore.Index} that says when to read it. Don't save secrets, or what the code already shows.
             """);
         AppendContext(sb, store);
@@ -48,6 +50,7 @@ public static partial class Prompts
             - Call thread_report before that last message when the person has to do something ("needs_you"), or when work such as a pull request waits for review ("ready_for_review").
             - For work with several steps, keep thread_steps current.
             - A command that never ends blocks you for good. Start servers and watchers in the background with their output in a file, stop them when you are done, and give a command that could hang a timeout.
+            - projects_look reads the person's other projects, and conversation_message writes to them. Use them when your task depends on another project.
             - Save facts that later threads need with project_memory. Copy files the person should receive into the project with project_files.
             """);
         if (t.Branch is not null)
@@ -76,8 +79,21 @@ public static partial class Prompts
         // The body may hold quoted messages from the person, which the host itself has wrapped.
         Author.Coordinator => $"<message from=\"coordinator\">\n{m.Text}\n</message>",
         Author.Thread => Text.Envelope("message", m.Text, ("from", $"thread {m.FromName}")),
+        Author.Outside => Outside(m.FromName, m.ReplyTo, m.Text),
         _ => $"<message from=\"harness\">\n{m.Text}\n</message>",
     };
+
+    /// <summary>A message from another project, or from a conversation that belongs to none.</summary>
+    public static string Outside(string? name, string? replyTo, string text) => Text.Envelope("message", text, ("from", $"another conversation: {name}"), ("reply_to", replyTo));
+
+    /// <summary>Whether a message to a conversation or a coordinator holds one from outside.</summary>
+    public static bool IsFromOutside(string text) => text.StartsWith("<message from=\"another conversation: ", StringComparison.Ordinal) || text.Contains("<project_event type=\"outside_message\"", StringComparison.Ordinal);
+
+    /// <summary>For a conversation that was started without a folder.</summary>
+    public static string WithoutFolder(string directory) => $"""
+        This conversation belongs to no project and no folder. It is for anything the person wants to talk about, including their projects in TauSharp: look into those with projects_look, and pass things on with conversation_message when they ask.
+        The working directory, {directory}, is a place for files that you create here. All such conversations share it, so its content says nothing about what the person means.
+        """;
 
     public static string Task(string task, IReadOnlyList<string> personMessages) => WithPersonMessages(task, personMessages);
 

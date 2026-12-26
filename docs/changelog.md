@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Desktop app: **Conversations** in the sidebar start without a folder and belong to no project
+- Every conversation can answer questions about your projects: their goals, threads, open questions, memory and files
+- Conversations can write to each other across projects: to a project, to one of its threads, or to a conversation outside projects. You confirm a new exchange, and the desktop app opens a closed conversation to take its message
+- Desktop app: rename, delete and reorder projects and conversations in the sidebar, with the mouse or the keyboard. Before a project is deleted, the app says what goes with it
+- `/project rename <name>`
+- Deleting a project frees its threads' branches, so that git can check them out again
+- Desktop app: drag the edge of the sidebar or the side panel to change its width. Double-click the edge to reset it
 - Computer use: when it is off, the agent asks you to allow it. Before, it did not know about it and helped itself with scripts
 - Computer use: threads of a project may use it when their conversation may, and ask otherwise. Before, they never could
 - Computer use: many clicks, keys and drawn lines in one step, with a look at the result at the end. The agent can also open programs and bring windows to the front
@@ -12,6 +19,8 @@
 - Computer use: a vision model that repeats itself is stopped, and the agent does only what was asked, for example without saving on its own
 - Computer use: fewer requests to the vision model when writing takes it longer than looking, and answers with the edges of large areas
 - An installer for Windows, `tausharp-<version>-win-x64-setup.exe`: start menu, `PATH`, and removal in the Windows settings. An installed app still updates itself
+- Desktop app: questions are answered with the keyboard: arrow keys and Enter, a number for short lists, Esc to dismiss. Long lists, such as models, are filtered by typing. A question does not take the keyboard while you write a message; Shift+Tab goes to it
+- Desktop app: arrow keys also choose the thinking level, sections and segments in the settings, and answers to a thread's question. A list that closes gives the keyboard back
 
 ## 0.1.2
 

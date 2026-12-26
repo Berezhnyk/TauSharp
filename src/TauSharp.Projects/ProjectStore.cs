@@ -54,6 +54,15 @@ public sealed class ProjectCatalog(string root, TimeProvider? time = null)
         return [.. List().Where(p => !p.Project.Archived && p.Project.Directories.Any(d => Text.IsInside(d, full)))];
     }
 
+    /// <summary>Changes only the name. The id, which others write to, stays.</summary>
+    public void Rename(ProjectStore store, string name)
+    {
+        name = Text.OneLine(name, 80);
+        if (name.Length == 0) throw new ProjectException("A project needs a name.");
+        if (Find(name) is { } other && other.Id != store.Id) throw new ProjectException($"A project named \"{name}\" already exists.");
+        store.UpdateProject(p => p with { Name = name });
+    }
+
     /// <summary>Also deletes read-only files, such as git objects, which Windows refuses otherwise. Links are removed, not followed.</summary>
     internal static void DeleteTree(string root)
     {
@@ -61,6 +70,14 @@ public sealed class ProjectCatalog(string root, TimeProvider? time = null)
             foreach (var f in Directory.EnumerateFiles(root, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint }))
                 File.SetAttributes(f, FileAttributes.Normal);
         Directory.Delete(root, recursive: true);
+    }
+
+    /// <summary>Deletes everything that is kept about the project. The person's directories and the threads' branches stay.</summary>
+    public async Task DeleteAsync(ProjectStore store)
+    {
+        var repositories = store.ListThreads().Select(t => t.Repository).OfType<string>().Distinct().ToList();
+        Delete(store);
+        await Worktrees.PruneAsync(repositories);
     }
 
     public void Delete(ProjectStore store)
@@ -374,7 +391,7 @@ public sealed class ProjectStore
 
     private static void WriteJson<T>(string path, T value) => WriteAtomic(path, JsonSerializer.Serialize(value, Json.Pretty));
 
-    private static T? ReadJson<T>(string path) where T : class
+    internal static T? ReadJson<T>(string path) where T : class
     {
         for (var attempt = 0; ; attempt++)
         {
@@ -401,7 +418,7 @@ public sealed class ProjectStore
     }
 }
 
-/// <summary>Held by the one process that runs a project's threads.</summary>
+/// <summary>Held by the one process that runs a project's threads, or that shows a conversation.</summary>
 public sealed class ProjectHostLock : IDisposable
 {
     private readonly FileStream _stream;

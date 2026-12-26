@@ -33,7 +33,7 @@ internal sealed class FakeHarness
     public readonly Dictionary<string, CommandDefinition> Commands = [];
     public readonly List<(CustomMessageInput Message, MessageDelivery Delivery, bool Wake)> Sent = [];
     public readonly List<JsonObject> Entries;
-    public readonly string File = Guid.NewGuid().ToString("N") + ".jsonl";
+    public string File { get; init; } = Guid.NewGuid().ToString("N") + ".jsonl";
     public readonly List<string> Notes = [];
     public readonly List<AgentSessionOptions> Started = [];
     public readonly List<Worker> Workers = [];
@@ -56,7 +56,7 @@ internal sealed class FakeHarness
             ["Notify"] = a => { lock (Notes) Notes.Add((string)a[0]!); return null; },
             ["SetWidget"] = a => { Widget = a[1] as IReadOnlyList<string>; return null; },
         });
-        var session = Stub<ISessionView>.Of(new() { ["GetEntries"] = _ => Entries, ["get_SessionFile"] = _ => File, ["get_SessionId"] = _ => File });
+        var session = Stub<ISessionView>.Of(new() { ["GetEntries"] = _ => Entries, ["get_SessionFile"] = _ => File, ["get_SessionId"] = _ => Path.GetFileNameWithoutExtension(File) });
         var models = Stub<IModelView>.Of(new() { ["get_All"] = _ => new[] { new Model { Provider = "p", Id = "m" } }, ["get_Available"] = _ => Array.Empty<Model>() });
         Dictionary<string, Func<object?[], object?>> context = new()
         {
@@ -351,12 +351,33 @@ public class ExtensionTests : IAsyncLifetime
         Assert.Equal("Never push to main", store.Instructions);
         var other = new ProjectCatalog(Path.Combine(_root, "projects")).Create("Docs", null, [Work]);
         h.Answers.Enqueue("Don't send");
-        await h.Call("project_message_project", new() { ["project"] = "docs", ["text"] = "hi" });
+        await h.Call("conversation_message", new() { ["to"] = "docs", ["text"] = "hi" });
         Assert.Empty(other.ReadEvents());
         h.Answers.Enqueue("Always allow");
-        await h.Call("project_message_project", new() { ["project"] = "docs", ["text"] = "hi" });
-        await h.Call("project_message_project", new() { ["project"] = "docs", ["text"] = "hi again" });
+        await h.Call("conversation_message", new() { ["to"] = "docs", ["text"] = "hi" });
+        await h.Call("conversation_message", new() { ["to"] = "docs", ["text"] = "hi again" });
         Assert.Equal(2, other.ReadEvents().Count);
+    }
+
+    [Fact]
+    public async Task An_ordinary_session_talks_to_projects_and_gets_answers()
+    {
+        var h = await new FakeHarness(_root, Work) { File = Path.Combine(_root, "talk.jsonl") }.LoadAsync();
+        File.WriteAllText(h.File, "");
+        var docs = new ProjectCatalog(Path.Combine(_root, "projects")).Create("Docs", null, [Work]);
+        await h.Raise(new InputEvent("Plan my week", [], "interactive"));
+        h.Answers.Enqueue("Send once");
+        await h.Call("conversation_message", new() { ["to"] = "docs", ["text"] = "Is the guide done?" });
+        var e = Assert.Single(docs.ReadEvents()).Event;
+        Assert.Equal("Plan my week", e.FromName);
+        ConversationDirectory.In(_root).Send(e.From!, new("docs", "Docs", "Yes.", 2, DateTimeOffset.UtcNow));
+        await Fixture.Eventually(() => h.AllSent.Contains("Yes.") ? h : null, "the answer");
+        Assert.True(h.Sent.Single().Wake);
+        Assert.Empty(ConversationDirectory.In(_root).ReadMail(e.From!));
+        // A project's coordinator is reached as the project.
+        await h.Run("project", "open docs");
+        Assert.Empty(ConversationDirectory.In(_root).List());
+        await h.Raise(new SessionShutdownEvent(SessionShutdownReason.Quit));
     }
 
     [Fact]

@@ -336,10 +336,14 @@ public class HostTests
     {
         await using var f = await new Fixture().OpenAsync();
         var other = f.Catalog.Create("Docs", null, [f.Work]);
-        f.Host.MessageProject(other, "v2 is live");
+        var tool = OutsideTools.Message(f.Catalog, new(Path.Combine(f.Root, "conversations")), () => Correspondent.Of(f.Store), (_, _, _) => Task.FromResult<string?>("Always allow"));
+        await Fixture.Call(tool, new { to = "Docs", text = "v2 is live" });
         Assert.Equal("v2 is live", Assert.Single(other.ReadEvents()).Event.Text);
         other.UpdateProject(p => p with { Settings = p.Settings with { AllowProjectMessages = false } });
-        Assert.Throws<ProjectException>(() => f.Host.MessageProject(other, "again"));
+        await Assert.ThrowsAsync<ProjectException>(() => Fixture.Call(tool, new { to = "Docs", text = "again" }));
+        other.UpdateProject(p => p with { Settings = p.Settings with { AllowProjectMessages = true } });
+        f.Store.UpdateProject(p => p with { Settings = p.Settings with { AllowProjectMessages = false } });
+        await Assert.ThrowsAsync<ProjectException>(() => Fixture.Call(tool, new { to = "Docs", text = "again" }));
     }
 
     [Fact]
@@ -348,5 +352,42 @@ public class HostTests
         await using var f = await new Fixture().OpenAsync();
         await Assert.ThrowsAsync<ProjectException>(() => f.Host.StartThreadAsync(new() { Title = "x", Task = "x", Directory = f.Root }));
         Assert.Throws<ProjectException>(() => f.Catalog.Delete(f.Store)); // Open projects can't be deleted.
+    }
+
+    [Fact]
+    public async Task Deleting_a_project_tells_what_is_lost_and_keeps_folders_and_branches()
+    {
+        await using var f = new Fixture();
+        await Fixture.Git(f.Work, "init", "-q");
+        File.WriteAllText(Path.Combine(f.Work, "a.txt"), "a");
+        await Fixture.Git(f.Work, "add", ".");
+        await Fixture.Git(f.Work, "commit", "-q", "-m", "first");
+        await f.OpenAsync();
+        var (clean, dirty) = (await f.Start("Clean"), await f.Start("Dirty"));
+        await f.Running(clean.Id);
+        await f.Running(dirty.Id);
+        File.WriteAllText(Path.Combine(f.Store.WorktreesDirectory, dirty.Id.ToString(), "new.txt"), "unsaved");
+        Assert.Equal([dirty.Id], (await Worktrees.UncommittedAsync(f.Store)).Select(t => t.Id));
+        var branch = f.Store.GetThread(dirty.Id).Branch!;
+        await f.Host.DisposeAsync();
+        await f.Catalog.DeleteAsync(f.Store);
+        Assert.Empty(f.Catalog.List());
+        Assert.False(Directory.Exists(f.Store.Root));
+        Assert.True(File.Exists(Path.Combine(f.Work, "a.txt")));
+        await Fixture.Git(f.Work, "checkout", "-q", branch); // Fails while git still counts the branch as used by the worktree.
+    }
+
+    [Fact]
+    public async Task A_renamed_project_keeps_its_id()
+    {
+        await using var f = new Fixture();
+        f.Catalog.Create("Docs", null, [f.Work]);
+        f.Catalog.Rename(f.Store, " Shop\n");
+        Assert.Equal(f.Store.Id, f.Catalog.Find("shop")!.Id);
+        Assert.Null(f.Catalog.Find("Test project"));
+        f.Catalog.Rename(f.Store, "SHOP"); // Its own name is not taken.
+        Assert.Throws<ProjectException>(() => f.Catalog.Rename(f.Store, "docs"));
+        Assert.Throws<ProjectException>(() => f.Catalog.Rename(f.Store, " "));
+        Assert.Equal("SHOP", f.Store.Project.Name);
     }
 }

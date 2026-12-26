@@ -235,6 +235,8 @@ public sealed partial class ProjectViewModel : ObservableObject, IThreadLinks, I
             : $"The command has shown nothing new for {quiet}. It may just take long, or wait for a window to be closed. Stop ends it and keeps the work.";
     }
 
+    private (int Thread, string? Decision) _answersOf;
+
     private void Show(ProjectThread? t, ThreadPulse? pulse)
     {
         Selected = t is null ? null : new(t);
@@ -251,12 +253,14 @@ public sealed partial class ProjectViewModel : ObservableObject, IThreadLinks, I
         Replace(Steps, t.Steps.Select(s => new StepRow(s.Text, s.Status == "done", s.Status == "doing")));
         var decision = t.Decisions.FirstOrDefault();
         Question = decision?.Question;
-        Replace(Answers, (decision?.Options ?? []).Select((o, i) => new AnswerRow(o, decision!.Recommended == i, new AsyncRelayCommand(() => RunAsync($"/thread answer {t.Id} {i + 1}")))));
+        // Rows that stay the same are kept: new ones would take the keyboard away from an answer at each refresh.
+        if (_answersOf != (t.Id, decision?.Id)) Replace(Answers, (decision?.Options ?? []).Select((o, i) => new AnswerRow(o, decision!.Recommended == i, new AsyncRelayCommand(() => RunAsync($"/thread answer {t.Id} {i + 1}")))));
+        _answersOf = (t.Id, decision?.Id);
         var transcript = _store.ReadTranscript(t.Id, 40);
         // The first message repeats the task, with the person's own words when some were attached.
         var brief = transcript.FirstOrDefault(m => m.From != Author.Thread && Prompts.Readable(m.Text).StartsWith(t.Task.Trim(), StringComparison.Ordinal));
         Brief = brief is null ? t.Task : Prompts.Readable(brief.Text);
-        Replace(Messages, transcript.Where(m => m != brief).Select(m => new MessageRow(m.From switch { Author.Person => "You", Author.Thread => m.FromName ?? "This thread", Author.Coordinator => "Coordinator", _ => "TauSharp" }, When(m.At), Prompts.Readable(m.Text), m.From == Author.Person)));
+        Replace(Messages, transcript.Where(m => m != brief).Select(m => new MessageRow(m.From switch { Author.Person => "You", Author.Thread => m.FromName ?? "This thread", Author.Outside => m.FromName ?? "Another conversation", Author.Coordinator => "Coordinator", _ => "TauSharp" }, When(m.At), Prompts.Readable(m.Text), m.From == Author.Person)));
         Place = t.Branch is { } b ? $"Branch {b}" : t.Directory;
         PullRequestUrl = t.PullRequest?.Url;
         CanAccept = t.State == ThreadState.Suggested;

@@ -8,51 +8,6 @@ using TauSharp.Desktop.Hosting;
 
 namespace TauSharp.Desktop.ViewModels;
 
-public sealed partial class SessionRow : ObservableObject
-{
-    public required string Cwd { get; init; }
-    public SavedSession? Saved { get; set; }
-    /// <summary>Set while the session is open in this window.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsOpen))] public partial SessionViewModel? Open { get; set; }
-    [ObservableProperty] public partial string Title { get; set; } = "";
-    [ObservableProperty] public partial string When { get; set; } = "";
-    [ObservableProperty] public partial bool IsSelected { get; set; }
-    [ObservableProperty] public partial bool IsRunning { get; set; }
-    [ObservableProperty] public partial bool NeedsYou { get; set; }
-    /// <summary>The agent finished while another session was in front.</summary>
-    [ObservableProperty] public partial bool IsUnread { get; set; }
-    [ObservableProperty] public partial bool IsRenaming { get; set; }
-    public bool IsOpen => Open is not null;
-}
-
-public sealed partial class FolderGroup(string path) : ObservableObject
-{
-    private const int Short = 6;
-    public string Path => path;
-    public string Name { get; } = System.IO.Path.GetFileName(System.IO.Path.TrimEndingDirectorySeparator(path)) is { Length: > 0 } n ? n : path;
-    public ObservableCollection<SessionRow> Rows { get; } = [];
-    public List<SessionRow> All { get; } = [];
-    [ObservableProperty] public partial bool ShowAll { get; set; }
-    [ObservableProperty] public partial int HiddenCount { get; set; }
-    [RelayCommand] private void More() { ShowAll = true; Apply(); }
-    public void Apply()
-    {
-        // Open sessions always show, so that a running one cannot hide.
-        var shown = All.Where((r, i) => ShowAll || i < Short || r.IsOpen).ToList();
-        if (!Rows.SequenceEqual(shown)) { Rows.Clear(); foreach (var r in shown) Rows.Add(r); }
-        HiddenCount = All.Count - shown.Count;
-    }
-}
-
-public sealed partial class ProjectRow : ObservableObject
-{
-    public required string Id { get; init; }
-    [ObservableProperty] public partial string Name { get; set; } = "";
-    [ObservableProperty] public partial int Waiting { get; set; }
-    [ObservableProperty] public partial bool IsWorking { get; set; }
-    [ObservableProperty] public partial bool IsSelected { get; set; }
-}
-
 public sealed record PaletteItem(string Title, string? Detail, string Icon, string Group, Func<Task> Run);
 
 /// <summary>The window: the sidebar, what is open, and the palette.</summary>
@@ -68,6 +23,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public MainViewModel(IHarness harness, DesktopState state)
     {
         (_harness, State) = (harness, state);
+        Conversations = new(harness.Conversations.FilesDirectory);
         Settings = new(harness, state);
         Settings.Updates.Interruption = Interruption;
         Settings.UrlRequested += u => UrlRequested?.Invoke(u);
@@ -87,13 +43,16 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public DesktopState State { get; }
     public SettingsViewModel Settings { get; }
     public ObservableCollection<FolderGroup> Folders { get; } = [];
+    /// <summary>Sessions that were started without a folder.</summary>
+    public FolderGroup Conversations { get; }
+    /// <summary>All sessions in the sidebar.</summary>
+    public IEnumerable<SessionRow> AllRows => Conversations.All.Concat(Folders.SelectMany(f => f.All));
     public ObservableCollection<ProjectRow> Projects { get; } = [];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSession), nameof(IsStart), nameof(WindowTitle))] public partial SessionViewModel? Session { get; private set; }
     [ObservableProperty] public partial ProjectViewModel? Project { get; private set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSession), nameof(IsStart))] public partial bool IsSettings { get; set; }
     [ObservableProperty] public partial bool SidebarOpen { get; set; } = true;
     [ObservableProperty] public partial bool PanelOpen { get; set; }
-    [ObservableProperty] public partial double PanelWidth { get; set; } = 348;
     [ObservableProperty] public partial bool HasProvider { get; set; }
     [ObservableProperty] public partial bool IsLoading { get; set; } = true;
     [ObservableProperty] public partial string? Problem { get; set; }
@@ -107,16 +66,57 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public event Action<SessionViewModel, string>? AttentionRequested;
     public Func<string, string, Task<bool>>? Confirm { get; set; }
 
+    // ---- Widths of the sidebar and the side panel ----
+
+    /// <summary>Below this width the sidebar and the side panel would squeeze the conversation, so only one of them stays open.</summary>
+    private const double BothFit = 1080;
+    private const double SidebarMin = 200, PanelMin = 280, ConversationMin = 400;
+    private double _windowWidth = 1280;
+
+    [ObservableProperty] public partial double SidebarWidth { get; private set; } = 272;
+    [ObservableProperty] public partial double PanelWidth { get; private set; } = 348;
+
+    public void FitTo(double windowWidth)
+    {
+        _windowWidth = windowWidth;
+        IsNarrow = windowWidth < BothFit;
+        Fit();
+    }
+
+    /// <summary>Shows the widths the user chose as far as the window has room for them. A small window does not change the choice.</summary>
+    private void Fit()
+    {
+        SidebarWidth = Limit(State.SidebarWidth ?? 272, SidebarMin, PanelOpen ? PanelMin : 0);
+        // A wide screen has room to spare beside the conversation, and thread texts read better with more of it.
+        PanelWidth = Limit(State.PanelWidth ?? Math.Clamp(_windowWidth * 0.2, 348, 520), PanelMin, SidebarOpen ? SidebarWidth : 0);
+    }
+
+    private double Limit(double width, double min, double other) => Math.Clamp(width, min, Math.Max(min, _windowWidth - ConversationMin - other));
+
+    /// <summary>Sets the width that the user drags to. The other side keeps its width, and null goes back to the automatic one.</summary>
+    public void ResizeSidebar(double? width)
+    {
+        State.SidebarWidth = width is { } w ? Limit(w, SidebarMin, PanelOpen ? PanelWidth : 0) : null;
+        Fit();
+    }
+
+    public void ResizePanel(double? width)
+    {
+        State.PanelWidth = width is { } w ? Limit(w, PanelMin, SidebarOpen ? SidebarWidth : 0) : null;
+        Fit();
+    }
+
     /// <summary>The window has room for the sidebar or the side panel, but not for both.</summary>
     [ObservableProperty] public partial bool IsNarrow { get; set; }
     partial void OnIsNarrowChanged(bool value) { if (value && SidebarOpen && PanelOpen) Yield(() => PanelOpen = false); else if (!value) Yield(() => PanelOpen = State.PanelOpen); }
-    partial void OnSidebarOpenChanged(bool value) { if (value && IsNarrow) Yield(() => PanelOpen = false); }
+    partial void OnSidebarOpenChanged(bool value) { if (value && IsNarrow) Yield(() => PanelOpen = false); Fit(); }
     private bool _yielding;
     /// <summary>Changes the panel because of the window size, which is not a choice of the user to remember.</summary>
     private void Yield(Action change) { _yielding = true; try { change(); } finally { _yielding = false; } }
 
     partial void OnPanelOpenChanged(bool value)
     {
+        Fit();
         if (_yielding) return;
         if (value && IsNarrow) SidebarOpen = false;
         State.PanelOpen = value;
@@ -155,13 +155,14 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     private void Arrange(IReadOnlyList<SavedSession> saved)
     {
-        var rows = Folders.SelectMany(f => f.All).ToList();
+        var rows = AllRows.ToList();
         var coordinators = State.Coordinators.Values.ToHashSet();
-        var folders = saved.Select(s => s.Cwd).Concat(_open.Select(s => s.Cwd)).Concat(State.Folders).Distinct().ToList();
+        var folders = saved.Select(s => s.Cwd).Concat(_open.Select(s => s.Cwd)).Concat(State.Folders).Append(Conversations.Path).Distinct().ToList();
         var next = new List<(FolderGroup Group, DateTimeOffset Latest)>();
         foreach (var folder in folders)
         {
-            var group = Folders.FirstOrDefault(f => f.Path == folder) ?? new FolderGroup(folder);
+            var outside = folder == Conversations.Path;
+            var group = outside ? Conversations : Folders.FirstOrDefault(f => f.Path == folder) ?? new FolderGroup(folder);
             var all = new List<SessionRow>();
             foreach (var s in _open.Where(o => o.Cwd == folder && !_coordinators.ContainsValue(o) && !saved.Any(x => x.File == o.File)).Reverse())
                 all.Add(rows.FirstOrDefault(r => r.Open == s) ?? Track(new SessionRow { Cwd = folder, Title = s.Title, When = "", Open = s }));
@@ -176,11 +177,10 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
                 all.Add(row);
             }
             // A folder whose sessions are gone stays only while the user has it open or picked it.
-            if (all.Count == 0 && !State.Folders.Contains(folder)) continue;
-            group.All.Clear();
-            group.All.AddRange(all);
-            group.Apply();
-            next.Add((group, all.Any(r => r.Saved is null) ? DateTimeOffset.MaxValue : all.FirstOrDefault()?.Saved?.UpdatedAt ?? DateTimeOffset.MinValue));
+            if (all.Count == 0 && !outside && !State.Folders.Contains(folder)) continue;
+            group.Show(all, State.SessionOrder.GetValueOrDefault(folder));
+            if (outside) continue;
+            next.Add((group, all.Any(r => r.Saved is null) ? DateTimeOffset.MaxValue : all.Max(r => r.Saved?.UpdatedAt) ?? DateTimeOffset.MinValue));
         }
         var sorted = next.OrderByDescending(n => n.Latest).Select(n => n.Group).ToList();
         if (!Folders.SequenceEqual(sorted)) { Folders.Clear(); foreach (var f in sorted) Folders.Add(f); }
@@ -203,7 +203,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     private void MarkSelected()
     {
-        foreach (var r in Folders.SelectMany(f => f.All)) { r.IsSelected = r.Open is not null && r.Open == Session && !IsSettings; if (r.IsSelected) r.IsUnread = false; }
+        foreach (var r in AllRows) { r.IsSelected = r.Open is not null && r.Open == Session && !IsSettings; if (r.IsSelected) r.IsUnread = false; }
         foreach (var p in Projects) p.IsSelected = Session is not null && _coordinators.GetValueOrDefault(p.Id) == Session && !IsSettings;
     }
     partial void OnIsSettingsChanged(bool value) => MarkSelected();
@@ -212,28 +212,45 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     {
         try
         {
-            var all = _harness.Projects.List().Where(p => !p.Project.Archived).ToList();
+            var all = _harness.Projects.List().Where(p => !_deleting.Contains(p.Id) && !p.Project.Archived).ToList();
             foreach (var gone in Projects.Where(r => all.All(p => p.Id != r.Id)).ToList()) Projects.Remove(gone);
             foreach (var p in all)
             {
                 if (Projects.FirstOrDefault(r => r.Id == p.Id) is not { } row) Projects.Add(row = new() { Id = p.Id });
                 var threads = p.ListThreads();
-                (row.Name, row.Waiting, row.IsWorking) = (p.Project.Name, threads.Count(t => t.State == TauSharp.Projects.ThreadState.WaitingOnYou), threads.Any(t => t.State == TauSharp.Projects.ThreadState.Working));
+                var coordinator = _coordinators.GetValueOrDefault(p.Id);
+                coordinator?.ShowAsProject(p.Project.Name);
+                (row.Name, row.Waiting, row.NeedsYou) = (p.Project.Name, threads.Count(t => t.State == TauSharp.Projects.ThreadState.WaitingOnYou), coordinator?.NeedsYou == true);
+                row.IsWorking = coordinator?.IsRunning == true || threads.Any(t => t.State == TauSharp.Projects.ThreadState.Working);
+                if (coordinator is null && HasProvider && !p.Project.Paused && p.ReadEvents().Select(e => e.Event).LastOrDefault(e => e.Type == TauSharp.Projects.EventTypes.FromOutside) is { } mail && IsWaiting(p.Id, mail.At)) _ = OpenProjectAsync(row, false);
             }
+            ArrangeProjects();
+            if (!HasProvider) return;
+            foreach (var c in _harness.Conversations.List())
+                if (_harness.Conversations.ReadMail(c.Id) is [.., var last] && IsWaiting(c.Id, last.Mail.At) && AllRows.FirstOrDefault(r => r.Saved?.File == c.SessionFile) is { Open: null } closed) _ = OpenAsync(closed, false);
         }
         catch (Exception e) when (e is IOException or TauSharp.Projects.ProjectException or System.Text.Json.JsonException) { /* Being written; the next tick reads again. */ }
     }
+
+    private readonly HashSet<(string Id, DateTimeOffset At)> _woken = [];
+
+    /// <summary>
+    /// Whether a message found nobody to take it. A conversation that is open in another program takes its messages
+    /// at once, so one that lies for a while means that it is closed. Each message opens it at most once.
+    /// </summary>
+    private bool IsWaiting(string id, DateTimeOffset at) => DateTimeOffset.UtcNow - at > TimeSpan.FromSeconds(4) && _woken.Add((id, at));
 
     // ---- Opening ----
 
     private SessionViewModel Add(string cwd, string? file, string title, string? project = null)
     {
-        var s = new SessionViewModel(_harness, cwd, file, title) { ProjectName = project, AppCommand = RunCommand, AppCommands = [.. Commands.Select(c => (c.Name, c.Description))] };
+        var s = new SessionViewModel(_harness, cwd, file, title) { AppCommand = RunCommand, AppCommands = [.. Commands.Select(c => (c.Name, c.Description))] };
+        if (project is not null) s.ShowAsProject(project);
         s.UrlRequested += u => UrlRequested?.Invoke(u);
         s.Saved += () => _ = LoadAsync();
         s.Settled += x =>
         {
-            if (x != Session) foreach (var r in Folders.SelectMany(f => f.All).Where(r => r.Open == x)) r.IsUnread = true;
+            if (x != Session) foreach (var r in AllRows.Where(r => r.Open == x)) r.IsUnread = true;
             AttentionRequested?.Invoke(x, "is done");
         };
         s.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(s.NeedsYou) && s.NeedsYou) AttentionRequested?.Invoke(s, "has a question for you"); };
@@ -251,9 +268,10 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     public async Task NewSessionAsync(string cwd)
     {
-        State.Remember(cwd);
+        if (cwd == Conversations.Path) Directory.CreateDirectory(cwd);
+        else State.Remember(cwd);
         // One empty session per folder is enough.
-        var s = _open.FirstOrDefault(o => o.Cwd == cwd && o.IsNew && !_sides.ContainsKey(o)) ?? Add(cwd, null, "New session");
+        var s = _open.FirstOrDefault(o => o.Cwd == cwd && o.IsNew && !_sides.ContainsKey(o)) ?? Add(cwd, null, cwd == Conversations.Path ? "New conversation" : "New session");
         Show(s);
         _ = LoadAsync();
         await s.OpenAsync();
@@ -262,37 +280,46 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     [RelayCommand]
     private Task New(string? cwd)
     {
-        cwd ??= Session?.Cwd ?? Folders.FirstOrDefault()?.Path;
+        cwd ??= CurrentFolder;
         if (cwd is null || !Directory.Exists(cwd)) { PickFolderRequested?.Invoke(); return Task.CompletedTask; }
         return NewSessionAsync(cwd);
     }
 
+    /// <summary>The folder that new sessions and projects start in.</summary>
+    private string? CurrentFolder => Session is { IsConversation: false } s ? s.Cwd : Folders.FirstOrDefault()?.Path;
+
+    [RelayCommand] private Task NewConversation() => NewSessionAsync(Conversations.Path);
+
     [RelayCommand] private void PickFolder() => PickFolderRequested?.Invoke();
 
     [RelayCommand]
-    private async Task Open(SessionRow row)
+    private Task Open(SessionRow row) => OpenAsync(row, true);
+
+    /// <param name="show">False opens it in the background, to take a message.</param>
+    private async Task OpenAsync(SessionRow row, bool show)
     {
         if (row.Open is null)
         {
             row.Open = Add(row.Cwd, row.Saved!.File, row.Title);
             Track(row);
         }
-        Show(row.Open);
+        if (show) Show(row.Open);
         await row.Open.OpenAsync();
     }
 
     [RelayCommand]
-    private async Task OpenProject(ProjectRow row)
+    private Task OpenProject(ProjectRow row) => OpenProjectAsync(row, true);
+
+    private async Task OpenProjectAsync(ProjectRow row, bool show)
     {
-        if (_coordinators.TryGetValue(row.Id, out var known)) { Show(known); return; }
+        if (_coordinators.TryGetValue(row.Id, out var known)) { if (show) Show(known); return; }
         if (_harness.Projects.Find(row.Id) is not { } store) return;
         var file = State.Coordinators.GetValueOrDefault(row.Id) is { } f && File.Exists(f) ? f : null;
         var s = Add(store.Project.Directories.FirstOrDefault(Directory.Exists) ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), file, store.Project.Name, store.Project.Name);
         _coordinators[row.Id] = s;
         var side = _sides[s] = new(store, s);
         side.ThreadOpened += () => PanelOpen = true;
-        PanelOpen = true;
-        Show(s);
+        if (show) { PanelOpen = true; Show(s); }
         await s.OpenAsync();
         // A saved coordinator session opens its project by itself.
         if (file is null && s.Conversation is { } c) await s.RunAsync(() => c.SubmitAsync($"/project open {store.Project.Name}", [], TauSharp.Extensibility.MessageDelivery.Steer));
@@ -307,7 +334,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     private async Task CreateProject()
     {
         if (NewProjectName.Trim() is not { Length: > 0 } name) return;
-        var cwd = Session?.Cwd ?? Folders.FirstOrDefault()?.Path;
+        var cwd = CurrentFolder;
         if (cwd is null) { PickFolderRequested?.Invoke(); return; }
         try
         {
@@ -339,31 +366,6 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         foreach (var k in _coordinators.Where(c => c.Value == s).Select(c => c.Key).ToList()) _coordinators.Remove(k);
         if (Session == s) { Session = null; Project = null; }
         await s.DisposeAsync();
-    }
-
-    [RelayCommand]
-    private async Task Delete(SessionRow row)
-    {
-        if (Confirm is null || !await Confirm($"Delete “{Short(row.Title)}”?", "The conversation is deleted from this computer for good. Files it changed stay as they are.")) return;
-        if (row.Open is { } s) await CloseAsync(s);
-        if (row.Saved is { } saved)
-            try { await Task.Run(() => _harness.DeleteSession(saved)); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _harness.Log.Write(LogKind.Notice, e, "Deleting a session"); Problem = $"The session could not be deleted: {e.Message}"; }
-        await LoadAsync();
-    }
-
-    private static string Short(string s) => s.Length > 60 ? s[..60] + "…" : s;
-
-    [RelayCommand] private void Rename(SessionRow row) => row.IsRenaming = true;
-    public async Task FinishRenameAsync(SessionRow row, string name)
-    {
-        if (!row.IsRenaming) return;
-        row.IsRenaming = false;
-        if (row.Saved is not { } saved || name.Trim() is not { Length: > 0 } clean || clean == row.Title) return;
-        row.Title = clean;
-        if (row.Open is { } open) open.Title = clean;
-        await Task.Run(() => _harness.RenameSession(saved, clean));
-        await LoadAsync();
     }
 
     public void ShowNext(int step)
@@ -403,7 +405,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     private static readonly Command[] Commands =
     [
-        new("new", "plus", "Start a new session in this folder", (m, s, a) => _ = m.NewSessionAsync(s.Cwd)),
+        new("new", "plus", "Start a new session here", (m, s, a) => _ = m.NewSessionAsync(s.Cwd)),
         new("resume", "history", "Find an earlier session", (m, _, _) => m.OpenPalette()),
         new("model", "cpu", "Choose a model", (m, s, q) => m.OpenModels(q)),
         new("login", "log-in", "Connect a provider", (m, _, _) => _ = m.ShowProviders()),
@@ -412,7 +414,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         new("compact", "minimize-2", "Summarize the conversation to free up context", (m, s, a) => _ = s.RunAsync(() => s.Conversation!.CompactAsync(a.Length > 0 ? a : null))),
         new("tree", "undo-2", "Go back to an earlier point", (m, _, _) => m.OpenHistory(false)),
         new("fork", "git-fork", "Copy the conversation up to an earlier point", (m, _, _) => m.OpenHistory(true)),
-        new("name", "pencil", "Rename this session", (_, s, a) => { if (a.Length > 0 && s.Conversation is { } c) { c.Session.Name = a; s.Title = a; } }),
+        new("name", "pencil", "Rename this session", (m, s, a) => _ = m.RenameAsync(s, a)),
         new("reload", "refresh-cw", "Load extensions, skills and settings again", (_, s, _) => _ = s.RunAsync(() => s.Conversation!.ReloadAsync())),
         new("export", "download", "Save the conversation as a web page", (_, s, _) => _ = s.RunAsync(() => { s.UI.Notify($"Saved as {s.Conversation!.Export()}"); return Task.CompletedTask; })),
         new("logs", "file-text", "Show what failed or took long, and export it", (m, _, _) => _ = m.ShowLogs()),
@@ -445,8 +447,10 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     [RelayCommand] public void OpenPalette() => OpenPalette("Search sessions and commands",
     [
         .. Commands.Where(_ => Session?.Conversation is not null).Select(c => new PaletteItem(c.Description, "/" + c.Name, c.Icon, "Commands", () => { c.Run(this, Session!, ""); return Task.CompletedTask; })),
+        new("Start a conversation without a folder", null, "message-square", "Commands", NewConversation),
         new("Open a folder", null, "folder-open", "Commands", () => { PickFolderRequested?.Invoke(); return Task.CompletedTask; }),
         .. Projects.Select(p => new PaletteItem(p.Name, "Project", "layers", "Projects", () => OpenProject(p))),
+        .. Conversations.All.Select(r => new PaletteItem(r.Title, "Conversation", "message-square", "Sessions", () => Open(r))),
         .. Folders.SelectMany(f => f.All.Select(r => new PaletteItem(r.Title, f.Name, "message-square", "Sessions", () => Open(r)))),
     ]);
 
@@ -493,39 +497,11 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     private void Filter()
     {
-        var words = PaletteQuery.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         PaletteItems.Clear();
-        foreach (var (item, _) in _found.Select(i => (Item: i, Rank: Rank(i, words))).Where(f => f.Rank is not null).OrderBy(f => f.Rank).Take(60)) PaletteItems.Add(item);
+        foreach (var item in Search.Find(_found, PaletteQuery, i => (i.Title, i.Detail)).Take(60)) PaletteItems.Add(item);
         // The list drops its selection when it empties, so set it anew.
         PaletteIndex = -1;
         PaletteIndex = 0;
-    }
-
-    /// <summary>How well an item fits, lower is better, or null when a word is missing. "de" means DeepSeek before Claude.</summary>
-    private static int? Rank(PaletteItem item, string[] words)
-    {
-        var sum = 0;
-        foreach (var w in words)
-            switch ((Place(item.Title, w), Place(item.Detail, w)))
-            {
-                case ({ } title, var detail): sum += title < 2 ? title : detail < 2 ? 2 : 3; break;
-                case (null, { } detail): sum += detail < 2 ? 2 : 4; break;
-                default: return null;
-            }
-        return sum;
-    }
-
-    /// <summary>0 when the text starts with the word, 1 when one of its words does, 2 when it only contains it.</summary>
-    private static int? Place(string? text, string word)
-    {
-        int? place = null;
-        for (var at = -1; text is not null && (at = text.IndexOf(word, at + 1, StringComparison.OrdinalIgnoreCase)) >= 0;)
-        {
-            if (at == 0) return 0;
-            if (!char.IsLetterOrDigit(text[at - 1]) || char.IsUpper(text[at]) && char.IsLower(text[at - 1])) return 1;
-            place = 2;
-        }
-        return place;
     }
 
     [RelayCommand]

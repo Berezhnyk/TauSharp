@@ -1,15 +1,19 @@
 using System.Text.Json.Nodes;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.VisualTree;
 using TauSharp.Ai;
+using TauSharp.CodingAgent;
 using TauSharp.Desktop.Controls;
 using TauSharp.Desktop.Hosting;
 using TauSharp.Desktop.ViewModels;
+using TauSharp.Desktop.Views;
 using TauSharp.Extensions.ComputerUse;
 using TauSharp.Projects;
+using MouseButton = Avalonia.Input.MouseButton;
 using ThreadState = TauSharp.Projects.ThreadState;
 
 namespace TauSharp.Desktop.Tests;
@@ -202,6 +206,75 @@ public sealed class DeskTests
     });
 
     [Fact]
+    public Task The_sidebar_and_the_panel_can_be_resized() => TestApp.Run(async () =>
+    {
+        await using var d = new Desk();
+        d.Window.Width = 3440;
+        d.Window.Height = 1440;
+        await d.Main.NewSessionAsync(d.Cwd);
+        var (left, right) = (await d.FindAsync<PanelEdge>("SidebarEdge"), await d.FindAsync<PanelEdge>("PanelEdge"));
+        await d.Until(() => d.Main.PanelWidth == 520 && right.Bounds.Height > 0, "the wide window");
+        // Moves the edge in two steps, as a hand does.
+        // Each starts at another height, or two in a row would count as a double click.
+        var y = 60;
+        void Drag(PanelEdge edge, double by)
+        {
+            var from = edge.TranslatePoint(new(4, y += 40), d.Window)!.Value;
+            d.Window.MouseDown(from, MouseButton.Left);
+            d.Window.MouseMove(from.WithX(from.X + by / 2));
+            d.Window.MouseMove(from.WithX(from.X + by));
+            d.Window.MouseUp(from.WithX(from.X + by), MouseButton.Left);
+        }
+        DesktopState Saved() => DesktopState.Load(Path.Combine(d.Root, "agent"));
+
+        var input = await d.FindAsync<TextBox>("Input");
+        await d.Until(() => input.IsFocused, "the message box to have the keyboard");
+        Drag(left, 0);
+        Assert.Null(Saved().SidebarWidth);
+        Drag(left, 150);
+        Assert.Equal((422, 520), (d.Main.SidebarWidth, d.Main.PanelWidth));
+        Drag(right, -600);
+        Assert.Equal((422, 1120), (d.Main.SidebarWidth, d.Main.PanelWidth));
+        Assert.Equal((422d, 1120d), (Saved().SidebarWidth, Saved().PanelWidth));
+        Assert.True(input.IsFocused);
+        await d.ShotAsync("resized");
+        Assert.Equal(1120, d.Window.GetVisualDescendants().OfType<SidePanel>().Single().Bounds.Width);
+
+        // The conversation keeps its room, in a drag and in a smaller window, which does not forget the choice.
+        Drag(left, 3000);
+        Assert.Equal(3440 - 1120 - 400, d.Main.SidebarWidth);
+        Drag(left, -3000);
+        Assert.Equal(200, d.Main.SidebarWidth);
+        d.Window.Width = 1300;
+        await d.Until(() => d.Main.PanelWidth == 700, "the panel to make room");
+        await d.ShotAsync("resized-small");
+        d.Window.Width = 3440;
+        await d.Until(() => d.Main.PanelWidth == 1120, "the chosen width");
+
+        right.Focus();
+        d.Window.KeyPressQwerty(PhysicalKey.ArrowLeft, RawInputModifiers.None);
+        Assert.Equal(1136, Saved().PanelWidth);
+        await d.ShotAsync("resize-edge");
+        var at = right.TranslatePoint(new(4, 20), d.Window)!.Value;
+        for (var i = 0; i < 2; i++) { d.Window.MouseDown(at, MouseButton.Left); d.Window.MouseUp(at, MouseButton.Left); }
+        Assert.Equal(520, d.Main.PanelWidth);
+        Assert.Null(Saved().PanelWidth);
+    });
+
+    [Fact]
+    public Task Chosen_widths_come_back_after_a_restart() => TestApp.Run(async () =>
+    {
+        await using var d = new Desk(prepare: d =>
+        {
+            var state = DesktopState.Load(Path.Combine(d.Root, "agent"));
+            (state.Width, state.SidebarWidth, state.PanelWidth) = (2000, 340, 610);
+            state.Save();
+        });
+        await d.Main.NewSessionAsync(d.Cwd);
+        await d.Until(() => (d.Main.SidebarWidth, d.Main.PanelWidth) == (340, 610), "the chosen widths");
+    });
+
+    [Fact]
     public Task Several_projects_and_a_session_stay_open_side_by_side() => TestApp.Run(async () =>
     {
         await using var d = new Desk(prepare: d =>
@@ -225,6 +298,77 @@ public sealed class DeskTests
             await d.Until(() => d.Main.Project.IsPaused, row.Name + " to pause");
             Assert.DoesNotContain(d.Session.Items.OfType<NoticeItem>(), n => n.IsError);
         }
+    });
+
+    [Fact]
+    public Task A_conversation_without_a_folder_asks_a_closed_project_and_gets_the_answer() => TestApp.Run(async () =>
+    {
+        await using var d = new Desk(prepare: d =>
+        {
+            var p = d.Harness.Projects.Create("Payments", "Move checkout to the new payment service.", [d.Cwd]);
+            p.CreateThread(id => new() { Id = id, Title = "Migrate refunds", Task = "Migrate refunds", Directory = d.Cwd, State = ThreadState.WaitingOnYou, Decisions = [new() { Id = "d", Question = "Keep the old refund window?" }] });
+        });
+        await d.ShotAsync("start-conversation");
+        // Both conversations use the same scripted model, so it answers by what it was sent last.
+        AssistantMessage Next(IReadOnlyList<Message> messages) => messages.Last(m => m is not SystemMessage) switch
+        {
+            ToolResultMessage { ToolName: "projects_look" } => FauxApi.Message(new TextContent("**Payments** has one open thread, *Migrate refunds*. It waits for you: should the old refund window stay?")),
+            ToolResultMessage => FauxApi.Message(new TextContent("I passed it on.")),
+            UserMessage m when m.PreviewText().Contains("outside_message") => FauxApi.Message(new ToolCall { Id = "a1", Name = "conversation_message", Arguments = new JsonObject { ["to"] = System.Text.RegularExpressions.Regex.Match(m.PreviewText(), "reply_to=\"([^\"]+)\"").Groups[1].Value, ["text"] = "Refunds ship on Friday." } }),
+            UserMessage m when m.PreviewText().Contains("another conversation: Payments") => FauxApi.Message(new TextContent("Payments says that refunds ship on Friday.")),
+            UserMessage m when m.PreviewText().Contains("How is") => FauxApi.Message(new ToolCall { Id = "l1", Name = "projects_look", Arguments = new JsonObject { ["project"] = "Payments" } }),
+            _ => FauxApi.Message(new ToolCall { Id = "m1", Name = "conversation_message", Arguments = new JsonObject { ["to"] = "Payments", ["text"] = "When do refunds ship?" } }),
+        };
+        for (var i = 0; i < 12; i++) d.Model.Reply((messages, _) => Next(messages));
+
+        d.Window.KeyPressQwerty(PhysicalKey.N, (OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control) | RawInputModifiers.Shift);
+        await d.Until(() => d.Main.Session is { IsConversation: true, IsOpening: false }, "the conversation");
+        Assert.Empty(d.Main.Folders);
+        await d.ShotAsync("conversation-new");
+        d.Send("How is the payments project doing?");
+        await d.Until(() => d.Session.Items.OfType<TextItem>().Any(t => t.Text.Contains("one open thread")), "the state of the project");
+        await d.Idle();
+        d.Send("Ask them when refunds ship.");
+        await d.Until(() => d.Session.NeedsYou, "the question before sending");
+        await d.ShotAsync("conversation-asks");
+        d.Session.CurrentDialog!.Choices[0].Pick.Execute(null);
+        await d.Until(() => d.Session.Items.OfType<TextItem>().Any(t => t.Text.Contains("ship on Friday")), "the answer from the project");
+        await d.Idle();
+        Assert.True(d.Session.IsConversation); // The project opened in the background.
+        await d.ShotAsync("conversation-answered");
+        Assert.Equal("How is the payments project doing?", Assert.Single(d.Main.Conversations.Rows).Title);
+        Assert.Empty(d.Main.Folders);
+        // A new session or project does not start in the place where conversations keep their files.
+        var asked = false;
+        d.Main.PickFolderRequested += () => asked = true;
+        await d.Main.NewCommand.ExecuteAsync(null);
+        Assert.True(asked);
+        await d.Main.OpenProjectCommand.ExecuteAsync(d.Main.Projects.Single());
+        await d.Idle();
+        Assert.Contains(d.Session.Items.OfType<NoticeItem>(), n => n.Text.Contains("When do refunds ship?"));
+        await d.ShotAsync("conversation-project");
+    });
+
+    [Fact]
+    public Task A_message_opens_a_closed_conversation_in_the_background() => TestApp.Run(async () =>
+    {
+        await using var d = new Desk();
+        d.Model.Reply("Noted.").Reply("The guide is done, so I can plan the release.");
+        await d.Main.NewConversationCommand.ExecuteAsync(null);
+        d.Send("Tell me when the guide is done");
+        await d.Until(() => d.Session.Items.OfType<TextItem>().Any(), "the answer");
+        await d.Idle();
+        await d.Until(() => d.Main.Conversations.All.Any(r => r.Saved is not null), "the saved conversation");
+        await d.Main.CloseSessionCommand.ExecuteAsync(d.Main.Conversations.All.Single());
+        var me = Assert.Single(d.Harness.Conversations.List());
+        Assert.Equal("Tell me when the guide is done", me.Title);
+        d.Harness.Conversations.Send(me.Id, new("docs", "Docs", "The guide is done.", 1, DateTimeOffset.UtcNow));
+        await d.Until(() => d.Main.Conversations.All.Single() is { IsUnread: true, IsRunning: false }, "the conversation to answer");
+        Assert.Null(d.Main.Session);
+        await d.ShotAsync("conversation-unread");
+        d.Main.Confirm = (_, _) => Task.FromResult(true);
+        await d.Main.DeleteCommand.ExecuteAsync(d.Main.Conversations.All.Single());
+        Assert.Empty(Directory.GetDirectories(d.Harness.Conversations.Root).Where(x => Path.GetFileName(x) != "files"));
     });
 
     [Fact]
@@ -354,7 +498,9 @@ public sealed class DeskTests
         // Another session comes and goes without taking the models away.
         var first = d.Session;
         await d.Main.NewSessionAsync(d.Cwd);
-        await d.Main.CloseSessionCommand.ExecuteAsync(d.Main.Folders.SelectMany(f => f.All).First(r => r.Open is not null && r.Open != first));
+        SessionRow? Other() => d.Main.Folders.SelectMany(f => f.All).FirstOrDefault(r => r.Open is not null && r.Open != first);
+        await d.Until(() => Other() is not null, "the second session in the sidebar");
+        await d.Main.CloseSessionCommand.ExecuteAsync(Other()!);
         Assert.Equal(2, d.Harness.Models.GetModels("lm-studio").Count);
         Assert.Equal("Free", first.CostText);
     });
@@ -550,6 +696,12 @@ public sealed class DeskTests
         d.Main.Project.OpenCommand.Execute(row);
         await d.ShotAsync($"thread-{theme}");
         Assert.Equal(2, d.Main.Project.Answers.Count);
+        // The question of a thread is reached from the message box, and a refresh leaves the keyboard on its answer.
+        (await d.FindAsync<TextBox>("Input")).Focus();
+        d.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.Shift);
+        d.Window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+        d.Main.Project.Refresh();
+        Assert.Equal("Once, then ask the customer", ((d.Window.FocusManager?.GetFocusedElement() as Button)?.DataContext as AnswerRow)?.Text);
         ThreadRow Row(string title) => d.Main.Project!.Groups.SelectMany(g => g.Threads).Single(t => t.Title == title);
         // A working thread shows what it does, and says so when nothing has moved for long.
         d.Main.Project.OpenCommand.Execute(Row("Add idempotency keys"));

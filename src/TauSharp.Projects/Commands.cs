@@ -22,6 +22,7 @@ public sealed class ProjectCommands(ProjectHost host, ICommandUi ui)
     [
         ("/project", "show the overview"),
         ("/project instructions", "edit the standing instructions"),
+        ("/project rename <name>", "rename the project"),
         ("/project goal <text>", "set the goal"),
         ("/project memory [path]", "list memory, or show one document"),
         ("/project forget <path>", "delete a memory document"),

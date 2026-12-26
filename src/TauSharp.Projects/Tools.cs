@@ -150,22 +150,6 @@ public static class ProjectTools
                     return "Updated.";
                 }),
 
-            new("project_message_project", "Message project", "Send a message to the coordinator of another project. The person confirms it unless they allowed that project before.",
-                Schema.Object(("project", Schema.Of("string", "The other project's name."), true), ("text", Schema.Of("string", "The message."), true)),
-                async (a, ct) =>
-                {
-                    var target = host.Catalog?.Find(a.Need("project")) ?? throw new ProjectException($"There is no project named \"{a.Need("project")}\".");
-                    var text = a.Need("text");
-                    if (!store.Project.TrustedProjects.Contains(target.Id))
-                    {
-                        var choice = await context.ChooseAsync($"Send this to the project \"{target.Project.Name}\"?\n\n{text}", ["Send once", "Always allow", "Don't send"], ct);
-                        if (choice is not ("Send once" or "Always allow")) return "The person did not allow this message, so it was not sent.";
-                        if (choice == "Always allow") store.UpdateProject(p => p with { TrustedProjects = [.. p.TrustedProjects, target.Id] });
-                    }
-                    host.MessageProject(target, text);
-                    return $"Sent to \"{target.Project.Name}\". It arrives when that project is open.";
-                }),
-
             MemoryTool(store),
             FilesTool(store, null),
         ];

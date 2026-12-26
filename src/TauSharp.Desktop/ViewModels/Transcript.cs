@@ -39,7 +39,9 @@ public sealed class NoticeItem(NotifyLevel level, string text, string? detail = 
     public string Text => text;
     public string? Detail => detail;
     public bool IsError => level == NotifyLevel.Error;
-    public string Icon => level == NotifyLevel.Info ? "info" : "triangle-alert";
+    /// <summary>A message from another conversation, which a coordinator's transcript shows too.</summary>
+    public bool FromOutside { get; init; }
+    public string Icon => FromOutside ? "message-square" : level == NotifyLevel.Info ? "info" : "triangle-alert";
 }
 
 public enum ToolState { Waiting, Running, Done, Failed }
@@ -143,7 +145,7 @@ public static partial class ToolText
             _ => ("wrench", Sentence(name), First()),
         };
         string First() => OneLine(args.Select(a => a.Value.Str()).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v)) ?? "");
-        string Value(string key) => key == "thread" || key == "to_thread" ? args[key].Int() is { } id ? $"#{id}" : "" : args[key].Str() ?? "";
+        string Value(string key) => key == "thread" || key == "to_thread" ? args[key].Int() is { } id ? $"#{id}" : "" : key == "to" && Guid.TryParse(args[key].Str(), out _) ? "" : args[key].Str() ?? "";
         static string In(string path) => path.Length > 0 ? $" in {path}" : "";
         static string Lines(JsonObject a) => a["offset"].Int() is { } from ? a["limit"].Int() is { } n ? $", lines {from} to {from + n - 1}" : $", from line {from}" : "";
     }
@@ -158,7 +160,8 @@ public static partial class ToolText
         ["project_manage_thread"] = ("layers", "Manage thread", ["thread", "action"]),
         ["project_schedule"] = ("calendar-clock", "Schedule", ["action", "title"]),
         ["project_update"] = ("pencil", "Update the project", ["goal"]),
-        ["project_message_project"] = ("message-square", "Write to project", ["project", "text"]),
+        ["projects_look"] = ("layers", "Look into projects", ["project", "thread", "memory", "search"]),
+        ["conversation_message"] = ("message-square", "Write to", ["to", "text"]),
         ["project_memory"] = ("archive", "Project memory", ["action", "path"]),
         ["project_files"] = ("folder", "Project files", ["action", "path"]),
         ["thread_ask"] = ("circle-question-mark", "Ask you", ["question"]),

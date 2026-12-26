@@ -6,7 +6,7 @@
       <Button Classes="icon" Margin="8,0" HorizontalAlignment="Left" Command="{Binding CloseSettingsCommand}" WindowDecorationProperties.ElementRole="User" ToolTip.Tip="Back (Esc)" AutomationProperties.Name="Back"><c:Icon NameKey="chevron-left" /></Button>
     </Border>
     <Grid Grid.Row="1" ColumnDefinitions="200,*" MaxWidth="944" DataContext="{Binding Settings}" x:DataType="vm:SettingsViewModel">
-      <StackPanel Margin="12,4" Spacing="1">
+      <StackPanel Margin="12,4" Spacing="1" XYFocus.NavigationModes="Keyboard">
         <TextBlock Classes="heading" Text="Settings" Margin="8,0,0,12" />
         <Button Classes="row nav" Classes.on="{Binding IsProviders}" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:SettingsSection.Providers}" Content="Providers" />
         <Button Classes="row nav" Classes.on="{Binding IsModel}" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:SettingsSection.Model}" Content="Model and behavior" />
@@ -131,7 +131,7 @@
           <StackPanel IsVisible="{Binding IsAppearance}" Spacing="6">
             <TextBlock Classes="heading" Text="Appearance" Margin="0,0,0,10" />
             <Border Classes="settingRow"><DockPanel>
-              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" XYFocus.NavigationModes="Keyboard">
                 <Button Classes="segment" Classes.on="{Binding Theme, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static h:AppTheme.System}}" Command="{Binding SetThemeCommand}" CommandParameter="{x:Static h:AppTheme.System}" Content="System" />
                 <Button Classes="segment" Classes.on="{Binding Theme, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static h:AppTheme.Light}}" Command="{Binding SetThemeCommand}" CommandParameter="{x:Static h:AppTheme.Light}" Content="Light" />
                 <Button Classes="segment" Classes.on="{Binding Theme, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static h:AppTheme.Dark}}" Command="{Binding SetThemeCommand}" CommandParameter="{x:Static h:AppTheme.Dark}" Content="Dark" />
@@ -139,7 +139,7 @@
               <TextBlock Text="Theme" FontWeight="Medium" VerticalAlignment="Center" />
             </DockPanel></Border>
             <Border Classes="settingRow"><DockPanel>
-              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" XYFocus.NavigationModes="Keyboard">
                 <Button Classes="segment" Classes.on="{Binding TextSize, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static h:TextSize.Small}}" Command="{Binding SetTextSizeCommand}" CommandParameter="{x:Static h:TextSize.Small}" Content="Small" />
                 <Button Classes="segment" Classes.on="{Binding TextSize, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static h:TextSize.Normal}}" Command="{Binding SetTextSizeCommand}" CommandParameter="{x:Static h:TextSize.Normal}" Content="Normal" />
                 <Button Classes="segment" Classes.on="{Binding TextSize, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static h:TextSize.Large}}" Command="{Binding SetTextSizeCommand}" CommandParameter="{x:Static h:TextSize.Large}" Content="Large" />

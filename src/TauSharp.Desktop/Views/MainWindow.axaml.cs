@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using TauSharp.Desktop.ViewModels;
 
@@ -18,17 +19,29 @@ public sealed partial class MainWindow : Window
         AddHandler(KeyDownEvent, OnKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
     }
 
-    /// <summary>Below this width the sidebar and the side panel would squeeze the conversation, so only one of them stays open.</summary>
-    private const double BothFit = 1080;
-
     protected override void OnResized(WindowResizedEventArgs e)
     {
         base.OnResized(e);
-        if (DataContext is not MainViewModel main) return;
-        main.IsNarrow = ClientSize.Width < BothFit;
-        // A wide screen has room to spare beside the conversation, and thread texts read better with more of it.
-        main.PanelWidth = Math.Clamp(ClientSize.Width * 0.2, 348, 520);
+        if (DataContext is MainViewModel main) main.FitTo(ClientSize.Width);
     }
+
+    // ---- Keyboard ----
+
+    private IInputElement? _beforeLayer;
+    /// <summary>The search list or a confirmation lies over the window and has the keyboard.</summary>
+    public bool HasLayer => ConfirmLayer.IsVisible || DataContext is MainViewModel { IsPalette: true };
+    /// <summary>What had the keyboard is gone, so key presses would reach nothing.</summary>
+    public bool HasLostFocus => FocusManager?.GetFocusedElement() is not Visual { IsEffectivelyVisible: true } v || v == this;
+
+    /// <summary>Gives the keyboard back when something closes, unless what the user chose there has taken it.</summary>
+    private void RestoreFocus() => Dispatcher.UIThread.Post(() =>
+    {
+        if (HasLayer || !HasLostFocus) return;
+        if (_beforeLayer is Visual { IsEffectivelyVisible: true } && _beforeLayer is not TextBox { Name: "Input" }) _beforeLayer.Focus();
+        else if (Main.IsSettings) this.GetVisualDescendants().OfType<SettingsView>().First().FocusSection();
+        else this.GetVisualDescendants().OfType<SessionView>().FirstOrDefault(v => v.IsEffectivelyVisible)?.FocusBottom();
+        _beforeLayer = null;
+    }, DispatcherPriority.Background);
 
     // ---- Full screen ----
 
@@ -67,6 +80,11 @@ public sealed partial class MainWindow : Window
         main.UrlRequested += async url => { if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https") await Launcher.LaunchUriAsync(uri); };
         main.Settings.Updates.RestartRequested += Close;
         main.Confirm = ConfirmAsync;
+        main.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainViewModel.IsPalette) && main.IsPalette) _beforeLayer = FocusManager?.GetFocusedElement();
+            else if (e.PropertyName is nameof(MainViewModel.IsPalette) or nameof(MainViewModel.IsSettings)) RestoreFocus();
+        };
         main.AttentionRequested += (_, _) => { if (!IsActive) Attention.Request(this); };
     }
 
@@ -83,11 +101,12 @@ public sealed partial class MainWindow : Window
         var answer = new TaskCompletionSource<bool>();
         (ConfirmTitle.Text, ConfirmText.Text) = (title, text);
         ConfirmYes.Content = title.Split(' ')[0];
-        void Done(bool yes) { ConfirmLayer.IsVisible = false; answer.TrySetResult(yes); }
+        void Done(bool yes) { ConfirmLayer.IsVisible = false; answer.TrySetResult(yes); RestoreFocus(); }
         ConfirmYes.Command = new CommunityToolkit.Mvvm.Input.RelayCommand(() => Done(true));
         ConfirmNo.Command = new CommunityToolkit.Mvvm.Input.RelayCommand(() => Done(false));
+        _beforeLayer = FocusManager?.GetFocusedElement();
         ConfirmLayer.IsVisible = true;
-        ConfirmNo.Focus();
+        ConfirmNo.Focus(NavigationMethod.Tab);
         return answer.Task;
     }
 
@@ -96,10 +115,12 @@ public sealed partial class MainWindow : Window
         var main = Main;
         if (ConfirmLayer.IsVisible) { if (e.Key == Key.Escape) { ConfirmNo.Command?.Execute(null); e.Handled = true; } return; }
         if (main.IsPalette) return;
+        if (e.Key == Key.Escape && (e.Source as Visual)?.FindAncestorOfType<SidebarView>(true)?.TakesEscape(e.Source) == true) return;
         var ctrl = e.KeyModifiers == (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control);
         var handled = true;
         if (ctrl && e.Key == Key.K) main.OpenPalette();
         else if (ctrl && e.Key == Key.N) main.NewCommand.Execute(null);
+        else if (e.KeyModifiers == ((OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control) | KeyModifiers.Shift) && e.Key == Key.N) main.NewConversationCommand.Execute(null);
         else if (ctrl && e.Key == Key.O) main.PickFolderCommand.Execute(null);
         else if (ctrl && e.Key == Key.B) main.ToggleSidebarCommand.Execute(null);
         else if (ctrl && e.Key == Key.J) main.TogglePanelCommand.Execute(null);
@@ -124,7 +145,7 @@ public sealed partial class MainWindow : Window
         base.OnClosing(e);
         if (_closing) return;
         e.Cancel = true;
-        var running = Main.Folders.SelectMany(f => f.All).Count(r => r.IsRunning) + Main.Projects.Count(p => p.IsWorking);
+        var running = Main.AllRows.Count(r => r.IsRunning) + Main.Projects.Count(p => p.IsWorking);
         // The update has asked already.
         var updating = Main.Settings.Updates.Step == UpdateStep.Restarting;
         if (running > 0 && !updating && !await ConfirmAsync("Quit TauSharp?", "Agents are still working and stop. You can continue their sessions later.")) return;

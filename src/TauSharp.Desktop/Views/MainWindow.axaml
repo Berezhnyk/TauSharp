@@ -6,12 +6,13 @@
         WindowDrawnDecorations.TitleBarDecorations="MinimizeButton,MaximizeButton,CloseButton">
   <Panel>
     <Grid ColumnDefinitions="Auto,*">
-      <v:SidebarView Width="272" IsVisible="{Binding SidebarOpen}" />
+      <v:SidebarView Width="{Binding SidebarWidth}" IsVisible="{Binding SidebarOpen}" />
       <Panel Grid.Column="1" Background="{DynamicResource Canvas}">
         <v:SessionView DataContext="{Binding Session}" IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).HasSession}" />
         <v:StartView IsVisible="{Binding IsStart}" />
         <v:SettingsView IsVisible="{Binding IsSettings}" />
       </Panel>
+      <v:PanelEdge x:Name="SidebarEdge" Grid.Column="1" HorizontalAlignment="Left" IsVisible="{Binding SidebarOpen}" AutomationProperties.Name="Width of the sidebar" />
     </Grid>
 
     <!-- Problem that belongs to no session -->
@@ -34,7 +35,7 @@
         <StackPanel Spacing="10">
           <TextBlock x:Name="ConfirmTitle" Classes="heading" TextWrapping="Wrap" />
           <TextBlock x:Name="ConfirmText" Classes="soft" TextWrapping="Wrap" />
-          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,12,0,0">
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,12,0,0" XYFocus.NavigationModes="Keyboard" KeyboardNavigation.TabNavigation="Cycle">
             <Button x:Name="ConfirmNo" Content="Cancel" />
             <Button x:Name="ConfirmYes" Classes="outline" />
           </StackPanel>
