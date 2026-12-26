@@ -139,7 +139,7 @@ tau.RegisterSettings(new()
 | `ListField` | Several lines, one per entry |
 | `ButtonField` | Does something, such as a test, and shows the text that it returns |
 
-- You store the values where you want. Use a file of your own in `ctx.AgentDir`, and `ctx.Credentials` for keys.
+- You store the values where you want. Use a file of your own in `ctx.AgentDir`, written with `AtomicFile.WriteAllText` because a session can read it at the same time, and `ctx.Credentials` for keys.
 - `Fields` runs when the page opens and again after each change. Leave out fields that do not matter for the values of others.
 - Each change is saved at once. If a function throws, the user sees the message next to the field.
 - There may be no session while the page is open, so everything that the page needs is in its context. Open sessions use a change as soon as you read your settings again: read them when you need them, not once at the start.

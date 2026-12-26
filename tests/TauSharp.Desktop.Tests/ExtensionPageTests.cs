@@ -26,7 +26,7 @@ public sealed class ExtensionPageTests
                         var file = Path.Combine(ctx.AgentDir, "weather.json");
                         if (File.Exists(file + ".broken")) throw new InvalidOperationException("The file is not valid.");
                         var c = File.Exists(file) ? JsonSerializer.Deserialize<Config>(File.ReadAllText(file))! : new();
-                        Task Save(Config n) => File.WriteAllTextAsync(file, JsonSerializer.Serialize(n));
+                        Task Save(Config n) { AtomicFile.WriteAllText(file, JsonSerializer.Serialize(n)); return Task.CompletedTask; }
                         List<SettingsField> f =
                         [
                             new ToggleField("on", "Use the weather", "The agent can ask for the weather anywhere.", c.On, (v, _) => Save(c with { On = v })),
@@ -50,7 +50,18 @@ public sealed class ExtensionPageTests
         File.WriteAllText(Path.Combine(dir, "weather.cs"), Source);
     });
 
-    private static string Saved(Desk d) => Path.Combine(d.Harness.AgentDir, "weather.json") is var f && File.Exists(f) ? File.ReadAllText(f) : "";
+    /// <summary>What is stored. The extension may replace the file at the same time, so this must not keep it from doing so.</summary>
+    private static string Saved(Desk d)
+    {
+        var file = Path.Combine(d.Harness.AgentDir, "weather.json");
+        if (!File.Exists(file)) return "";
+        try
+        {
+            using var reader = new StreamReader(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            return reader.ReadToEnd();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return ""; /* Windows is replacing it. The next look finds it. */ }
+    }
     private static T Row<T>(Desk d, string id) where T : FieldRow => (T)d.Main.Settings.Page!.Rows.Single(r => r.Field.Id == id);
     private static void Press(Desk d, PhysicalKey key, RawInputModifiers mod = RawInputModifiers.None) { d.Window.KeyPressQwerty(key, mod); d.Window.KeyReleaseQwerty(key, mod); }
     private static string? Focused(Desk d) => d.Window.FocusManager?.GetFocusedElement() is Control c ? AutomationProperties.GetName(c) ?? c.Name ?? (c as Button)?.Content as string : null;

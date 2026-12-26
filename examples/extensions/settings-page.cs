@@ -20,7 +20,8 @@ public class SettingsPageExample : IExtension
             {
                 // Runs again after each change, so the fields always show what is stored.
                 var c = Load(ctx.AgentDir);
-                Task Save(Config changed) => File.WriteAllTextAsync(FileIn(ctx.AgentDir), JsonSerializer.Serialize(changed));
+                // Replaces the file in one step, because a session can read it at the same time.
+                Task Save(Config changed) { AtomicFile.WriteAllText(FileIn(ctx.AgentDir), JsonSerializer.Serialize(changed)); return Task.CompletedTask; }
                 List<SettingsField> fields = [new ToggleField("on", "Say hello", null, c.On, (on, _) => Save(c with { On = on }))];
                 if (c.On) fields.AddRange(
                 [
