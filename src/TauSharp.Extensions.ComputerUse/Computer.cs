@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using TauSharp.Ai;
 
 namespace TauSharp.Extensions.ComputerUse;
@@ -72,7 +73,10 @@ sealed class Computer(Func<IDesktop> open) : IDisposable
         _reading = Task.Run(() =>
         {
             // The program is not ours, so its answers can fail in any way, for example because the window has just closed.
-            try { return WithoutFrames(Desktop.GetControls()); } catch (Exception e) when (e is not OutOfMemoryException) { return []; }
+            for (var i = 1; ; i++)
+                try { return WithoutFrames(Desktop.GetControls()); }
+                // A menu that opens or closes meanwhile breaks the reading, and it works again a moment later.
+                catch (Exception e) when (e is not OutOfMemoryException) { if (i == 4) return []; Thread.Sleep(150); }
         }, CancellationToken.None);
         try { return await _reading.WaitAsync(TimeSpan.FromSeconds(5), ct); } catch (TimeoutException) { return []; }
     }
@@ -116,6 +120,35 @@ sealed class Computer(Func<IDesktop> open) : IDisposable
         if (Desktop.Activate(window.Id)) return window;
         _window = before;
         throw new InvalidOperationException($"Windows did not bring \"{window.Title}\" to the front. Click it instead.");
+    }
+
+    /// <summary>Lets a window fill the screen: the first one with this title, or the one in front.</summary>
+    public async Task<WindowInfo> MaximizeAsync(string? title, CancellationToken ct)
+    {
+        var window = title is { Length: > 0 } ? Activate(title) : Desktop.GetWindows().FirstOrDefault() ?? throw new InvalidOperationException("Windows cannot be told apart on this system.");
+        Desktop.Maximize(window.Id);
+        await Task.Delay(500, ct); // It grows, and then arranges its content.
+        return window;
+    }
+
+    /// <summary>Sets a slider or number field to a value, and returns the one that it then has.</summary>
+    /// <returns>What the control then shows, which can be on another scale, or else its value.</returns>
+    public async Task<string> SetAsync(string target, double value, CancellationToken ct)
+    {
+        for (var i = 1; ; i++)
+        {
+            var sliders = (await ControlsAsync(ct)).Where(c => c.Kind is "slider" or "number field").ToList();
+            var control = sliders.FirstOrDefault(c => c.Name.Equals(target, StringComparison.OrdinalIgnoreCase));
+            double? now = null;
+            // The program is not ours, so it can fail in any way.
+            if (control is not null) try { now = await Task.Run(() => Desktop.SetValue(control, value), CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5), ct); } catch (Exception e) when (e is not (OutOfMemoryException or OperationCanceledException)) { }
+            if (now is null && i < 5) { await Task.Delay(200, ct); continue; } // It can still slide into its place after the step before.
+            if (control is null) throw new ArgumentException($"No slider or number field is named \"{target}\". {(sliders.Count == 0 ? "The system shows none in the active window." : $"There are: {string.Join("; ", sliders.Select(c => c.Name))}")}");
+            if (now is null) throw new InvalidOperationException($"\"{control.Name}\" could not be set directly. Click it and use the arrow keys, home or end.");
+            await Task.Delay(50, ct);
+            var shown = (await ControlsAsync(ct)).FirstOrDefault(c => c.Kind == control.Kind && c.Name == control.Name)?.Value;
+            return FormattableString.Invariant($"{now:0.##}") + (shown is null ? "" : $", which it shows as \"{shown}\"");
+        }
     }
 
     /// <summary>Opens a program and waits for its window. Null when none has appeared.</summary>
@@ -219,10 +252,18 @@ sealed class Computer(Func<IDesktop> open) : IDisposable
             {
                 var way = 1 - Math.Pow(1 - (double)i / steps, 3); // Slows down at the end
                 Desktop.Move((int)(from.X + (x - from.X) * way), (int)(from.Y + (y - from.Y) * way));
-                await Task.Delay(12, ct);
+                Pause(6, ct);
             }
         }
         Desktop.Move(x, y);
+    }
+
+    /// <summary>A pause shorter than the 15 ms or more that every timer of Windows takes, which would make up most of the time of a stroke.</summary>
+    static void Pause(double milliseconds, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var start = Stopwatch.GetTimestamp();
+        while (Stopwatch.GetElapsedTime(start).TotalMilliseconds < milliseconds) Thread.Yield();
     }
 
     static double Distance((int X, int Y) a, (int X, int Y) b) => Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2));
@@ -230,13 +271,13 @@ sealed class Computer(Func<IDesktop> open) : IDisposable
     public async Task ClickAsync(int x, int y, MouseButton button, int count, IReadOnlyList<int> held, CancellationToken ct)
     {
         await MoveAsync(x, y, ct);
-        await Task.Delay(50, ct); // Many programs only react to a click where they saw the mouse arrive.
+        Pause(15, ct); // Many programs only react to a click where they saw the mouse arrive.
         await HoldAsync(held, async () =>
         {
             for (var i = 0; i < count; i++)
             {
                 Desktop.Button(button, true);
-                try { await Task.Delay(30, CancellationToken.None); } finally { Desktop.Button(button, false); }
+                try { await Task.Delay(15, CancellationToken.None); } finally { Desktop.Button(button, false); }
                 if (i < count - 1) await Task.Delay(60, CancellationToken.None);
             }
         });
@@ -246,25 +287,68 @@ sealed class Computer(Func<IDesktop> open) : IDisposable
     /// <param name="careful">Waits at both ends, which programs need to notice that something is dragged and where it is dropped. Not for lines in a drawing.</param>
     public async Task DragAsync(IReadOnlyList<(int X, int Y)> points, IReadOnlyList<int> held, bool careful, CancellationToken ct)
     {
+        // Programs see only the last of the movements that arrive while they are busy, so without any pause they would cut off corners.
         const int stride = 25;
         await MoveAsync(points[0].X, points[0].Y, ct);
-        await Task.Delay(careful ? 50 : 20, ct);
+        Pause(careful ? 30 : 15, ct);
         await HoldAsync(held, async () =>
         {
             Desktop.Button(MouseButton.Left, true);
             try
             {
-                await Task.Delay(careful ? 100 : 20, ct);
+                await Task.Delay(careful ? 60 : 10, ct);
                 for (var p = 1; p < points.Count; p++)
                 {
                     var (from, to) = (points[p - 1], points[p]);
                     var steps = Math.Max(careful ? 10 : 1, (int)Math.Ceiling(Distance(from, to) / stride));
-                    for (var i = 1; i <= steps; i++) { Desktop.Move(from.X + (to.X - from.X) * i / steps, from.Y + (to.Y - from.Y) * i / steps); await Task.Delay(8, ct); }
+                    for (var i = 1; i <= steps; i++) { Desktop.Move(from.X + (to.X - from.X) * i / steps, from.Y + (to.Y - from.Y) * i / steps); Pause(careful ? 8 : 4, ct); }
                 }
-                await Task.Delay(careful ? 100 : 20, ct);
+                await Task.Delay(careful ? 60 : 10, ct);
             }
             finally { Desktop.Button(MouseButton.Left, false); }
         });
+    }
+
+    /// <summary>
+    /// A soft curve through all points, so that a few of them are enough for the outline of an animal. The same point twice in a row
+    /// stays a corner, such as the tip of an ear. A curve that ends where it begins has no corner there.
+    /// </summary>
+    public static List<(int X, int Y)> Curve(IReadOnlyList<(int X, int Y)> points)
+    {
+        var curve = new List<(int X, int Y)>();
+        var parts = new List<List<(int X, int Y)>> { new() };
+        foreach (var point in points)
+        {
+            if (parts[^1] is [.., var last] && last == point) { if (parts[^1].Count > 1) parts.Add([point]); }
+            else parts[^1].Add(point);
+        }
+        if (parts.Count > 1 && parts[^1].Count == 1) parts.RemoveAt(parts.Count - 1);
+        foreach (var part in parts)
+        {
+            var closed = parts.Count == 1 && part.Count > 3 && part[0] == part[^1];
+            if (curve.Count == 0) curve.Add(part[0]);
+            for (var i = 1; i < part.Count; i++)
+            {
+                var (b, c) = (part[i - 1], part[i]);
+                // Beyond an open end, the curve goes on straight.
+                (double X, double Y) a = i > 1 ? part[i - 2] : closed ? part[^2] : (2 * b.X - c.X, 2 * b.Y - c.Y), d = i < part.Count - 1 ? part[i + 1] : closed ? part[1] : (2 * c.X - b.X, 2 * c.Y - b.Y);
+                // The centripetal Catmull-Rom spline: it makes no loops and does not swing out where points are close to each other.
+                double t1 = Math.Sqrt(Math.Sqrt(Square(a, b))), t2 = t1 + Math.Sqrt(Math.Sqrt(Square(b, c))), t3 = t2 + Math.Sqrt(Math.Sqrt(Square(c, d)));
+                const double spacing = 8;
+                var steps = Math.Max(1, (int)Math.Ceiling(Math.Sqrt(Square(b, c)) / spacing));
+                for (var s = 1; s <= steps; s++)
+                {
+                    var t = t1 + (t2 - t1) * s / steps;
+                    var (ab, bc, cd) = (Mix(a, b, t / t1), Mix(b, c, (t - t1) / (t2 - t1)), Mix(c, d, (t - t2) / (t3 - t2)));
+                    var at = Mix(Mix(ab, bc, t / t2), Mix(bc, cd, (t - t1) / (t3 - t1)), (t - t1) / (t2 - t1));
+                    curve.Add(((int)Math.Round(at.X), (int)Math.Round(at.Y)));
+                }
+            }
+        }
+        return curve;
+
+        static double Square((double X, double Y) a, (double X, double Y) b) => (a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y);
+        static (double X, double Y) Mix((double X, double Y) a, (double X, double Y) b, double part) => (a.X + (b.X - a.X) * part, a.Y + (b.Y - a.Y) * part);
     }
 
     public Task PressAsync(IReadOnlyList<int> keys) => HoldAsync(keys, () => Task.Delay(30));

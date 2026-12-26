@@ -61,6 +61,35 @@ static class WindowsControls
         return controls;
     }
 
+    /// <summary>Sets a control that has a range of numbers. Null when it is gone or has none.</summary>
+    public static double? SetValue(nint window, ControlInfo control, double value)
+    {
+        const int range = 10003;
+        var automation = (IUIAutomation)new CUIAutomation();
+        automation.CreateCacheRequest(out var request);
+        foreach (var id in (int[])[BoundsId, TypeId, NameId]) request.AddProperty(id);
+        automation.GetControlViewCondition(out var condition);
+        automation.ElementFromHandle(window, out var root);
+        if (root is null) return null;
+        root.FindAllBuildCache(Descendants, condition, request, out var all);
+        if (all is null) return null;
+        all.GetLength(out var count);
+        for (var i = 0; i < count; i++)
+        {
+            all.GetElement(i, out var element);
+            object? Get(int id) { element.GetCachedPropertyValue(id, out var v); return v; }
+            if (Get(TypeId) is not int type || !Kinds.TryGetValue(type, out var kind) || kind != control.Kind || Text(Get(NameId)) != control.Name) continue;
+            if (Get(BoundsId) is not double[] { Length: 4 } b || ((int)b[0], (int)b[1]) != (control.Bounds.X, control.Bounds.Y)) continue;
+            element.GetCurrentPattern(range, out var pattern);
+            if (pattern is not IUIAutomationRangeValuePattern slider) return null;
+            slider.GetMaximum(out var most); slider.GetMinimum(out var least);
+            slider.SetValue(Math.Clamp(value, least, Math.Max(least, most)));
+            slider.GetValue(out var now);
+            return now;
+        }
+        return null;
+    }
+
     static string? Text(object? value)
     {
         const int longest = 120;
@@ -96,7 +125,12 @@ static class WindowsControls
         void FindAllBuildCache(int scope, [MarshalAs(UnmanagedType.IUnknown)] object condition, IUIAutomationCacheRequest request, out IUIAutomationElementArray? found);
         void BuildUpdatedCache(); void GetCurrentPropertyValue(); void GetCurrentPropertyValueEx();
         void GetCachedPropertyValue(int id, [MarshalAs(UnmanagedType.Struct)] out object? value);
+        void GetCachedPropertyValueEx(); void GetCurrentPatternAs(); void GetCachedPatternAs();
+        void GetCurrentPattern(int id, [MarshalAs(UnmanagedType.IUnknown)] out object? pattern);
     }
+
+    [ComImport, Guid("59213f4f-7346-49e5-b120-80555987a148"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IUIAutomationRangeValuePattern { void SetValue(double value); void GetValue(out double value); void GetIsReadOnly(out int value); void GetMaximum(out double value); void GetMinimum(out double value); }
 
     [ComImport, Guid("14314595-b4bc-4055-95f2-58f2e42c9855"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IUIAutomationElementArray { void GetLength(out int length); void GetElement(int index, out IUIAutomationElement element); }

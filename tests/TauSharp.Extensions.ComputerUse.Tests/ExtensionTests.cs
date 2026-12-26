@@ -254,6 +254,68 @@ public class ExtensionTests
         Assert.Contains("move 212,112", desktop.Log); // Without asking the vision model
     }
 
+    static JsonObject Steps(string steps, string? look = null)
+    {
+        var arguments = new JsonObject { ["steps"] = JsonNode.Parse(steps) };
+        if (look is not null) arguments["look"] = look;
+        return arguments;
+    }
+
+    [Fact]
+    public async Task Sets_a_slider_and_tells_what_changed_without_the_vision_model()
+    {
+        var desktop = new FakeDesktop { Controls = { new("button", "Size", new(600, 100, 40, 40), "disabled"), new("slider", "Size", new(20, 200, 40, 400), "", "3 pixel"), new("button", "Fill", new(200, 100, 40, 40)) } };
+        await using var h = await Start(desktop, new() { Mode = ComputerUseMode.Control, VisionModel = LocalModel });
+        h.Model.Call("computer", Steps("""[{"action": "set", "target": "size", "value": 8}]""")).Call("computer", Steps("""[{"action": "set", "target": "Size", "value": 500}]"""))
+            .Call("computer", Steps("""[{"action": "set", "target": "Opacity", "value": 5}]""")).Call("screen", new() { ["controls_only"] = true }).Reply("ok");
+        await h.AskAsync("go");
+        Assert.Contains("Set \"size\" to 8, which it shows as \"8 pixel\".", Results(h)[0].Content.PlainText());
+        Assert.EndsWith("Controls that changed (x, y):\n20, 200  slider \"Size\" contains \"8 pixel\"", Results(h)[0].Content.PlainText());
+        Assert.Contains("Set \"Size\" to 100, which", Results(h)[1].Content.PlainText());
+        Assert.True(Results(h)[2].IsError); Assert.Contains("There are: Size", Results(h)[2].Content.PlainText());
+        Assert.Contains("button \"Fill\"", Last(h)); Assert.Contains("contains \"100 pixel\"", Last(h));
+        Assert.DoesNotContain(desktop.Log, l => l.StartsWith("capture"));
+    }
+
+    [Theory]
+    [InlineData(9.5, true)] [InlineData(120, false)]
+    public async Task Tells_once_that_a_local_vision_model_is_slow(double speed, bool warns)
+    {
+        const string Slow = "faux/faux-3";
+        await using var h = await Start(new FakeDesktop(), new() { Mode = ComputerUseMode.Look, VisionModel = Slow, OverviewSize = 0 }, FauxApi.Model("faux-3") with { Input = ["text"], BaseUrl = "http://localhost:1234/v1" });
+        try
+        {
+            ScreenReader.WritingSpeed[Slow] = speed;
+            h.Model.Call("screen", new() { ["question"] = "Which color?" }).Reply("Blue.").Call("screen", new() { ["question"] = "Which color?" }).Reply("Blue.").Reply("ok");
+            await h.AskAsync("go");
+            Assert.Equal(warns, Results(h)[0].Content.PlainText().Contains("very slow")); Assert.DoesNotContain("very slow", Last(h));
+        }
+        finally { ScreenReader.WritingSpeed.TryRemove(Slow, out _); }
+    }
+
+    [Fact]
+    public async Task Maximizes_the_window_with_a_title_or_the_one_in_front()
+    {
+        var desktop = new FakeDesktop { Windows = { new(1, "Editor", new(0, 0, 500, 500)), new(2, "Untitled - Paint", new(100, 100, 500, 500)) } };
+        await using var h = await Start(desktop, new() { Mode = ComputerUseMode.Control, VisionModel = LocalModel });
+        h.Model.Call("computer", Steps("""[{"action": "maximize"}, {"action": "maximize", "text": "Paint"}]""")).Reply("ok");
+        await h.AskAsync("go");
+        Assert.Equal(["maximize Editor", "activate Untitled - Paint", "maximize Untitled - Paint"], desktop.Log.Where(l => l.Contains("imize") || l.StartsWith("activate")));
+    }
+
+    [Fact]
+    public async Task A_look_after_drawing_sends_only_the_canvas_in_one_request()
+    {
+        var desktop = new FakeDesktop { Controls = { new("button", "Fill", new(200, 100, 40, 40)), new(ControlInfo.Area, "Canvas", new(400, 300, 1500, 1000)) } };
+        await using var h = await Start(desktop, new() { Mode = ComputerUseMode.Control, VisionModel = LocalModel });
+        (int, int) size = default;
+        h.Model.Call("computer", Steps("""[{"action": "drag", "x": 300, "y": 200, "to_x": 400, "to_y": 300}]""", "Is there a circle?"))
+            .Reply((request, _) => { size = Pictures.SizeOf(request); return FauxApi.Message(new TextContent("Yes.")); }).Reply("ok");
+        await h.AskAsync("go");
+        Assert.Equal((1024, 683), size);
+        Assert.Contains("The answer is about the part from 200, 150 to 950, 650", Last(h)); Assert.Contains("Yes.", Last(h)); Assert.Contains("button \"Fill\"", Last(h));
+    }
+
     [Theory]
     [InlineData(true)] [InlineData(false)]
     public async Task Brings_a_skill_for_Paint_on_Windows(bool isWindows)
@@ -433,5 +495,20 @@ public class ExtensionTests
         });
         await h.Session.PromptAsync($"/computer model {LocalModel}");
         Assert.Equal((LocalModel, style), (ComputerUseConfig.Load(h.AgentDir).VisionModel, ComputerUseConfig.Load(h.AgentDir).Coordinates));
+    }
+
+    [Fact]
+    public void A_curve_is_soft_but_keeps_the_points_and_corners()
+    {
+        (int X, int Y)[] circle = [(200, 100), (171, 171), (100, 200), (29, 171), (0, 100), (29, 29), (100, 0), (171, 29), (200, 100)];
+        var curve = Computer.Curve(circle);
+        Assert.All(circle, p => Assert.Contains(p, curve));
+        Assert.Equal(curve[0], curve[^1]);
+        Assert.All(curve, p => Assert.InRange(Math.Sqrt(Math.Pow(p.X - 100, 2) + Math.Pow(p.Y - 100, 2)), 96, 104));
+        // Between two corners there is a straight line.
+        var ear = Computer.Curve([(0, 100), (50, 0), (50, 0), (100, 100)]);
+        Assert.All(ear, p => Assert.InRange(Math.Abs(p.X - 50) * 2 - p.Y, -2, 2));
+        Assert.Equal([(5, 5)], Computer.Curve([(5, 5)]));
+        Assert.Equal([(5, 5)], Computer.Curve([(5, 5), (5, 5)]));
     }
 }

@@ -31,6 +31,10 @@ public interface IDesktop : IDisposable
     IReadOnlyList<WindowInfo> GetWindows();
     /// <summary>The controls of the active window and of its open menus. Empty when this system does not tell. May take seconds when the program is busy.</summary>
     IReadOnlyList<ControlInfo> GetControls() => [];
+    /// <summary>Gives a slider or number field a value, or the nearest one that it takes. Returns that, or null when the control cannot be set this way.</summary>
+    double? SetValue(ControlInfo control, double value) => null;
+    /// <summary>Lets a window fill the screen. Nothing happens when it does already.</summary>
+    void Maximize(nint window) => throw new InvalidOperationException("Windows cannot be maximized this way on this system.");
     /// <summary>Brings a window to the front and gives it the keyboard. False when the system refuses.</summary>
     bool Activate(nint window);
     /// <summary>Starts a program, or opens a file or address with its program.</summary>

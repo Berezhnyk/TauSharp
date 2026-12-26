@@ -24,6 +24,14 @@ sealed class FakeDesktop(params DisplayInfo[] displays) : IDesktop
     public IReadOnlyList<WindowInfo> GetWindows() => Windows;
     public List<ControlInfo> Controls { get; } = [];
     public IReadOnlyList<ControlInfo> GetControls() => Controls;
+    /// <summary>Sliders go from 1 to 100.</summary>
+    public double? SetValue(ControlInfo control, double value)
+    {
+        value = Math.Clamp(value, 1, 100);
+        Controls[Controls.IndexOf(control)] = control with { Value = $"{value} pixel" };
+        return value;
+    }
+    public void Maximize(nint window) => Add($"maximize {Windows.First(w => w.Id == window).Title}");
     public bool Activate(nint window) { var w = Windows.First(w => w.Id == window); Windows.Remove(w); Windows.Insert(0, w); Add($"activate {w.Title}"); return true; }
     public void Launch(string what) { Add($"open {what}"); Windows.Insert(0, new(99, what, new(1400, 200, 400, 300))); }
     public (int X, int Y)? Mouse => null;

@@ -163,7 +163,8 @@ public sealed class ComputerUseExtension : IExtension
             ("question", S.String("What you want to know, for example \"Is there an error message, and what does it say?\""), false),
             ("window", S.String("A part of a window's title: look only at this window, and look for click targets there. It must be in front. Faster than the whole display."), false),
             ("x", S.Integer("With y, width and height: look closer at this part, for small text"), false), ("y", S.Integer(), false), ("width", S.Integer(), false), ("height", S.Integer(), false),
-            ("display", S.Integer("Number of the display, from 1. Default is the one used last."), false)),
+            ("display", S.Integer("Number of the display, from 1. Default is the one used last."), false),
+            ("controls_only", S.Boolean("Only the list of controls with their places, states and values, without looking at the picture. Takes no time. Use it for everything that the list can answer: which tool is on, the value of a slider, the edges of a canvas."), false)),
         Execute = LookAsync,
     };
 
@@ -171,7 +172,8 @@ public sealed class ComputerUseExtension : IExtension
     {
         CheckAllowed(ComputerUseMode.Look);
         var arguments = call.Arguments;
-        _ = GetReader(context); // Fails before anything happens.
+        var controlsOnly = arguments["controls_only"] is JsonValue only && only.TryGetValue<bool>(out var yes) && yes;
+        if (!controlsOnly) _ = GetReader(context); // Fails before anything happens.
         var machine = Machine;
         if (arguments["display"].Int() is { } number) machine.SelectDisplay(number);
         int?[] part = [arguments["x"].Int(), arguments["y"].Int(), arguments["width"].Int(), arguments["height"].Int()];
@@ -180,16 +182,22 @@ public sealed class ComputerUseExtension : IExtension
         // Without a window, this looks at the display again.
         machine.SelectWindow(arguments["window"].Str() ?? "");
         Highlight(machine, context);
-        return await SeeAsync(call, context, arguments["question"].Str(), zoom, ct);
+        if (!controlsOnly) return await SeeAsync(call, context, arguments["question"].Str(), zoom, ct);
+        var controls = Describe(await machine.ControlsAsync(ct), machine, zoom ?? machine.Watched);
+        var (width, height) = machine.Size;
+        return ToolResult.Text($"{(machine.View is null ? "Screen" : "Last picture")} of {width} x {height}. Active window: {machine.Desktop.ActiveWindow ?? "unknown"}."
+            + (controls.Length > 0 ? controls : " The system does not tell anything about controls there. Look at the picture instead."));
     }
 
     /// <summary>Tells the model what is on the watched window or display, or on a part of it.</summary>
-    async Task<ToolResult> SeeAsync(ToolInvocation call, IExtensionContext context, string? question, Area? zoom, CancellationToken ct)
+    /// <param name="drawn">A place where something was just drawn. A vision model then only gets this part, at once and not as sharp as text needs.</param>
+    async Task<ToolResult> SeeAsync(ToolInvocation call, IExtensionContext context, string? question, Area? zoom, CancellationToken ct, Area? drawn = null)
     {
         var reader = GetReader(context);
         var machine = Machine;
         var chosen = machine.Window;
-        var area = zoom ?? machine.Watched;
+        if (reader is null) drawn = null;
+        var area = drawn ?? zoom ?? machine.Watched;
         var frame = machine.Desktop.Capture(area);
         var active = machine.Desktop.ActiveWindow;
         // A model that sees the picture itself states positions in it. Text gives them for the whole display.
@@ -214,10 +222,11 @@ public sealed class ComputerUseExtension : IExtension
             if (zoom is not null && machine.View is null) { about.Append(" You see the part"); AppendRange(); about.Append('.'); }
         }
         if (machine.View is not null) about.Append(" From now on, all positions are pixels of this picture, until you get another one.");
-        var controls = Describe(await machine.ControlsAsync(ct), machine, area);
+        if (drawn is not null) { about.Append(" The answer is about the part"); AppendRange(); about.Append('.'); }
+        var controls = Describe(await machine.ControlsAsync(ct), machine, drawn is null ? area : machine.Watched);
         if (reader is null) return new() { Content = [new TextContent(about + controls), new ImageContent(Convert.ToBase64String(Computer.Shrink(frame).ToPng()), "image/png")] };
 
-        var reading = await reader.LookAsync(frame, question, active, controls.Length > 0, doing => call.OnUpdate(ToolResult.Text($"{reader.Model.Name} {doing}")), ct);
+        var reading = await reader.LookAsync(frame, question, active, controls.Length > 0, drawn is not null, doing => call.OnUpdate(ToolResult.Text($"{reader.Model.Name} {doing}")), ct);
         about.Append("\n\n").Append(reading.Text);
         if (reading.Findings.Count > 0) about.Append("\n\nPositions (x, y):");
         foreach (var finding in reading.Findings)
@@ -229,7 +238,7 @@ public sealed class ComputerUseExtension : IExtension
             var (right, bottom) = machine.FromCapture(area, new(finding.Center.X + finding.Size.X / 2, finding.Center.Y + finding.Size.Y / 2));
             if (right - left >= 100 && bottom - top >= 100) about.Append($" (from {left}, {top} to {right}, {bottom})");
         }
-        return new() { Content = [new TextContent(about + controls)], Usage = reading.Usage };
+        return new() { Content = [new TextContent(about + controls + WarnWhenSlow(reader.Model, context))], Usage = reading.Usage };
 
         void AppendRange()
         {
@@ -238,13 +247,41 @@ public sealed class ComputerUseExtension : IExtension
         }
     }
 
+    bool _warned;
+
+    /// <summary>A local model that does not fit on the graphics card takes many times as long, and nothing else says why.</summary>
+    string WarnWhenSlow(Model model, IExtensionContext context)
+    {
+        const double slow = 20;
+        if (_warned || !IsLocal(model) || !ScreenReader.WritingSpeed.TryGetValue(model.Key, out var speed) || speed >= slow) return "";
+        _warned = true;
+        context.UI.Notify(FormattableString.Invariant($"{model.Name} writes only about {speed:0} tokens per second, so each look at the screen takes long. It probably does not run entirely on the graphics card. Where you load it, check the GPU offload and the context length, and whether another model takes up the memory."), NotifyLevel.Warning);
+        return "\n\nThe model that reads the screen is very slow at the moment. Look only when you must, with one question for many steps, and use controls_only for all that the list of controls can answer.";
+    }
+
     /// <summary>A list of the controls in an area, in the model's positions. Empty when there are none.</summary>
     static string Describe(IReadOnlyList<ControlInfo> controls, Computer machine, Area area)
     {
-        const int most = 90, small = 40;
+        const int most = 90;
+        var lines = Lines(controls, machine, area);
+        return lines.Count == 0 ? "" : $"\n\nControls of the active window, from the system (x, y):\n{string.Join('\n', lines.Take(most))}{(lines.Count > most ? $"\n{lines.Count - most} more. Look at a part of the screen to see those in it." : "")}";
+    }
+
+    /// <summary>What is new or different in the list, so that the model need not look for the effect of its steps. All of it when much is.</summary>
+    static string DescribeChanges(IReadOnlyList<ControlInfo> before, IReadOnlyList<ControlInfo> after, Computer machine)
+    {
+        const int many = 25;
+        var area = machine.Display.Bounds;
+        var changed = Lines(after, machine, area).Except(Lines(before, machine, area)).ToList();
+        return changed.Count == 0 ? "" : changed.Count > many ? Describe(after, machine, area) : $"\n\nControls that changed (x, y):\n{string.Join('\n', changed)}";
+    }
+
+    static List<string> Lines(IReadOnlyList<ControlInfo> controls, Computer machine, Area area)
+    {
+        const int small = 40;
         // The texts of a dialog say what it asks. Those of a large window are left to the vision model.
         var texts = controls.Count(c => c.Kind != "text") <= small;
-        var lines = controls.Where(c => texts || c.Kind != "text").OrderBy(c => c.Kind != ControlInfo.Area) // There are few areas, and a long list must not cut them off.
+        return controls.Where(c => texts || c.Kind != "text").OrderBy(c => c.Kind != ControlInfo.Area) // There are few areas, and a long list must not cut them off.
             .Select(c => (Control: c, X: c.Bounds.X + c.Bounds.Width / 2, Y: c.Bounds.Y + c.Bounds.Height / 2))
             .Where(c => c.X >= area.X && c.X < area.X + area.Width && c.Y >= area.Y && c.Y < area.Y + area.Height)
             .Select(c =>
@@ -255,7 +292,6 @@ public sealed class ComputerUseExtension : IExtension
                 var edges = c.Control.Kind == ControlInfo.Area ? $" (from {left}, {top} to {right}, {bottom})" : "";
                 return $"{x}, {y}  {c.Control.Kind} \"{c.Control.Name}\"{(c.Control.Value is { } value ? $" contains \"{value}\"" : "")}{(c.Control.State.Length > 0 ? $" ({c.Control.State})" : "")}{edges}";
             }).Distinct().ToList();
-        return lines.Count == 0 ? "" : $"\n\nControls of the active window, from the system (x, y):\n{string.Join('\n', lines.Take(most))}{(lines.Count > most ? $"\n{lines.Count - most} more. Look at a part of the screen to see those in it." : "")}";
     }
 
     // ---- Mouse and keyboard ----
@@ -265,12 +301,13 @@ public sealed class ComputerUseExtension : IExtension
         Name = ControlTool, Label = "Computer", ExecutionMode = ToolExecutionMode.Sequential, Annotations = new(ReadOnly: false, Destructive: true, OpenWorld: true),
         Description = """
             Use the user's mouse and keyboard. Give all steps that you are sure of in one call: every call takes many seconds, a step almost none. Each step has an action:
-            open: starts the program, file or address in text and brings its window to the front. activate: brings the window with text in its title to the front.
+            open: starts the program, file or address in text and brings its window to the front. activate: brings the window with text in its title to the front. maximize: the same, and lets it fill the screen.
             click, double_click, right_click, middle_click, move: at x and y, or target. scroll: direction and amount, over x and y or target if given.
-            drag: from x and y or target to to_x and to_y or to_target. draw: holds the button along path, a list of points; a curve needs a point every few pixels. Put a whole drawing with all its strokes into one call.
+            drag: from x and y or target to to_x and to_y or to_target. draw: holds the button along path, a list of points; with smooth, a few points make a soft curve. Put a whole drawing with all its strokes into one call.
+            set: gives the slider or number field named target the number in value, at once and exactly. Do not click or drag a slider.
             type: text, into the focused field. key: a combination in text, such as "enter" or "ctrl+s". wait: seconds.
             x and y are positions as the tool "screen" gave them. target is the exact name of a control, which is found at once, or a description that is then looked for on the screen, which takes longer.
-            With look, you see the result in the same answer, without another call.
+            The answer lists the controls that changed, such as the tool that is on or the value of a slider, so do not look for these. With look, you see the result in the same answer, without another call, but that takes many seconds.
             """,
         PromptSnippet = "Use the user's mouse and keyboard",
         PromptGuidelines =
@@ -281,12 +318,13 @@ public sealed class ComputerUseExtension : IExtension
         ],
         Parameters = S.Object(
             ("steps", S.Array(S.Object(
-                ("action", S.Enum(null, "open", "activate", "click", "double_click", "right_click", "middle_click", "move", "drag", "draw", "scroll", "type", "key", "wait"), true),
+                ("action", S.Enum(null, "open", "activate", "maximize", "click", "double_click", "right_click", "middle_click", "move", "drag", "draw", "scroll", "set", "type", "key", "wait"), true),
                 ("x", S.Number(), false), ("y", S.Number(), false), ("target", S.String("Instead of x and y, for example \"the Save button in the dialog\""), false),
                 ("to_x", S.Number(), false), ("to_y", S.Number(), false), ("to_target", S.String(), false),
                 ("path", S.Array(S.Array(S.Number()), "For draw: points as [x, y]"), false),
+                ("smooth", S.Boolean("For draw: a soft curve through the points instead of straight lines, so few points are enough. The same point twice in a row is a corner"), false),
                 ("text", S.String("Text to type, keys to press, or what to open or activate"), false), ("hold", S.String("Keys to hold during a click or drag, such as \"ctrl\""), false),
-                ("direction", S.Enum(null, "up", "down", "left", "right"), false), ("amount", S.Integer("Wheel steps, 3 by default"), false),
+                ("direction", S.Enum(null, "up", "down", "left", "right"), false), ("amount", S.Integer("Wheel steps, 3 by default"), false), ("value", S.Number("For set"), false),
                 ("seconds", S.Number("1 by default, 30 at most"), false)), "What to do, in this order"), true),
             ("look", S.String("Look at the window or screen after the last step and answer this question, for example \"Is the drawing complete?\""), false)),
         // Some models leave out the list when there is only one step.
@@ -311,14 +349,19 @@ public sealed class ComputerUseExtension : IExtension
         var usage = new Usage();
         var done = new List<string>();
         var before = machine.Desktop.ActiveWindow;
+        var controlsBefore = await machine.ControlsAsync(ct);
+        _drawn.Clear();
         for (var i = 0; i < steps.Count; i++)
         {
             try
             {
                 CheckAllowed(ComputerUseMode.Control);
                 done.Add(await StepAsync(steps[i], call, context, usage, ct));
-                // Programs need a moment to react, menus and windows most of all.
-                if (steps[i]["action"].Str() is not ("wait" or "move" or "draw") || i == steps.Count - 1) await Task.Delay(i == steps.Count - 1 ? 300 : 100, ct);
+                // Programs need a moment to react, menus and windows most of all. A next step that names its target or draws needs less:
+                // it waits for the target anyway, and a program handles a stroke after the click before it.
+                var next = i < steps.Count - 1 ? steps[i + 1] : null;
+                if (next is null) await Task.Delay(300, ct);
+                else if (steps[i]["action"].Str() is not ("wait" or "move" or "draw")) await Task.Delay(next["target"] is not null || next["action"].Str() is "draw" or "drag" ? 20 : 100, ct);
             }
             catch (Exception e) when (steps.Count > 1 && e is ArgumentException or InvalidOperationException && !ct.IsCancellationRequested)
             {
@@ -330,14 +373,26 @@ public sealed class ComputerUseExtension : IExtension
         if (call.Arguments["look"].Str() is { Length: > 0 } question)
         {
             if (machine.IsActive) Highlight(machine, context);
-            var seen = await SeeAsync(call, context, question, null, ct);
+            var seen = await SeeAsync(call, context, question, null, ct, await DrawnAreaAsync(machine, ct));
             if (seen.Usage is not null) usage.Add(seen.Usage);
             return new() { Content = [new TextContent(text), .. seen.Content], Usage = usage.TotalTokens > 0 ? usage : null };
         }
         var window = machine.Desktop.ActiveWindow;
         // A dialog that has opened needs an answer, so its controls come along.
-        var controls = window != before ? Describe(await machine.ControlsAsync(ct), machine, machine.Display.Bounds) : "";
+        var now = await machine.ControlsAsync(ct);
+        var controls = window != before ? Describe(now, machine, machine.Display.Bounds) : DescribeChanges(controlsBefore, now, machine);
         return new() { Content = [new TextContent((window is null ? text : $"{text} Active window: {window}.") + controls)], Usage = usage.TotalTokens > 0 ? usage : null };
+    }
+
+    /// <summary>Where the steps of the current call have drawn or dragged, in pixels of the desktop.</summary>
+    readonly List<(int X, int Y)> _drawn = [];
+
+    /// <summary>The canvas or the like that holds all that was drawn, when there is one.</summary>
+    async Task<Area?> DrawnAreaAsync(Computer machine, CancellationToken ct)
+    {
+        if (_drawn.Count == 0) return null;
+        return (await machine.ControlsAsync(ct)).Where(c => c.Kind == ControlInfo.Area).Select(c => c.Bounds)
+            .Where(b => _drawn.All(p => p.X >= b.X && p.Y >= b.Y && p.X < b.X + b.Width && p.Y < b.Y + b.Height)).OrderBy(b => (long)b.Width * b.Height).Select(b => (Area?)b).FirstOrDefault();
     }
 
     /// <summary>The same step several times in a row becomes one sentence, because models miscount repeated ones.</summary>
@@ -375,6 +430,8 @@ public sealed class ComputerUseExtension : IExtension
         {
             "open" => await Open(),
             "activate" => Activate(),
+            "maximize" => await Maximize(),
+            "set" => await Set(),
             "click" => await Click(MouseButton.Left, 1, "Clicked"),
             "double_click" => await Click(MouseButton.Left, 2, "Double-clicked"),
             "right_click" => await Click(MouseButton.Right, 1, "Right-clicked"),
@@ -395,6 +452,13 @@ public sealed class ComputerUseExtension : IExtension
             Show();
             return opened is null ? $"Opened {Text()}, but saw no new window yet." : $"Opened the window \"{opened.Title}\".";
         }
+        async Task<string> Maximize() { var window = await machine.MaximizeAsync(arguments["text"].Str(), ct); Show(); return $"Maximized \"{window.Title}\"."; }
+        async Task<string> Set()
+        {
+            if (arguments["target"].Str() is not { Length: > 0 } target || arguments["value"].Num() is not { } value) throw new ArgumentException("set needs target and value.");
+            Show();
+            return $"Set \"{target.Trim()}\" to {await machine.SetAsync(target.Trim(), value, ct)}.";
+        }
         string Activate() { var window = machine.Activate(Text()); Show(); return $"Brought \"{window.Title}\" to the front."; }
         async Task<string> Click(MouseButton button, int count, string verb)
         {
@@ -409,6 +473,7 @@ public sealed class ComputerUseExtension : IExtension
             var from = await Position("");
             var to = await Position("to_");
             Show((from.X, from.Y));
+            _drawn.AddRange([(from.X, from.Y), (to.X, to.Y)]);
             await machine.DragAsync([(from.X, from.Y), (to.X, to.Y)], Held(), careful: true, ct);
             return $"Dragged from {from.Text} to {to.Text}.";
         }
@@ -417,8 +482,11 @@ public sealed class ComputerUseExtension : IExtension
             var points = (arguments["path"] as JsonArray ?? []).Select(p => p is JsonArray { Count: 2 } xy && xy[0].Num() is { } x && xy[1].Num() is { } y ? machine.ToDesktop(x, y) : throw new ArgumentException("path is a list of points, each [x, y].")).ToList();
             if (points.Count == 0) throw new ArgumentException("draw needs a path.");
             Show(points[0]);
-            await machine.DragAsync(points, Held(), careful: false, ct);
-            return $"Drew a line of {points.Count} points.";
+            var smooth = arguments["smooth"].Bool() == true;
+            var line = smooth ? Computer.Curve(points) : points;
+            _drawn.AddRange(line);
+            await machine.DragAsync(line, Held(), careful: false, ct);
+            return $"Drew a {(smooth ? "curve" : "line")} of {points.Count} points.";
         }
         async Task<string> Scroll()
         {
@@ -450,8 +518,11 @@ public sealed class ComputerUseExtension : IExtension
         {
             if (arguments[prefix + "x"].Num() is { } x && arguments[prefix + "y"].Num() is { } y) { var (px, py) = machine.ToDesktop(x, y); return (px, py, FormattableString.Invariant($"{x}, {y}")); }
             if (arguments[prefix + "target"].Str() is not { Length: > 0 } target) throw new ArgumentException($"{action} needs {prefix}x and {prefix}y, or {prefix}target.");
-            var named = (await machine.ControlsAsync(ct)).Where(c => c.Kind != "text" && c.Name.Equals(target.Trim(), StringComparison.OrdinalIgnoreCase))
-                .GroupBy(c => c.Kind == ControlInfo.Area).OrderBy(g => g.Key).FirstOrDefault()?.Select(c => c.Bounds).Distinct().ToList(); // A button or link rather than the picture with the same name
+            var named = Named(await machine.ControlsAsync(ct));
+            // A menu that the step before has opened may need a moment to appear. Waiting for it is much faster than the vision model.
+            for (var i = 0; i < 4 && named is { Count: 0 }; i++) { await Task.Delay(200, ct); named = Named(await machine.ControlsAsync(ct)); }
+            List<Area>? Named(IReadOnlyList<ControlInfo> controls) => controls.Count == 0 ? null : controls.Where(c => c.Kind != "text" && c.Name.Equals(target.Trim(), StringComparison.OrdinalIgnoreCase))
+                .GroupBy(c => c.Kind == ControlInfo.Area).OrderBy(g => g.Key).FirstOrDefault()?.Select(c => c.Bounds).Distinct().ToList() ?? []; // A button or link rather than the picture with the same name
             if (named is [var only])
             {
                 var (cx, cy) = (only.X + only.Width / 2, only.Y + only.Height / 2);
