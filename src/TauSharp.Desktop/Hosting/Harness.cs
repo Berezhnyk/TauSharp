@@ -74,6 +74,7 @@ public sealed class Harness : IHarness
     private readonly SemaphoreSlim _loading = new(1, 1);
     private AgentRuntime? _extensions;
     private bool _disposed;
+    public IReadOnlyList<RegisteredSettings> ExtensionPages { get; private set; } = [];
 
     public async Task LoadProvidersAsync()
     {
@@ -86,6 +87,7 @@ public sealed class Harness : IHarness
             var next = await AgentRuntime.CreateAsync(Services, new RuntimeOptions { Cwd = AgentDir, Trust = false }, SessionStore.InMemory(AgentDir));
             if (_extensions is { } old) await old.DisposeAsync();
             _extensions = next;
+            ExtensionPages = next.Session.Extensions.SettingsPages;
         }
         finally { _loading.Release(); }
     }

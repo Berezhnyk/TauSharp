@@ -46,6 +46,21 @@ public sealed class ExampleTests : IDisposable
     }
 
     [Fact]
+    public async Task Settings_page_shows_what_is_stored()
+    {
+        await using var h = await Harness.StartAsync(extensions: Load("settings-page"));
+        var page = h.Session.Extensions.SettingsPages.Single();
+        Assert.Equal("Greeting", page.Page.Title);
+        T Field<T>(string id) where T : SettingsField => (T)page.Read().Single(f => f.Id == id);
+        await Field<TextField>("name").Save("Ada", default);
+        await Field<ChoiceField>("language").Save("de", default);
+        Assert.Equal("Hallo Ada!", await Field<ButtonField>("test").Run(default));
+        await Assert.ThrowsAnyAsync<Exception>(() => Field<TextField>("name").Save(new('a', 41), default));
+        await Field<ToggleField>("on").Save(false, default);
+        Assert.Equal(["on"], page.Read().Select(f => f.Id));
+    }
+
+    [Fact]
     public async Task Todo_list_survives_a_reload()
     {
         await using var h = await Harness.StartAsync(extensions: Load("todo"));

@@ -87,6 +87,8 @@ public interface IExtensionApi
     void RegisterShortcut(string key, string description, Func<IExtensionContext, Task> handler);
     void RegisterFlag(string name, FlagType type, string description, object? defaultValue = null);
     object? GetFlag(string name);
+    /// <summary>Adds a page for this extension to the settings. An extension has one page, so another call replaces it.</summary>
+    void RegisterSettings(SettingsPage page);
 
     // Rendering
     void RegisterMessageRenderer(string customType, Func<CustomMessageView, ITheme, IComponent?> render);

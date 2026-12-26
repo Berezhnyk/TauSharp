@@ -63,7 +63,7 @@ Settings has providers and sign-in, the default provider and model for new sessi
 
 ### Extensions
 
-**Extensions** turns extensions, skills and prompt templates on and off, and finds, installs, updates and removes [packages](packages.md#in-the-desktop-app) of them.
+**Extensions** turns extensions, skills and prompt templates on and off, and finds, installs, updates and removes [packages](packages.md#in-the-desktop-app) of them. Extensions that have settings of their own add a page, listed under **From extensions**. A field is saved when you leave it or press Enter, and Esc takes a change back. `Ctrl K` finds these pages too.
 
 ### MCP servers
 
