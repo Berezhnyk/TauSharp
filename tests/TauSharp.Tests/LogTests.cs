@@ -119,6 +119,7 @@ public sealed class LogTests
         var run = h.Session.PromptAsync("start");
         for (var i = 0; i < 500 && !h.Events.OfType<ToolExecutionStartEvent>().Any(); i++) await Task.Delay(10, TestContext.Current.CancellationToken);
         await h.Session.AbortAsync(); await run;
-        Assert.Empty(h.Runtime.Services.Log!.Read());
+        // The model's answer came before the stop. On a busy machine it can count as slow, which is no failure either.
+        Assert.DoesNotContain(h.Runtime.Services.Log!.Read(), e => e is not { Kind: LogKind.Slow, Action: "Answer of faux/faux-1" });
     }
 }

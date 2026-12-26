@@ -16,6 +16,7 @@ The sidebar lists sessions by folder. Several can be open and run at the same ti
 - `/` lists commands, `@` lists files, and `!` runs a shell command yourself. Paste or drop images and files into the message box.
 - Point at one of your messages and use its arrow button to edit it and try again, or to copy the conversation up to there into a new session.
 - The side panel shows the files that the session changed, its context use, tokens and cost. The cost is what the provider reports, or an estimate from list prices where it reports none; the panel says which.
+- Drag the inner edge of the sidebar or the side panel to make it wider or narrower. The app remembers both widths. Double-click the edge to go back to the automatic width. With the keyboard, move to the edge with Tab and use the arrow keys.
 
 ## Conversations
 
@@ -43,7 +44,7 @@ A project that is open in another program, such as a terminal, can't be deleted 
 
 ## Settings
 
-Settings has providers and sign-in, the default provider and model for new sessions, appearance, extensions and shortcuts. Everything except the look of the app is stored in the [shared settings](settings.md). Theme, text size, window size, open folders and the order of the sidebar are in `desktop.json` in the agent directory.
+Settings has providers and sign-in, the default provider and model for new sessions, appearance, extensions and shortcuts. Everything except the look of the app is stored in the [shared settings](settings.md). Theme, text size, window size, panel widths, open folders and the order of the sidebar are in `desktop.json` in the agent directory.
 
 ### Local models
 
