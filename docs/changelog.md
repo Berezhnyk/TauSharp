@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.7
 
 - Desktop app: **Settings > Extensions > Find more**, or `/extensions`, finds extensions on nuget.org and installs them. It shows who published them and asks first. Installed packages can be updated and removed there too
 - Authors publish an extension on nuget.org with the package type `TauSharpExtension`. [How to make one](https://github.com/Berezhnyk/TauSharp/blob/main/docs/packages.md#on-nugetorg)
