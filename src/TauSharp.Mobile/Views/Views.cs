@@ -52,6 +52,7 @@ public sealed partial class MainView : UserControl
         var safe = _top?.InsetsManager?.SafeAreaPadding ?? default;
         var keyboard = _top?.InputPane is { State: InputPaneState.Open } pane ? Math.Max(0, _top.ClientSize.Height - pane.OccludedRect.Top) : 0;
         Safe.Margin = new(safe.Left, safe.Top, safe.Right, Math.Max(safe.Bottom, keyboard));
+        Chooser.Fit(new(safe.Left, safe.Top, safe.Right, safe.Bottom), keyboard);
     }
 }
 
@@ -65,7 +66,44 @@ public sealed partial class ConnectView : UserControl
 }
 
 public sealed partial class ConfirmView : UserControl { public ConfirmView() => InitializeComponent(); }
-public sealed partial class HomeView : UserControl { public HomeView() => InitializeComponent(); }
+public sealed partial class AllView : UserControl { public AllView() => InitializeComponent(); }
+public sealed partial class RowView : UserControl { public RowView() => InitializeComponent(); }
+
+public sealed partial class ComposerView : UserControl
+{
+    public ComposerView() => InitializeComponent();
+    /// <summary>After the page is there, because what is hidden can't take the keyboard.</summary>
+    public void Write() => Dispatcher.UIThread.Post(() => Input.Focus(), DispatcherPriority.Loaded);
+}
+
+public sealed partial class HomeView : UserControl
+{
+    private HomeViewModel? _shown;
+    public HomeView() => InitializeComponent();
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (_shown is not null) _shown.WriteHere -= Composer.Write;
+        _shown = DataContext as HomeViewModel;
+        if (_shown is not null) _shown.WriteHere += Composer.Write;
+    }
+}
+
+public sealed partial class SheetView : UserControl
+{
+    public SheetView() => InitializeComponent();
+
+    protected override void OnDataContextChanged(EventArgs e) { base.OnDataContextChanged(e); Rows.Offset = default; }
+    private void OnOutside(object? sender, PointerReleasedEventArgs e) => (DataContext as SheetViewModel)?.CloseCommand.Execute(null);
+
+    /// <summary>The sheet reaches down to the edge of the screen, and its content stays above the home bar and the keyboard.</summary>
+    public void Fit(Thickness safe, double keyboard)
+    {
+        Card.Margin = new(safe.Left, safe.Top + 40, safe.Right, keyboard);
+        Card.Padding = new(0, 8, 0, keyboard > 0 ? 8 : safe.Bottom + 8);
+    }
+}
 public sealed partial class QuestionView : UserControl { public QuestionView() => InitializeComponent(); }
 public sealed partial class ThreadsView : UserControl { public ThreadsView() => InitializeComponent(); }
 public sealed partial class ThreadPage : UserControl { public ThreadPage() => InitializeComponent(); }

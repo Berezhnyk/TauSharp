@@ -24,15 +24,18 @@ The computer has to be on, and the desktop app has to be open. A computer that s
 
 ## What it does
 
+- Write as soon as the app opens. Your message starts a new conversation, or a session in the folder that you choose above the message box.
+- Choose the model and its effort below the message box, for a new conversation or an open one. A new one starts with the defaults of the computer.
+- See what needs you, what works and what is recent on the first page. **See all** lists every project, conversation and folder.
 - Read projects, conversations and sessions while the agent works. Tap a step to see its output or changes.
-- Write messages, start new conversations and sessions, and stop the agent. While it works, a message reaches it before its next step.
+- Write messages and stop the agent. While it works, a message reaches it before its next step.
 - Answer questions. **Asks you** marks what waits for you.
 - Read the threads of a project, answer them, and start, stop, continue or finish them.
 - Hold a message to copy it. Swipe from the left edge to go back.
 
 Without a connection, what you opened stays readable, and what you write stays in the message box.
 
-Not in the app: notifications while it is closed, pictures, the choice of a model, and settings. `/compact`, `/reload` and the commands of extensions work, others only on the computer.
+Not in the app: notifications while it is closed, pictures and settings. The choice of a model and its effort needs a TauSharp on the computer that is newer than 0.1.6. `/compact`, `/reload` and the commands of extensions work, others only on the computer.
 
 ## Safety
 

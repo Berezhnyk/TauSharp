@@ -55,6 +55,7 @@
       <StackPanel Margin="20,4,20,20">
         <Button Classes="outline" HorizontalAlignment="Center" Margin="0,12" Command="{Binding EarlierCommand}" Content="Show earlier messages" IsVisible="{Binding HasEarlier}" />
         <ItemsControl ItemsSource="{Binding Items}" />
+        <Border Classes="user" IsVisible="{Binding First, Converter={x:Static ObjectConverters.IsNotNull}}"><TextBlock Classes="md" Text="{Binding First}" TextWrapping="Wrap" /></Border>
         <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,14,0,0" IsVisible="{Binding IsWorking}"><c:WorkingMark /><TextBlock Classes="muted" Text="{Binding Doing}" TextWrapping="Wrap" /></StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,14,0,0" IsVisible="{Binding IsLoading}"><c:WorkingMark /><TextBlock Classes="muted" Text="Opening on the computer" /></StackPanel>
         <TextBlock Classes="muted" Margin="0,20" LineHeight="24" TextWrapping="Wrap" Text="Nothing here yet. Write what should happen." IsVisible="{Binding IsEmpty}" />
@@ -69,15 +70,7 @@
       <Border Classes="codeBlock" Padding="14,8" IsVisible="{Binding HasQueue}">
         <ItemsControl ItemsSource="{Binding Queue}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><DockPanel><TextBlock DockPanel.Dock="Left" Classes="small muted" Text="Up next" Margin="0,0,8,0" VerticalAlignment="Center" /><TextBlock Classes="soft" Text="{Binding}" MaxLines="1" TextTrimming="CharacterEllipsis" /></DockPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
       </Border>
-      <Border Classes="composer">
-        <DockPanel Margin="4,2">
-          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
-            <Button x:Name="StopButton" Classes="icon" Command="{Binding StopCommand}" IsVisible="{Binding IsWorking}" AutomationProperties.Name="Stop the agent"><c:Icon NameKey="square" Size="18" /></Button>
-            <Button x:Name="SendButton" Classes="icon primary send" Command="{Binding SendCommand}" AutomationProperties.Name="Send"><c:Icon NameKey="arrow-up" Size="20" /></Button>
-          </StackPanel>
-          <TextBox x:Name="Input" Classes="bare" Text="{Binding Draft}" PlaceholderText="{Binding Hint}" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="150" TextInputOptions.ShowSuggestions="True" TextInputOptions.AutoCapitalization="True" />
-        </DockPanel>
-      </Border>
+      <v:ComposerView x:Name="Composer" />
     </StackPanel>
   </Grid>
 </UserControl>

@@ -7,7 +7,7 @@ namespace TauSharp.Remote;
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "t")]
 [JsonDerivedType(typeof(Hello), "hello"), JsonDerivedType(typeof(Ping), "ping"), JsonDerivedType(typeof(Open), "open"), JsonDerivedType(typeof(StartNew), "new"), JsonDerivedType(typeof(Leave), "leave")]
 [JsonDerivedType(typeof(ShowEarlier), "earlier"), JsonDerivedType(typeof(Say), "say"), JsonDerivedType(typeof(StopWork), "stop"), JsonDerivedType(typeof(Answer), "answer"), JsonDerivedType(typeof(GetDetails), "details")]
-[JsonDerivedType(typeof(OpenThread), "thread"), JsonDerivedType(typeof(ThreadAction), "threadDo")]
+[JsonDerivedType(typeof(OpenThread), "thread"), JsonDerivedType(typeof(ThreadAction), "threadDo"), JsonDerivedType(typeof(Choose), "choose")]
 public abstract record ToComputer;
 
 /// <summary>The first message. It has the code of a QR code the first time, and the key that the computer gave afterwards.</summary>
@@ -16,7 +16,13 @@ public sealed record Ping : ToComputer;
 /// <param name="View">A number that the phone picks. What the computer sends about this conversation repeats it, so that late answers about an earlier one are dropped.</param>
 public sealed record Open(int View, string Id) : ToComputer;
 /// <param name="Folder">Id of a folder. Null starts a conversation without one.</param>
-public sealed record StartNew(int View, string? Folder) : ToComputer;
+/// <param name="Model">With <paramref name="Effort"/> and <paramref name="Text"/>, only for a computer that sends <see cref="Overview.Models"/>. Older ones ignore all three.</param>
+/// <param name="Text">The first message, which the computer keeps until the session is open.</param>
+/// <param name="Number">For the text, as in <see cref="Say"/>.</param>
+public sealed record StartNew(int View, string? Folder, string? Model = null, string? Effort = null, string? Text = null, int Number = 0) : ToComputer;
+/// <summary>Changes the open conversation. Only for a computer that sends <see cref="Overview.Models"/>, because older ones end the connection when they get it.</summary>
+/// <param name="Effort">Null keeps it, as far as the model allows.</param>
+public sealed record Choose(string? Model, string? Effort) : ToComputer;
 public sealed record Leave : ToComputer;
 public sealed record ShowEarlier : ToComputer;
 /// <param name="Number">The computer answers with it, so that the phone gives the text back when the connection ends before that.</param>
@@ -49,11 +55,18 @@ public sealed record Refused(RefusalReason Reason) : ToPhone;
 public sealed record Pong : ToPhone;
 
 public enum RowKind { Project, Conversation, Session }
-public sealed record Row(string Id, RowKind Kind, string Title, string When, bool IsWorking, bool NeedsYou, bool IsUnread, int Waiting);
+/// <param name="At">When it changed last, in seconds since 1970. 0 when it is not saved yet, and from older computers.</param>
+public sealed record Row(string Id, RowKind Kind, string Title, string When, bool IsWorking, bool NeedsYou, bool IsUnread, int Waiting, long At = 0);
 /// <param name="Id">Null for conversations without a folder.</param>
 public sealed record RowGroup(string? Id, string Name, IReadOnlyList<Row> Rows);
+/// <param name="Efforts">How long the model can think, from least to most.</param>
+/// <param name="Effort">What a new session with this model starts with.</param>
+public sealed record ModelOption(string Id, string Name, string Provider, string? Detail, IReadOnlyList<string> Efforts, string Effort);
+/// <param name="Default">Id of the model that new sessions start with.</param>
+public sealed record ModelList(IReadOnlyList<ModelOption> Models, string? Default);
 /// <param name="CanStart">False while no provider is connected.</param>
-public sealed record Overview(IReadOnlyList<Row> Projects, RowGroup Conversations, IReadOnlyList<RowGroup> Folders, bool CanStart) : ToPhone;
+/// <param name="Models">In the first overview and whenever they change. If the first one has none, the computer is too old to let a phone choose.</param>
+public sealed record Overview(IReadOnlyList<Row> Projects, RowGroup Conversations, IReadOnlyList<RowGroup> Folders, bool CanStart, ModelList? Models = null) : ToPhone;
 
 public enum QuestionKind { Select, Confirm, Input, Editor }
 public sealed record Question(int Id, QuestionKind Kind, string Title, string? Message, IReadOnlyList<string> Choices, string? Placeholder, string? Text, bool IsSecret);
@@ -64,8 +77,9 @@ public sealed record ThreadSection(string Title, IReadOnlyList<ThreadLine> Threa
 /// <param name="Id">Changes once, when a new session is saved.</param>
 /// <param name="Computer">What the agent may do with the screen, mouse and keyboard. Null when nothing.</param>
 /// <param name="Threads">Null when the conversation belongs to no project.</param>
+/// <param name="ModelId">As in <see cref="ModelOption"/>. Null until a session is open, and from older computers.</param>
 public sealed record ConversationState(int View, string Id, string Title, string Place, string Model, bool IsOpening, bool IsWorking, string? Doing, bool HasEarlier,
-    IReadOnlyList<string> Queue, Question? Question, string? Error, string? Computer, IReadOnlyList<ThreadSection>? Threads) : ToPhone;
+    IReadOnlyList<string> Queue, Question? Question, string? Error, string? Computer, IReadOnlyList<ThreadSection>? Threads, string? ModelId = null, string? Effort = null) : ToPhone;
 
 public enum ItemKind { You, Text, Thought, Step, Notice }
 public enum StepState { None, Running, Done, Failed }

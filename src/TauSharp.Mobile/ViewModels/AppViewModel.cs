@@ -6,7 +6,7 @@ using TauSharp.Remote;
 
 namespace TauSharp.Mobile.ViewModels;
 
-public enum Page { Connect, Confirm, Home, Conversation, Threads, Thread, Computer }
+public enum Page { Connect, Confirm, Home, All, Conversation, Threads, Thread, Computer }
 
 /// <summary>The app: which page shows, and the connection to the computer, which it keeps up while the app is in front.</summary>
 public sealed partial class AppViewModel : ObservableObject
@@ -16,6 +16,9 @@ public sealed partial class AppViewModel : ObservableObject
     private CancellationTokenSource? _running;
     private PairingLink? _link;
     private int _view;
+    /// <summary>The list that a conversation was opened from.</summary>
+    private Page _from = Page.Home;
+    private bool _isFirstOverview;
 
     public AppViewModel(IPhonePlatform platform)
     {
@@ -30,10 +33,11 @@ public sealed partial class AppViewModel : ObservableObject
     public HomeViewModel Home { get; }
     public ConversationViewModel Conversation { get; }
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsConnect), nameof(IsConfirm), nameof(IsHome), nameof(IsConversation), nameof(IsThreads), nameof(IsThread), nameof(IsComputer), nameof(ShowOffline))] public partial Page Page { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsConnect), nameof(IsConfirm), nameof(IsHome), nameof(IsAll), nameof(IsConversation), nameof(IsThreads), nameof(IsThread), nameof(IsComputer), nameof(ShowOffline))] public partial Page Page { get; private set; }
     public bool IsConnect => Page == Page.Connect;
     public bool IsConfirm => Page == Page.Confirm;
     public bool IsHome => Page == Page.Home;
+    public bool IsAll => Page == Page.All;
     public bool IsConversation => Page == Page.Conversation;
     public bool IsThreads => Page == Page.Threads;
     public bool IsThread => Page == Page.Thread;
@@ -50,6 +54,13 @@ public sealed partial class AppViewModel : ObservableObject
     [ObservableProperty] public partial string LinkName { get; private set; } = "";
     /// <summary>A short note that goes away by itself.</summary>
     [ObservableProperty] public partial string? Note { get; private set; }
+    /// <summary>What can be chosen on the computer. Null when TauSharp there is too old to say.</summary>
+    [ObservableProperty] public partial ModelList? Models { get; private set; }
+    partial void OnModelsChanged(ModelList? value) { Home.ModelsChanged(); Conversation.ModelsChanged(); }
+
+    /// <summary>A list to choose from, in front of the page.</summary>
+    [ObservableProperty] public partial SheetViewModel? Sheet { get; private set; }
+    public void Show(SheetViewModel sheet) { sheet.Closed += () => { if (Sheet == sheet) Sheet = null; }; Sheet = sheet; }
 
     // ---- Connection ----
 
@@ -122,12 +133,12 @@ public sealed partial class AppViewModel : ObservableObject
 
     private async Task TalkAsync(RemoteClient client)
     {
-        (_client, IsOnline, HasFailed, Problem) = (client, true, false, null);
+        (_client, IsOnline, HasFailed, Problem, _isFirstOverview) = (client, true, false, null, true);
         // The computer has forgotten what this phone was looking at.
         if (Page is Page.Conversation or Page.Threads or Page.Thread)
         {
             // It never heard of a conversation that has no id yet.
-            if (Conversation.Id is not { Length: > 0 } id) { Conversation.Clear(); Page = Page.Home; }
+            if (Conversation.Id is not { Length: > 0 } id) GiveUpNew();
             else
             {
                 Send(new Open(Conversation.Reopen(NextView()), id));
@@ -157,8 +168,14 @@ public sealed partial class AppViewModel : ObservableObject
 
     private void Receive(ToPhone message)
     {
-        if (message is Overview o) { Home.Show(o); return; }
-        if (message is Closed c && c.View == Conversation.View) { if (Page is Page.Conversation or Page.Threads or Page.Thread) Page = Page.Home; Conversation.Clear(); return; }
+        if (message is Overview o)
+        {
+            if (_isFirstOverview || o.Models is not null) Models = o.Models;
+            _isFirstOverview = false;
+            Home.Show(o);
+            return;
+        }
+        if (message is Closed c && c.View == Conversation.View) { if (Page is Page.Conversation or Page.Threads or Page.Thread) Page = _from; Conversation.Clear(); return; }
         Conversation.Receive(message);
     }
 
@@ -199,8 +216,7 @@ public sealed partial class AppViewModel : ObservableObject
                     Pause();
                     Keep(computer);
                     _link = null;
-                    Home.Clear();
-                    Conversation.Clear();
+                    ForgetWhatShows();
                     Page = Page.Home;
                     var running = _running = new();
                     _ = StayAsync(client, running.Token);
@@ -219,10 +235,16 @@ public sealed partial class AppViewModel : ObservableObject
     {
         Pause();
         Keep(null);
-        Home.Clear();
-        Conversation.Clear();
+        ForgetWhatShows();
         Problem = null;
         Page = Page.Connect;
+    }
+
+    private void ForgetWhatShows()
+    {
+        (Sheet, Models, _from) = (null, null, Page.Home);
+        Home.Clear();
+        Conversation.Clear();
     }
 
     // ---- Pages ----
@@ -233,17 +255,28 @@ public sealed partial class AppViewModel : ObservableObject
     {
         Conversation.Begin(NextView(), row.Id, row.Title);
         Send(new Open(Conversation.View, row.Id));
-        Page = Page.Conversation;
+        (_from, Page) = (Page == Page.All ? Page.All : Page.Home, Page.Conversation);
     }
 
-    public void StartNew(string? folder, string name)
+    /// <summary>Starts a conversation with its first message. Returns false without a connection.</summary>
+    public bool StartNew(string? folder, string text, string? model, string? effort)
     {
-        if (!IsOnline) return;
-        Conversation.Begin(NextView(), "", folder is null ? "New conversation" : "New session");
-        Send(new StartNew(Conversation.View, folder));
-        Page = Page.Conversation;
+        if (!IsOnline) return false;
+        Send(Conversation.BeginNew(NextView(), folder, text, model, effort));
+        (_from, Page) = (Page.Home, Page.Conversation);
+        return true;
     }
 
+    /// <summary>The computer never heard of the new conversation, so its message goes back to where the user wrote it.</summary>
+    private void GiveUpNew()
+    {
+        Home.Draft = Unheard.Join(Conversation.Draft, Home.Draft);
+        Conversation.Clear();
+        Page = Page.Home;
+    }
+
+    public void ShowHome() => Page = Page.Home;
+    [RelayCommand] private void ShowAll() => Page = Page.All;
     [RelayCommand] private void ShowComputer() => Page = Page.Computer;
     [RelayCommand] private void ShowThreads() => Page = Page.Threads;
     public void ShowThread(int id) { Conversation.BeginThread(id); Send(new OpenThread(id)); Page = Page.Thread; }
@@ -251,12 +284,14 @@ public sealed partial class AppViewModel : ObservableObject
     /// <summary>Returns false on the first page, where the system decides what going back means.</summary>
     public bool GoBack()
     {
+        if (Sheet is not null) { Sheet = null; return true; }
         switch (Page)
         {
             case Page.Confirm: CancelPairing(); return true;
-            case Page.Conversation: Send(new Leave()); Conversation.Clear(); Page = Page.Home; return true;
+            case Page.Conversation: Send(new Leave()); Conversation.Clear(); Page = _from; return true;
             case Page.Threads: Page = Page.Conversation; return true;
             case Page.Thread: Send(new OpenThread(null)); Page = Page.Threads; return true;
+            case Page.All: Page = Page.Home; return true;
             case Page.Computer: Page = Page.Home; return true;
             default: return false;
         }
