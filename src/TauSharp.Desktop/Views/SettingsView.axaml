@@ -162,8 +162,9 @@
           <!-- Extensions -->
           <StackPanel IsVisible="{Binding IsExtensions}" Spacing="6">
             <TextBlock Classes="heading" Text="Extensions" />
-            <TextBlock Classes="soft" TextWrapping="Wrap" LineHeight="20" Text="Extensions add tools, commands and providers. Put your own in the extensions folder." />
-            <Button Classes="outline" Click="OnOpenFolder" Content="Open the TauSharp folder" Margin="0,4,0,12" />
+            <TextBlock Classes="soft" TextWrapping="Wrap" LineHeight="20" Text="Extensions add tools, commands and providers. The terminal version uses the same ones." />
+            <v:PackagesView DataContext="{Binding Packages}" />
+            <StackPanel IsVisible="{Binding !Packages.IsFinding}" Spacing="6">
             <SelectableTextBlock Classes="remove" Text="{Binding ResourceError}" TextWrapping="Wrap" IsVisible="{Binding ResourceError, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <ItemsControl ItemsSource="{Binding Resources}">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="22" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -185,6 +186,9 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <Button Classes="outline" Click="OnOpenFolder" Content="Open the TauSharp folder" Margin="0,18,0,0" />
+            <TextBlock Classes="small muted" TextWrapping="Wrap" Text="Extensions that you write yourself go into its folder “extensions”." />
+            </StackPanel>
           </StackPanel>
 
           <v:McpView DataContext="{Binding Mcp}" IsVisible="{Binding $parent[ScrollViewer].((vm:SettingsViewModel)DataContext).IsMcp}" />

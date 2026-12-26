@@ -33,6 +33,9 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         Settings.Mcp.UrlRequested += u => UrlRequested?.Invoke(u);
         Settings.Mcp.Failed += text => Problem = text;
         Settings.Mcp.Confirm = (title, text) => Confirm?.Invoke(title, text) ?? Task.FromResult(true);
+        Settings.Packages.UrlRequested += u => UrlRequested?.Invoke(u);
+        Settings.Packages.Failed += text => Problem = text;
+        Settings.Packages.Confirm = (title, text) => Confirm?.Invoke(title, text) ?? Task.FromResult(true);
         Settings.Mcp.Folders = () => [.. Folders.Select(f => f.Path)];
         Settings.Mcp.CurrentFolder = () => Session?.Cwd;
         Settings.ModelPickRequested += PickDefaultModel;
@@ -413,9 +416,10 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
             if (s.Conversation!.Session.Model is not { } m || m.Key == before?.Key) _ = s.SetModelAsync(now);
     }
 
-    [RelayCommand] private void ShowSettings() { if (Settings.IsLogs) _ = Settings.Logs.LoadAsync(); if (Settings.IsMcp) _ = Settings.Mcp.LoadAsync(); IsSettings = true; }
+    [RelayCommand] private void ShowSettings() { if (Settings.IsLogs) _ = Settings.Logs.LoadAsync(); if (Settings.IsMcp) _ = Settings.Mcp.LoadAsync(); if (Settings.IsExtensions) _ = Settings.LoadExtensionsAsync(); IsSettings = true; }
     [RelayCommand] private Task ShowLogs() { IsSettings = true; return Settings.ShowCommand.ExecuteAsync(SettingsSection.Logs); }
     [RelayCommand] private Task ShowMcp() { IsSettings = true; return Settings.ShowCommand.ExecuteAsync(SettingsSection.Mcp); }
+    [RelayCommand] private Task ShowExtensions() { IsSettings = true; Settings.Packages.IsFinding = true; return Settings.ShowCommand.ExecuteAsync(SettingsSection.Extensions); }
     [RelayCommand] private void CloseSettings() => IsSettings = false;
     [RelayCommand] private Task ShowProviders() { IsSettings = true; return Settings.ShowCommand.ExecuteAsync(SettingsSection.Providers); }
     [RelayCommand] private void ShowUpdates() { Settings.Section = SettingsSection.Updates; IsSettings = true; }
@@ -442,6 +446,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         new("reload", "refresh-cw", "Load extensions, skills and settings again", (_, s, _) => _ = s.RunAsync(() => s.Conversation!.ReloadAsync())),
         new("export", "download", "Save the whole conversation as a file", (m, s, a) => _ = m.ExportAsync(s)),
         new("mcp", "plug", "Add and manage MCP servers", (m, _, _) => _ = m.ShowMcp()),
+        new("extensions", "puzzle", "Find and install extensions", (m, _, _) => _ = m.ShowExtensions()),
         new("logs", "file-text", "Show what failed or took long, and export it", (m, _, _) => _ = m.ShowLogs()),
         new("hotkeys", "command", "Show keyboard shortcuts", (m, _, _) => { m.IsSettings = true; m.Settings.Section = SettingsSection.Shortcuts; }),
     ];

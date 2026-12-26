@@ -61,6 +61,10 @@ Settings has providers and sign-in, the default provider and model for new sessi
 
 **Providers** lists LM Studio, Ollama, llama.cpp and any other OpenAI-compatible server under **Local models**, and says which of them run now. Press **Connect** and confirm the address; most servers need no key. Load a model in the server, press **Check again**, and choose it like any other model. If the group is missing, turn on the **Local models** extension.
 
+### Extensions
+
+**Extensions** turns extensions, skills and prompt templates on and off, and finds, installs, updates and removes [packages](packages.md#in-the-desktop-app) of them.
+
 ### MCP servers
 
 **MCP servers** adds, checks and changes the servers that give the agent more tools. See [MCP](mcp.md#in-the-desktop-app).

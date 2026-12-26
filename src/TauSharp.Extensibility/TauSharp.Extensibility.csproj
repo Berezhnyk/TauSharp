@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Everything a TauSharp extension can use. Refer to this package to write an extension.</Description>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../TauSharp.Ai/TauSharp.Ai.csproj" />
     <ProjectReference Include="../TauSharp.Agent/TauSharp.Agent.csproj" />

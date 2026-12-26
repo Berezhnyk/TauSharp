@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <Description>Projects for TauSharp: several agents on one goal, with shared memory.</Description>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../TauSharp.Projects/TauSharp.Projects.csproj" />

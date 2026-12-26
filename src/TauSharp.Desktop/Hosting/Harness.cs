@@ -21,6 +21,7 @@ public sealed class Harness : IHarness
         Projects = new(Path.Combine(Services.AgentDir, "projects"));
         Conversations = ConversationDirectory.In(Services.AgentDir);
         Mcp = new(Services.AgentDir, async (provider, ct) => (await Models.ResolveAuthAsync(provider, ct))?.ApiKey, () => UserSettings().Str("defaultProjectTrust", "ask") == "always");
+        Packages = new(Services, () => { foreach (var c in _open.Keys) c.Runtime.Session.Settings.Reload(); });
     }
 
     public AgentServices Services { get; }
@@ -31,6 +32,7 @@ public sealed class Harness : IHarness
     public ProjectCatalog Projects { get; }
     public ConversationDirectory Conversations { get; }
     public McpServers Mcp { get; }
+    public PackageStore Packages { get; }
 
     public IReadOnlyList<SavedSession> ListSessions(string? cwd = null)
     {
