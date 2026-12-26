@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using TauSharp.Desktop.ViewModels;
 
@@ -23,6 +24,24 @@ public sealed partial class MainWindow : Window
         base.OnResized(e);
         if (DataContext is MainViewModel main) main.FitTo(ClientSize.Width);
     }
+
+    // ---- Keyboard ----
+
+    private IInputElement? _beforeLayer;
+    /// <summary>The search list or a confirmation lies over the window and has the keyboard.</summary>
+    public bool HasLayer => ConfirmLayer.IsVisible || DataContext is MainViewModel { IsPalette: true };
+    /// <summary>What had the keyboard is gone, so key presses would reach nothing.</summary>
+    public bool HasLostFocus => FocusManager?.GetFocusedElement() is not Visual { IsEffectivelyVisible: true } v || v == this;
+
+    /// <summary>Gives the keyboard back when something closes, unless what the user chose there has taken it.</summary>
+    private void RestoreFocus() => Dispatcher.UIThread.Post(() =>
+    {
+        if (HasLayer || !HasLostFocus) return;
+        if (_beforeLayer is Visual { IsEffectivelyVisible: true } && _beforeLayer is not TextBox { Name: "Input" }) _beforeLayer.Focus();
+        else if (Main.IsSettings) this.GetVisualDescendants().OfType<SettingsView>().First().FocusSection();
+        else this.GetVisualDescendants().OfType<SessionView>().FirstOrDefault(v => v.IsEffectivelyVisible)?.FocusBottom();
+        _beforeLayer = null;
+    }, DispatcherPriority.Background);
 
     // ---- Full screen ----
 
@@ -61,6 +80,11 @@ public sealed partial class MainWindow : Window
         main.UrlRequested += async url => { if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https") await Launcher.LaunchUriAsync(uri); };
         main.Settings.Updates.RestartRequested += Close;
         main.Confirm = ConfirmAsync;
+        main.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainViewModel.IsPalette) && main.IsPalette) _beforeLayer = FocusManager?.GetFocusedElement();
+            else if (e.PropertyName is nameof(MainViewModel.IsPalette) or nameof(MainViewModel.IsSettings)) RestoreFocus();
+        };
         main.AttentionRequested += (_, _) => { if (!IsActive) Attention.Request(this); };
     }
 
@@ -77,11 +101,12 @@ public sealed partial class MainWindow : Window
         var answer = new TaskCompletionSource<bool>();
         (ConfirmTitle.Text, ConfirmText.Text) = (title, text);
         ConfirmYes.Content = title.Split(' ')[0];
-        void Done(bool yes) { ConfirmLayer.IsVisible = false; answer.TrySetResult(yes); }
+        void Done(bool yes) { ConfirmLayer.IsVisible = false; answer.TrySetResult(yes); RestoreFocus(); }
         ConfirmYes.Command = new CommunityToolkit.Mvvm.Input.RelayCommand(() => Done(true));
         ConfirmNo.Command = new CommunityToolkit.Mvvm.Input.RelayCommand(() => Done(false));
+        _beforeLayer = FocusManager?.GetFocusedElement();
         ConfirmLayer.IsVisible = true;
-        ConfirmNo.Focus();
+        ConfirmNo.Focus(NavigationMethod.Tab);
         return answer.Task;
     }
 

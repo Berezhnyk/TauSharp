@@ -13,6 +13,7 @@ Without a folder, the app starts with your earlier sessions. From the source cod
 The sidebar lists sessions by folder. Several can be open and run at the same time. The yellow **Asks you** label marks a session that waits for an answer.
 
 - While the agent works, **Enter** sends a message that reaches it before its next step, and **Alt+Enter** sends one for when it is done. **Take back** returns waiting messages to the message box.
+- Answer a question with the arrow keys and Enter, or with the number of the choice. Type to filter a long list. While you write a message, the keyboard stays there: **Shift+Tab** goes to the question. Letters you type at a short question go to the message box.
 - `/` lists commands, `@` lists files, and `!` runs a shell command yourself. Paste or drop images and files into the message box.
 - Point at one of your messages and use its arrow button to edit it and try again, or to copy the conversation up to there into a new session.
 - The side panel shows the files that the session changed, its context use, tokens and cost. The cost is what the provider reports, or an estimate from list prices where it reports none; the panel says which.
@@ -91,7 +92,8 @@ The log is in `logs/` in the agent directory, 6 MB at most. Your messages, the m
 | Delete | Delete the focused sidebar row, after a question |
 | F11 | Full screen on or off |
 | Shift+Enter | New line |
-| Esc | Stop the agent |
+| Shift+Tab | From the message box to a question that waits |
+| Esc | Stop the agent, or dismiss the question that has the keyboard |
 
 The app does not read `keybindings.json`.
 

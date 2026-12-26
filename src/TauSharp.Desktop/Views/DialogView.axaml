@@ -9,13 +9,21 @@
         <SelectableTextBlock Classes="strong" Text="{Binding Title}" TextWrapping="Wrap" VerticalAlignment="Center" />
       </DockPanel>
       <ScrollViewer MaxHeight="180" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"><SelectableTextBlock Classes="soft" Text="{Binding Message}" TextWrapping="Wrap" LineHeight="20" /></ScrollViewer>
-      <ScrollViewer MaxHeight="260" IsVisible="{Binding IsList}">
-        <ItemsControl ItemsSource="{Binding Choices}">
-          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate><DataTemplate x:DataType="h:DialogChoice"><Button Classes="choice" Command="{Binding Pick}"><TextBlock Text="{Binding Label}" TextWrapping="Wrap" /></Button></DataTemplate></ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </ScrollViewer>
-      <ItemsControl ItemsSource="{Binding Choices}" IsVisible="{Binding IsConfirm}">
+      <TextBox x:Name="Filter" Text="{Binding Query}" PlaceholderText="Type to filter" IsVisible="{Binding HasFilter}" AutomationProperties.Name="Filter" />
+      <Panel IsVisible="{Binding IsList}">
+        <TextBlock Classes="muted" Text="Nothing matches" Margin="12,8" IsVisible="{Binding !Found.Count}" />
+        <ListBox x:Name="List" Classes="choices" ItemsSource="{Binding Found}" SelectedIndex="{Binding Index}" MaxHeight="260" ScrollViewer.HorizontalScrollBarVisibility="Disabled" Tapped="OnTapped" AutomationProperties.Name="{Binding Title}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="h:DialogChoice">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Classes="small muted" Text="{Binding Number}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                <TextBlock Text="{Binding Label}" TextWrapping="Wrap" VerticalAlignment="Center" />
+              </DockPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Panel>
+      <ItemsControl x:Name="Buttons" ItemsSource="{Binding Choices}" IsVisible="{Binding IsConfirm}" XYFocus.NavigationModes="Keyboard">
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate><DataTemplate x:DataType="h:DialogChoice"><Button Classes="outline" Classes.primary="{Binding IsPrimary}" MinWidth="72" HorizontalContentAlignment="Center" Command="{Binding Pick}" Content="{Binding Label}" /></DataTemplate></ItemsControl.ItemTemplate>
       </ItemsControl>
@@ -28,6 +36,14 @@
           <TextBox x:Name="Area" Text="{Binding Text}" AcceptsReturn="True" TextWrapping="Wrap" Height="180" IsVisible="{Binding IsMultiline}" />
         </Panel>
       </DockPanel>
+      <!-- Which keys answer, or how to get there from the message box -->
+      <Panel IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <StackPanel Classes="keysHere" Orientation="Horizontal">
+          <TextBlock Classes="small muted" Text="{Binding Hint}" />
+          <TextBlock Classes="small muted escape" Text=". Esc dismisses" />
+        </StackPanel>
+        <TextBlock Classes="small muted keysElsewhere" Text="Shift+Tab to answer with the keyboard" />
+      </Panel>
     </StackPanel>
   </Border>
 </UserControl>

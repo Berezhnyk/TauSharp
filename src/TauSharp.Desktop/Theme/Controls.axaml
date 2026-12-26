@@ -123,6 +123,14 @@
   <Style Selector="ListBoxItem"><Setter Property="Padding" Value="10,7" /><Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" /></Style>
   <Style Selector="ListBoxItem:selected /template/ ContentPresenter, ListBoxItem:selected:focus /template/ ContentPresenter, ListBoxItem:selected:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Pressed}" /><Setter Property="Foreground" Value="{DynamicResource Ink}" /></Style>
   <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Hover}" /></Style>
+  <!-- The choices of a question. Only one that has the keyboard shows which choice Enter picks. -->
+  <Style Selector="ListBox.choices ListBoxItem"><Setter Property="Padding" Value="12,6" /><Setter Property="MinHeight" Value="36" /><Setter Property="Margin" Value="0,0,0,6" /><Setter Property="BorderThickness" Value="1" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="FontWeight" Value="Medium" /><Setter Property="FocusAdorner" Value="{x:Null}" /></Style>
+  <Style Selector="ListBox.choices ListBoxItem:nth-last-child(1)"><Setter Property="Margin" Value="0" /></Style>
+  <Style Selector="v|DialogView:not(:focus-within) ListBox.choices ListBoxItem:selected:not(:pointerover) /template/ ContentPresenter"><Setter Property="Background" Value="Transparent" /></Style>
+  <Style Selector="v|DialogView:focus-within ListBox.choices ListBoxItem:selected"><Setter Property="BorderBrush" Value="{DynamicResource Ink}" /></Style>
+  <Style Selector="v|DialogView StackPanel.keysHere"><Setter Property="IsVisible" Value="False" /></Style>
+  <Style Selector="v|DialogView:focus-within StackPanel.keysHere"><Setter Property="IsVisible" Value="True" /></Style>
+  <Style Selector="v|DialogView:focus-within TextBlock.keysElsewhere, v|DialogView.nested TextBlock.keysElsewhere, v|DialogView.nested TextBlock.escape"><Setter Property="IsVisible" Value="False" /></Style>
   <Style Selector="TabItem"><Setter Property="FontSize" Value="{DynamicResource TextUi}" /><Setter Property="FontWeight" Value="Medium" /><Setter Property="MinHeight" Value="36" /><Setter Property="Padding" Value="0" /><Setter Property="Margin" Value="0,0,18,0" /><Setter Property="Foreground" Value="{DynamicResource Ink3}" /></Style>
   <Style Selector="TabItem:selected"><Setter Property="Foreground" Value="{DynamicResource Ink}" /></Style>
   <Style Selector="TabItem:selected /template/ Border#PART_SelectedPipe"><Setter Property="Background" Value="{DynamicResource Ink}" /></Style>

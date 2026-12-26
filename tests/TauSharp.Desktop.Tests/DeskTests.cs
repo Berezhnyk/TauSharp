@@ -696,6 +696,12 @@ public sealed class DeskTests
         d.Main.Project.OpenCommand.Execute(row);
         await d.ShotAsync($"thread-{theme}");
         Assert.Equal(2, d.Main.Project.Answers.Count);
+        // The question of a thread is reached from the message box, and a refresh leaves the keyboard on its answer.
+        (await d.FindAsync<TextBox>("Input")).Focus();
+        d.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.Shift);
+        d.Window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+        d.Main.Project.Refresh();
+        Assert.Equal("Once, then ask the customer", ((d.Window.FocusManager?.GetFocusedElement() as Button)?.DataContext as AnswerRow)?.Text);
         ThreadRow Row(string title) => d.Main.Project!.Groups.SelectMany(g => g.Threads).Single(t => t.Title == title);
         // A working thread shows what it does, and says so when nothing has moved for long.
         d.Main.Project.OpenCommand.Execute(Row("Add idempotency keys"));

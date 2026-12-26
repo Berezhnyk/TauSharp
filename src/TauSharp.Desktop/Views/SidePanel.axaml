@@ -40,7 +40,7 @@
             <Border Classes="sheet ask" Padding="14,12" IsVisible="{Binding Question, Converter={x:Static ObjectConverters.IsNotNull}}">
               <StackPanel Spacing="8">
                 <SelectableTextBlock Classes="strong" Text="{Binding Question}" TextWrapping="Wrap" />
-                <ItemsControl ItemsSource="{Binding Answers}">
+                <ItemsControl x:Name="Answers" ItemsSource="{Binding Answers}" XYFocus.NavigationModes="Keyboard">
                   <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:AnswerRow"><Button Classes="choice" Command="{Binding Pick}"><StackPanel><TextBlock Text="{Binding Text}" TextWrapping="Wrap" /><TextBlock Classes="small muted" Text="Recommended" IsVisible="{Binding IsRecommended}" /></StackPanel></Button></DataTemplate></ItemsControl.ItemTemplate>
                 </ItemsControl>
