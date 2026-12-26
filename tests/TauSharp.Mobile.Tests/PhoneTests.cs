@@ -285,8 +285,9 @@ public sealed class PhoneTests
 
         p.Swipe(new(200, 300), new(200, 560));
         await p.Until(() => scroll.Offset.Y < end - 200, "the finger to scroll");
-        var moved = -1.0;
-        await p.Until(() => { var still = scroll.Offset.Y == moved; moved = scroll.Offset.Y; return still; }, "it to come to rest");
+        // It glides on with each frame, so one look without a move is not the end.
+        var (last, rests) = (-1.0, 0);
+        await p.Until(() => { AvaloniaHeadlessPlatform.ForceRenderTimerTick(); rests = scroll.Offset.Y == last ? rests + 1 : 0; last = scroll.Offset.Y; return rests == 15; }, "it to come to rest");
         await p.ShotAsync("scrolled");
         Assert.True(p.Find<Button>("ToEnd").IsVisible);
         // Reading on, new messages do not pull the reader away.
