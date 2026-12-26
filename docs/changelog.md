@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.6
 
-- **iPhone app**: read your projects, conversations and sessions, write messages, answer questions and start new work from the phone, while the agents keep running on your computer. It connects directly over your own Wi-Fi or Tailscale. Turn it on in **Settings > Phone** and scan the code. [How to install it](phone.md)
+- **iPhone app**: read your projects, conversations and sessions, write messages, answer questions and start new work from the phone, while the agents keep running on your computer. It connects directly over your own Wi-Fi or Tailscale. Turn it on in **Settings > Phone** and scan the code. [How to install it](https://github.com/Berezhnyk/TauSharp/blob/main/docs/phone.md)
 
 ## 0.1.5
 
