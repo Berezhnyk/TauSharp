@@ -78,7 +78,7 @@ public sealed class ExtensionPageTests
         await using var d = Open(theme);
         await d.Main.NewSessionAsync(d.Cwd);
         await d.Until(() => d.Main.Settings.HasPages, "the page of the extension");
-        Press(d, PhysicalKey.K, RawInputModifiers.Control);
+        Press(d, PhysicalKey.K, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control);
         d.Window.KeyTextInput("weather");
         await d.Until(() => d.Main.PaletteItems is [{ Title: "Settings of Weather" }, ..], "the page in the search");
         Press(d, PhysicalKey.Enter);
