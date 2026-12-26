@@ -48,7 +48,7 @@ OutputBaseFilename=tausharp-{#Version}-win-{#Arch}-setup
 ConfirmUninstall=Remove %1 from this computer?%n%nYour sessions, settings and sign-ins stay in the .tausharp folder of your user folder.
 
 [Tasks]
-Name: path; Description: "Add the tausharp command to PATH, for use in terminals"
+Name: path; Description: "Add the commands tau and tausharp to PATH, for use in terminals"
 Name: desktopicon; Description: "Create a desktop shortcut"; Flags: unchecked
 
 [Files]
@@ -85,7 +85,7 @@ end;
 function IsClosed: Boolean;
 begin
   Result := True;
-  while IsOpen(ExpandConstant('{app}\tausharp.exe')) or IsOpen(ExpandConstant('{app}\tausharp-desktop.exe')) do
+  while IsOpen(ExpandConstant('{app}\tausharp.exe')) or IsOpen(ExpandConstant('{app}\tau.exe')) or IsOpen(ExpandConstant('{app}\tausharp-desktop.exe')) do
     if SuppressibleMsgBox('TauSharp is open. Close its windows, also in terminals, and try again.', mbError, MB_RETRYCANCEL, IDCANCEL) <> IDRETRY then
     begin
       Result := False;

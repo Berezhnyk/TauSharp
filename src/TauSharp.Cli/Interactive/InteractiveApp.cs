@@ -113,7 +113,7 @@ sealed partial class InteractiveApp
         try
         {
             if (await Task.Run(() => Updates.CheckAsync(_start.Version, Updates.Previews(Settings.Get, _start.Version))) is { } r)
-                Add(new Note(_look, () => _look.Fg("warning", _look.Bold("Update available: ")) + $"{r.Version} (this is {_start.Version})\n" + _look.Muted(Installation.Current is null ? r.Url : $"Close TauSharp and run: tausharp update\n{r.Url}")));
+                Add(new Note(_look, () => _look.Fg("warning", _look.Bold("Update available: ")) + $"{r.Version} (this is {_start.Version})\n" + _look.Muted(Installation.Current is null ? r.Url : $"Close TauSharp and run: tau update\n{r.Url}")));
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException) { }
     }

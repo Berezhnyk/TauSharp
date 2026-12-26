@@ -21,7 +21,7 @@ else
 fi
 
 "$work/$name/tausharp$exe" --help > /dev/null
-for program in tausharp tausharp-desktop; do
+for program in tausharp tau tausharp-desktop; do
   actual="$("$work/$name/$program$exe" --version | tr -d '\r')"
   echo "$rid: $program $actual"
   if [[ "$actual" != *"$version"* ]]; then
@@ -58,12 +58,12 @@ fi
 echo changed > "$app/README.md"
 rm "$app/LICENSE"
 echo mine > "$app/mine.txt"
-TAUSHARP_UPDATE_URL="http://127.0.0.1:$port/releases.json" "$app/tausharp$exe" update
+TAUSHARP_UPDATE_URL="http://127.0.0.1:$port/releases.json" "$app/tau$exe" --update
 if [[ "$(cat "$app/README.md")" == changed || ! -f "$app/LICENSE" || "$(cat "$app/mine.txt")" != mine ]]; then
-  echo "::error::tausharp update did not replace exactly its own files"
+  echo "::error::tau --update did not replace exactly its own files"
   exit 1
 fi
-"$app/tausharp$exe" --version > /dev/null
+for program in tausharp tau; do "$app/$program$exe" --version > /dev/null; done
 echo "$rid: updated"
 
 # The same from the desktop app, which has to close first. Only on Windows, which locks the files of running programs and

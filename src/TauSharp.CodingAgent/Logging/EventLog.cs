@@ -51,7 +51,7 @@ public sealed class EventLog(string directory, Func<IEnumerable<string>>? secret
     const long MaxBytes = 3_000_000;
     const int MaxMessage = 2_000, MaxStack = 8_000, MaxInput = 100_000;
     static readonly JsonSerializerOptions Line = new(Json.Options) { WriteIndented = false };
-    static readonly string ProgramName = Path.GetFileNameWithoutExtension(Environment.ProcessPath) ?? AppPaths.AppName;
+    static readonly string ProgramName = Path.GetFileNameWithoutExtension(Environment.ProcessPath) is { } name and not "tau" ? name : AppPaths.AppName;
     readonly Lock _gate = new();
     readonly HashSet<string> _once = [];
     /// <summary>An error passes several places on its way up, and the first one that logs it wins.</summary>

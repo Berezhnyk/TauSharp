@@ -37,7 +37,8 @@ public static class Updates
 
     /// <summary>The newest release after <paramref name="version"/>, or null.</summary>
     /// <param name="previews">Also offers pre-releases, as <see cref="Previews"/> says.</param>
-    public static async Task<Release?> CheckAsync(string version, bool previews, string? feed = null, CancellationToken ct = default)
+    /// <param name="reinstall">Also returns <paramref name="version"/> itself when nothing newer is there.</param>
+    public static async Task<Release?> CheckAsync(string version, bool previews, string? feed = null, bool reinstall = false, CancellationToken ct = default)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(TimeSpan.FromSeconds(30));
@@ -56,7 +57,7 @@ public static class Updates
         return (answer as JsonArray ?? (IEnumerable<JsonNode?>)[answer])
             .Where(o => o.Get("draft").Bool() != true)
             .Select(o => (Release: o, Version: SemVer.TryParse(o.Get("tag_name").Str() ?? "", out var v) ? v : default))
-            .Where(o => o.Version.CompareTo(mine) > 0 && (previews || !o.Version.IsPrerelease && o.Release.Get("prerelease").Bool() != true))
+            .Where(o => o.Version.CompareTo(mine) is var newer && (newer > 0 || reinstall && newer == 0) && (previews || !o.Version.IsPrerelease && o.Release.Get("prerelease").Bool() != true))
             .OrderByDescending(o => o.Version)
             .Select(o => new Release(o.Version.ToString(), o.Release.Get("html_url").Str() ?? $"https://github.com/{Repository}/releases", o.Release.Get("body").Str() ?? "", Archive(o.Release!, o.Version.ToString())))
             .FirstOrDefault();
@@ -96,7 +97,7 @@ public sealed class Installation(string folder)
     /// <summary>Another TauSharp that runs from this folder. It would load a mix of old and new files.</summary>
     public bool IsUsedByOthers(params int[] except)
     {
-        foreach (var name in new[] { "tausharp", "tausharp-desktop" })
+        foreach (var name in new[] { "tausharp", "tau", "tausharp-desktop" })
             foreach (var p in Process.GetProcessesByName(name))
                 using (p)
                     try

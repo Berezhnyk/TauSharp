@@ -17,4 +17,11 @@
     <Content Include="../TauSharp.Tui/Mermaid/LICENSE.txt;../TauSharp.Tui/Mermaid/NOTICE.md" LinkBase="licenses/mermaid" CopyToOutputDirectory="PreserveNewest" />
     <InternalsVisibleTo Include="TauSharp.Tests" />
   </ItemGroup>
+  <!-- "tau" is the same command. The program only starts tausharp.dll next to it, whatever its own name is, so a copy is enough. -->
+  <Target Name="TauAfterBuild" AfterTargets="Build" Condition="'$(UseAppHost)' != 'false'">
+    <Copy SourceFiles="$(OutDir)tausharp$(_NativeExecutableExtension)" DestinationFiles="$(OutDir)tau$(_NativeExecutableExtension)" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="TauAfterPublish" AfterTargets="Publish" Condition="'$(UseAppHost)' != 'false'">
+    <Copy SourceFiles="$(PublishDir)tausharp$(_NativeExecutableExtension)" DestinationFiles="$(PublishDir)tau$(_NativeExecutableExtension)" />
+  </Target>
 </Project>
