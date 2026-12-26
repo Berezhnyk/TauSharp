@@ -44,6 +44,8 @@ public sealed class Harness : IHarness
     {
         if (_open.Keys.FirstOrDefault(c => c.Session.SessionFile == session.File) is { } open) open.Session.Name = name;
         else SessionStore.Open(session.File).SetName(name);
+        // Others find a conversation by its title.
+        foreach (var c in Conversations.List().Where(c => c.SessionFile == session.File)) Conversations.Save(c.Id, name, c.SessionFile, c.Directory);
     }
 
     public void DeleteSession(SavedSession session)

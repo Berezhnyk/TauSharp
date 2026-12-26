@@ -5,6 +5,9 @@
 - Desktop app: **Conversations** in the sidebar start without a folder and belong to no project
 - Every conversation can answer questions about your projects: their goals, threads, open questions, memory and files
 - Conversations can write to each other across projects: to a project, to one of its threads, or to a conversation outside projects. You confirm a new exchange, and the desktop app opens a closed conversation to take its message
+- Desktop app: rename, delete and reorder projects and conversations in the sidebar, with the mouse or the keyboard. Before a project is deleted, the app says what goes with it
+- `/project rename <name>`
+- Deleting a project frees its threads' branches, so that git can check them out again
 - An installer for Windows, `tausharp-<version>-win-x64-setup.exe`: start menu, `PATH`, and removal in the Windows settings. An installed app still updates itself
 
 ## 0.1.2

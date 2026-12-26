@@ -31,37 +31,6 @@ public sealed partial class UpdateCard : UserControl
     private void OnOpenPage(object? sender, RoutedEventArgs e) => Main.OpenUrl(((UpdateViewModel)DataContext!).Release!.Url);
 }
 
-public sealed partial class SidebarView : UserControl
-{
-    public SidebarView()
-    {
-        InitializeComponent();
-        // macOS draws its window buttons in the top left corner.
-        if (OperatingSystem.IsMacOS()) Brand.Margin = new Thickness(80, 0, 0, 0);
-    }
-
-    private MainViewModel Main => (MainViewModel)DataContext!;
-    private static SessionRow Row(object? sender) => (SessionRow)((StyledElement)sender!).DataContext!;
-    private void OnRename(object? sender, RoutedEventArgs e) => Main.RenameCommand.Execute(Row(sender));
-    private void OnClose(object? sender, RoutedEventArgs e) => Main.CloseSessionCommand.Execute(Row(sender));
-    private void OnDelete(object? sender, RoutedEventArgs e) => Main.DeleteCommand.Execute(Row(sender));
-
-    private void OnRenameShown(object? sender, AvaloniaPropertyChangedEventArgs e)
-    {
-        if (e.Property != IsVisibleProperty || e.NewValue is not true || sender is not TextBox { DataContext: SessionRow row } box) return;
-        box.Text = row.Title;
-        Dispatcher.UIThread.Post(() => { box.Focus(); box.SelectAll(); });
-    }
-
-    private async void OnRenameKey(object? sender, KeyEventArgs e)
-    {
-        var box = (TextBox)sender!;
-        if (e.Key == Key.Escape) { Row(sender).IsRenaming = false; e.Handled = true; }
-        else if (e.Key == Key.Enter) { e.Handled = true; await Main.FinishRenameAsync(Row(sender), box.Text ?? ""); }
-    }
-    private async void OnRenameLeft(object? sender, RoutedEventArgs e) => await Main.FinishRenameAsync(Row(sender), ((TextBox)sender!).Text ?? "");
-}
-
 public sealed partial class PaletteView : UserControl
 {
     public PaletteView()

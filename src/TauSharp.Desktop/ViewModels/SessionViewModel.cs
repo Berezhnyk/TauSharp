@@ -47,7 +47,14 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
     private bool _wasNew = true, _quiet;
 
     /// <summary>Set for the coordinator of a project. The side panel shows the overview that opening a project prints, so that stays out of the transcript.</summary>
-    public string? ProjectName { get; init => _quiet = (field = value) is not null; }
+    public string? ProjectName { get; private set; }
+    public void ShowAsProject(string name)
+    {
+        if (ProjectName == name) return;
+        _quiet |= ProjectName is null;
+        ProjectName = Title = name;
+        OnPropertyChanged(nameof(Heading));
+    }
     /// <summary>A conversation that was started without a folder.</summary>
     public bool IsConversation { get; }
     public string NewTitle => IsConversation ? "New conversation" : "New session";

@@ -31,9 +31,19 @@ Where a message mentions a thread, such as "Thread #8", the mention is a link th
 
 Threads are grouped by state, so working, failed, interrupted, stopped and finished ones are easy to tell apart. Open a thread to see how long it has worked, the command or tool that runs now, and its latest steps. After two minutes without anything new, the thread says so: the command may just take long, or it may wait for something, such as a window to be closed. **Stop** ends it and keeps the work, and **Continue** starts it again.
 
+## Rename, delete and reorder
+
+Point at a project, a conversation or a session in the sidebar and press **…**, or right-click it.
+
+- **Rename** changes the name on the spot. Enter saves it, and Esc keeps the old one.
+- Drag a row to move it within its list. New conversations and sessions still come first. **Sort by latest** in the menu gives up your order and sorts that list by time again.
+- **Delete** asks first. Deleting a project removes its conversation, threads, memory, rules and project files. Your own folders and the threads' git branches stay. Changes that a thread has not committed are lost, so the question names the threads that have any.
+
+A project that is open in another program, such as a terminal, can't be deleted until it is closed there.
+
 ## Settings
 
-Settings has providers and sign-in, the default provider and model for new sessions, appearance, extensions and shortcuts. Everything except the look of the app is stored in the [shared settings](settings.md). Theme, text size, window size and open folders are in `desktop.json` in the agent directory.
+Settings has providers and sign-in, the default provider and model for new sessions, appearance, extensions and shortcuts. Everything except the look of the app is stored in the [shared settings](settings.md). Theme, text size, window size, open folders and the order of the sidebar are in `desktop.json` in the agent directory.
 
 ### Local models
 
@@ -75,6 +85,9 @@ The log is in `logs/` in the agent directory, 6 MB at most. Your messages, the m
 | Ctrl+M | Choose a model |
 | Ctrl+T | Next thinking level |
 | Ctrl+, | Settings |
+| F2 | Rename the focused sidebar row |
+| Alt+Up, Alt+Down | Move the focused sidebar row |
+| Delete | Delete the focused sidebar row, after a question |
 | F11 | Full screen on or off |
 | Shift+Enter | New line |
 | Esc | Stop the agent |

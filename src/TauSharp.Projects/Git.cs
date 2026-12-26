@@ -97,4 +97,26 @@ public sealed class Worktrees(ProjectStore store)
         }
         finally { _gate.Release(); }
     }
+
+    /// <summary>Threads whose worktree has changes that no commit holds, so they are lost with it. One that can't be checked counts too.</summary>
+    public static async Task<IReadOnlyList<ProjectThread>> UncommittedAsync(ProjectStore store)
+    {
+        var found = new List<ProjectThread>();
+        foreach (var t in store.ListThreads())
+        {
+            var path = Path.Combine(store.WorktreesDirectory, t.Id.ToString());
+            if (t.Repository is null || !Directory.Exists(path)) continue;
+            try { if (await Command.RunAsync("git", ["-C", path, "status", "--porcelain"]) is not (0, "", _)) found.Add(t); }
+            catch (System.ComponentModel.Win32Exception) { found.Add(t); }
+        }
+        return found;
+    }
+
+    /// <summary>Lets repositories forget worktrees that are gone, so that their branches can be checked out again.</summary>
+    internal static async Task PruneAsync(IEnumerable<string> repositories)
+    {
+        foreach (var r in repositories.Where(Directory.Exists))
+            try { await Command.RunAsync("git", ["-C", r, "worktree", "prune"]); }
+            catch (System.ComponentModel.Win32Exception) { return; /* No git here. It prunes by itself later. */ }
+    }
 }

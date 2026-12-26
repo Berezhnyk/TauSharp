@@ -252,6 +252,11 @@ public sealed partial class ProjectsExtension : IExtension, ICoordinatorSink, IC
                     ? string.Join('\n', all.Select(s => s.Project).Select(p => $"{p.Name}{(p.Archived ? " (archived)" : p.Paused ? " (paused)" : "")}: {string.Join(", ", p.Directories)}"))
                     : "No projects yet. /project new creates one.");
                 break;
+            case "rename":
+                _catalog.Rename(Project().Host.Store, rest);
+                UpdateWidget();
+                Show($"The project is now called {Project().Host.Store.Project.Name}.");
+                break;
             case "unarchive":
                 (_catalog.Find(rest) ?? throw new ProjectException($"There is no project \"{rest}\".")).UpdateProject(p => p with { Archived = false, Paused = false });
                 Show($"{rest} is back. /project open {rest} opens it.");
@@ -261,7 +266,7 @@ public sealed partial class ProjectsExtension : IExtension, ICoordinatorSink, IC
                 var kept = Directory.Exists(doomed.WorktreesDirectory) && Directory.EnumerateDirectories(doomed.WorktreesDirectory).Any()
                     ? $" Its worktrees go too, with any uncommitted changes in them: {doomed.WorktreesDirectory}" : "";
                 if (!await ConfirmAsync($"Delete the project {doomed.Project.Name}?", $"Its threads, memory and files are deleted for good. Branches in your repositories stay.{kept}")) return;
-                _catalog.Delete(doomed);
+                await _catalog.DeleteAsync(doomed);
                 Show("Deleted.");
                 break;
             case "" when _project is null:

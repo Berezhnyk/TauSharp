@@ -96,6 +96,7 @@ public sealed partial class MainWindow : Window
         var main = Main;
         if (ConfirmLayer.IsVisible) { if (e.Key == Key.Escape) { ConfirmNo.Command?.Execute(null); e.Handled = true; } return; }
         if (main.IsPalette) return;
+        if (e.Key == Key.Escape && (e.Source as Visual)?.FindAncestorOfType<SidebarView>(true)?.TakesEscape(e.Source) == true) return;
         var ctrl = e.KeyModifiers == (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control);
         var handled = true;
         if (ctrl && e.Key == Key.K) main.OpenPalette();

@@ -18,7 +18,7 @@ Then describe the work. The widget above the editor shows threads that are runni
 | `/project memory [path]`, `/project files` | What the project remembers and holds |
 | `/project set <name> <value>` | Settings, for example `max-threads 5` or `propose-first on` |
 | `/project usage`, `/project schedule` | Cost by thread, and scheduled tasks |
-| `/project pause`, `resume`, `close`, `archive`, `unarchive <name>`, `delete <name>` | Manage the project |
+| `/project rename <name>`, `pause`, `resume`, `close`, `archive`, `unarchive <name>`, `delete <name>` | Manage the project |
 | `/thread <id>` | Read a thread |
 | `/thread open <id>`, `/thread back` | Send what you type to that thread, and return |
 | `/thread answer <id> <answer or number>` | Answer its question or permission prompt |
