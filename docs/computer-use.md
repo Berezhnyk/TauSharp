@@ -38,6 +38,8 @@ The model of the conversation does not have to see the screen itself. Choose a v
 - What the vision model writes about the screen does go to the model of the conversation. If that one runs in the cloud, so does the text that was read from your screen.
 - Without a choice, the model of the conversation gets the screenshots, if it takes pictures.
 
+On Windows the agent also gets the buttons, fields, menus and texts of the active window from the system, through the interface for screen readers: their names, exact places, which one is selected, and what a field contains. That takes no vision model. Contents of password fields are left out. The rest goes to the model of the conversation, like everything that is read from the screen. Programs that do not tell the system about their controls, such as many games, leave only the picture.
+
 Large pictures cost a local model a lot of time, so it gets as little as it needs:
 
 1. First a small version of the picture, with the question which part matters.
@@ -84,4 +86,4 @@ The agent acts with your rights in every program that is open, without asking be
 - Windows 10 and later, and Linux with X11. Not macOS and not Wayland.
 - Windows does not let TauSharp click in windows of programs that run as administrator, on the lock screen, or in the prompts of User Account Control.
 - Only one conversation at a time can use the mouse and keyboard.
-- On Linux, several monitors count as one display, there is no frame or ring, and the agent cannot choose a single window or bring it to the front.
+- On Linux, several monitors count as one display, the agent knows the screen only from pictures, there is no frame or ring, and the agent cannot choose a single window or bring it to the front.

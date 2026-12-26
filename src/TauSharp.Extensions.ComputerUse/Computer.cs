@@ -62,6 +62,20 @@ sealed class Computer(Func<IDesktop> open) : IDisposable
     /// <summary>The watched window, or null while the whole display is watched or when the window is gone.</summary>
     public WindowInfo? Window => _window == 0 ? null : Desktop.GetWindows().FirstOrDefault(w => w.Id == _window);
 
+    Task<IReadOnlyList<ControlInfo>>? _reading;
+
+    /// <summary>The controls of the active window, or none when its program takes too long to tell.</summary>
+    public async Task<IReadOnlyList<ControlInfo>> ControlsAsync(CancellationToken ct)
+    {
+        if (_reading is { IsCompleted: false }) return []; // A program that hangs. One waiting thread is enough.
+        _reading = Task.Run(() =>
+        {
+            // The program is not ours, so its answers can fail in any way, for example because the window has just closed.
+            try { return Desktop.GetControls(); } catch (Exception e) when (e is not OutOfMemoryException) { return []; }
+        }, CancellationToken.None);
+        try { return await _reading.WaitAsync(TimeSpan.FromSeconds(2), ct); } catch (TimeoutException) { return []; }
+    }
+
     /// <summary>The part of the desktop that is watched.</summary>
     public Area Watched
     {

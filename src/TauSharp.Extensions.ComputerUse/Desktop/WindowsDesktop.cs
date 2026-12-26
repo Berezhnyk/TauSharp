@@ -83,6 +83,20 @@ sealed unsafe partial class WindowsDesktop : IDesktop
         return windows;
     }
 
+    public IReadOnlyList<ControlInfo> GetControls()
+    {
+        using var _ = new PhysicalPixels();
+        var active = GetForegroundWindow();
+        // TauSharp's own window is the conversation itself.
+        if (active == 0 || GetWindowThreadProcessId(active, out var process) == 0 || process == Environment.ProcessId) return [];
+        // Menus and the like are windows of their own in front of the active one.
+        List<nint> windows = [];
+        for (var window = GetTopWindow(0); window != 0 && window != active && windows.Count < 4; window = GetWindow(window, 2))
+            if (BoundsOf(window) is not null && GetWindowThreadProcessId(window, out var id) != 0 && id == process && (DwmGetWindowAttribute(window, 14, out int cloaked, sizeof(int)) != 0 || cloaked == 0)) windows.Add(window);
+        windows.Add(active);
+        return [.. windows.SelectMany(WindowsControls.Read)];
+    }
+
     /// <summary>Null when the window is closed, hidden or minimized.</summary>
     internal static Area? BoundsOf(nint window)
     {

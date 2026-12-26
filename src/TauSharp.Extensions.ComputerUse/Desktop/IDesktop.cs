@@ -8,6 +8,11 @@ public sealed record DisplayInfo(Area Bounds, bool Primary);
 /// <param name="Bounds">What the user sees of it, without the invisible border for resizing.</param>
 public sealed record WindowInfo(nint Id, string Title, Area Bounds);
 
+/// <summary>Something in a window that a person can use or read, as the system knows it.</summary>
+/// <param name="State">Such as "selected" or "disabled", or empty.</param>
+/// <param name="Value">What a field contains.</param>
+public sealed record ControlInfo(string Kind, string Name, Area Bounds, string State = "", string? Value = null);
+
 public enum MouseButton { Left, Right, Middle }
 
 /// <summary>The screen, mouse and keyboard of one operating system. Positions are physical pixels of the desktop. Failures throw with a text that the model can understand.</summary>
@@ -20,6 +25,8 @@ public interface IDesktop : IDisposable
     string? ActiveWindow { get; }
     /// <summary>Visible windows with a title, front first. Empty when unknown.</summary>
     IReadOnlyList<WindowInfo> GetWindows();
+    /// <summary>The controls of the active window and of its open menus. Empty when this system does not tell. May take seconds when the program is busy.</summary>
+    IReadOnlyList<ControlInfo> GetControls() => [];
     /// <summary>Brings a window to the front and gives it the keyboard. False when the system refuses.</summary>
     bool Activate(nint window);
     /// <summary>Starts a program, or opens a file or address with its program.</summary>

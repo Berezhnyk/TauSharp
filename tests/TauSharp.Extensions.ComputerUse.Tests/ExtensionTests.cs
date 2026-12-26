@@ -215,6 +215,31 @@ public class ExtensionTests
     }
 
     [Fact]
+    public async Task Controls_of_the_system_come_with_every_look_and_are_found_by_name()
+    {
+        var desktop = new FakeDesktop { Controls = { new("button", "Fill", new(200, 100, 40, 40), "on"), new("field", "File name", new(400, 100, 200, 40), "", "puppy.png"), new("button", "Elsewhere", new(3000, 100, 40, 40)), new("text", "It exists already", new(0, 0, 100, 20)) } };
+        await using var h = await Start(desktop, new() { Mode = ComputerUseMode.Control, VisionModel = LocalModel, OverviewSize = 0 });
+        h.Model.Call("screen", new() { ["question"] = "Which tool is on?" }).Reply("None.")
+            .Call("computer", new() { ["steps"] = new JsonArray(new JsonObject { ["action"] = "click", ["target"] = "fill" }) }).Reply("ok");
+        await h.AskAsync("go");
+        Assert.EndsWith("Controls of the active window, from the system (x, y):\n110, 60  button \"Fill\" (on)\n250, 60  field \"File name\" contains \"puppy.png\"\n25, 5  text \"It exists already\"", Results(h)[0].Content.PlainText());
+        Assert.Contains("Clicked \"fill\".", Last(h));
+        Assert.Contains("move 220,120", desktop.Log); // Without asking the vision model
+        Assert.DoesNotContain("Controls", Last(h)); // The window is still the same.
+    }
+
+    [Fact]
+    public async Task A_vision_model_that_repeats_itself_is_stopped()
+    {
+        await using var h = await Start(new FakeDesktop(), new() { Mode = ComputerUseMode.Look, VisionModel = LocalModel, OverviewSize = 0 });
+        h.Model.Call("screen", new() { ["question"] = "Which colors?" }).Reply("Many.\n" + string.Concat(Enumerable.Range(0, 400).Select(i => $$"""{"bbox_2d": [{{i}}, 10, {{i + 2}}, 20], "label": "swatch"}""" + "\n"))).Reply("ok");
+        await h.AskAsync("look");
+        Assert.False(Results(h).Single().IsError, Last(h));
+        Assert.Contains("Many.", Last(h));
+        Assert.Equal(20, Last(h).Split("swatch").Length - 1);
+    }
+
+    [Fact]
     public async Task States_the_edges_of_a_large_area()
     {
         await using var h = await Start(new FakeDesktop(), new() { Mode = ComputerUseMode.Look, VisionModel = LocalModel, OverviewSize = 0 });

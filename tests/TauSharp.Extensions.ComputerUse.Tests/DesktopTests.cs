@@ -101,6 +101,42 @@ public class DesktopTests
         finally { program.Kill(true); }
     }
 
+    [Fact]
+    public async Task Reads_the_controls_of_a_Windows_program()
+    {
+        if (!OperatingSystem.IsWindows() || !OnBuildServer) Assert.Skip("Needs the active window, so it only runs on the Windows build server");
+        using var dir = new TempDir();
+        var script = dir.Write("controls.ps1", """
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+            $form = New-Object Windows.Forms.Form
+            $form.Text = 'Controls test'; $form.TopMost = $true; $form.StartPosition = 'Manual'; $form.Location = '250,180'; $form.ClientSize = '500,300'
+            $check = New-Object Windows.Forms.CheckBox; $check.Text = 'Eraser'; $check.Checked = $true; $check.Location = '20,20'
+            $box = New-Object Windows.Forms.TextBox; $box.Text = 'puppy.png'; $box.AccessibleName = 'File name'; $box.Location = '20,60'; $box.Width = 200
+            $secret = New-Object Windows.Forms.TextBox; $secret.Text = 'hidden words'; $secret.AccessibleName = 'Password'; $secret.UseSystemPasswordChar = $true; $secret.Location = '20,100'
+            $save = New-Object Windows.Forms.Button; $save.Text = 'Save'; $save.Location = '20,140'; $save.Enabled = $false
+            $form.Controls.AddRange(@($check, $box, $secret, $save))
+            [Windows.Forms.Application]::Run($form)
+            """);
+        using var program = Process.Start("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-STA", "-File", script]);
+        try
+        {
+            using var computer = new Computer(Desktops.Open);
+            for (var i = 0; computer.Desktop.GetWindows().All(w => w.Title != "Controls test"); i++) { Assert.True(i < 150, "The test window did not appear"); await Task.Delay(200); }
+            await Task.Delay(500);
+            var window = computer.Activate("Controls test");
+            var controls = await computer.ControlsAsync(CancellationToken.None);
+            ControlInfo Named(string name) => Assert.Single(controls, c => c.Name == name);
+            Assert.Equal(("checkbox", true), (Named("Eraser").Kind, Named("Eraser").State.Contains("on")));
+            Assert.Equal(("field", "puppy.png"), (Named("File name").Kind, Named("File name").Value));
+            Assert.Null(Named("Password").Value);
+            Assert.DoesNotContain(controls, c => (c.Name + c.Value).Contains("hidden"));
+            Assert.Contains("disabled", Named("Save").State);
+            var at = Named("Eraser").Bounds;
+            Assert.InRange(at.X, window.Bounds.X + 10, window.Bounds.X + 60); Assert.InRange(at.Y, window.Bounds.Y + 20, window.Bounds.Y + 100);
+        }
+        finally { program.Kill(true); }
+    }
+
     [Theory]
     [InlineData(true)] [InlineData(false)]
     public async Task The_highlight_is_visible_but_not_in_screenshots(bool canExclude)
