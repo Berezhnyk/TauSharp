@@ -67,6 +67,7 @@ public sealed class Pair : IAsyncDisposable
         Phone = new(_platform);
         Window = new Window { Width = 390, Height = 780, Content = new MainView { DataContext = Phone } };
         Window.Show();
+        Window.SetRenderScaling(2);
     }
 
     public async Task ConnectAsync()

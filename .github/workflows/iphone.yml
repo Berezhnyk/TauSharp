@@ -46,12 +46,12 @@ jobs:
         with:
           global-json-file: global.json
 
-      # .NET's iOS workload asks for exactly this one.
+      # Each version of the iOS workload asks for exactly one version of Xcode, so both change together.
       - name: Choose Xcode
         run: sudo xcode-select --switch /Applications/Xcode_27.2.app
 
       - name: Install the iOS workload
-        run: dotnet workload install ios
+        run: dotnet workload install ios --version 11.0.101.1
 
       - name: Build the app
         env:
@@ -77,3 +77,11 @@ jobs:
           path: artifacts/shots
           if-no-files-found: ignore
           retention-days: 7
+
+      - name: Show the pictures in the log
+        if: ${{ !cancelled() }}
+        run: |
+          for f in artifacts/shots/*.png; do
+            sips -Z 800 -s format jpeg -s formatOptions 40 "$f" --out small.jpg > /dev/null
+            echo "PICTURE $f"; base64 -i small.jpg; echo END
+          done
