@@ -11,7 +11,7 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>io.github.berezhnyk.tausharp</string>
+			<string>com.berezhnyk.tausharp</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>tausharp</string>

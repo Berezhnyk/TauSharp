@@ -12,6 +12,15 @@ on:
       - .github/workflows/iphone.yml
       - global.json
   workflow_dispatch:
+    inputs:
+      version:
+        description: Version, such as 0.2.0
+        type: string
+        default: ''
+      testflight:
+        description: Upload it to TestFlight
+        type: boolean
+        default: false
   # release.yml adds the app to a release.
   workflow_call:
     inputs:
@@ -78,3 +87,33 @@ jobs:
           path: artifacts/shots
           if-no-files-found: ignore
           retention-days: 7
+
+  testflight:
+    needs: iphone
+    if: github.event_name == 'workflow_dispatch' && inputs.testflight
+    runs-on: xcode-27
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the app
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: iphone
+          path: iphone
+
+      - name: Choose Xcode
+        run: sudo xcode-select --switch /Applications/Xcode_27.2.app
+
+      - name: Sign and upload the app
+        env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          APPLE_ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
+          APPLE_KEY: ${{ secrets.APPLE_KEY }}
+        run: bash eng/testflight.sh iphone
