@@ -48,6 +48,7 @@ public sealed partial class SidebarView : UserControl
         Add("Move down", new(Key.Down, KeyModifiers.Alt), Main.CanMove(row, 1), () => Main.Move(row, 1));
         if (Main.HasOwnOrder(row)) Add("Sort by latest", null, true, () => Main.SortByLatest(row));
         if (row is SessionRow { IsOpen: true } session) Add("Close", null, true, () => Main.CloseSessionCommand.Execute(session));
+        Add("Export…", null, Main.CanExport(row), () => Main.ExportCommand.Execute(row));
         menu.Items.Add(new Separator());
         Add("Delete", new(Key.Delete), true, () => Main.DeleteCommand.Execute(row));
         entry.Classes.Add("menu");

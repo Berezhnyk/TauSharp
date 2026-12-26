@@ -12,24 +12,12 @@ public static class HtmlExport
         return r.ReadToEnd();
     }
 
-    public static string Write(AgentSession s, string? output = null)
+    /// <summary>The page of an open session, which also knows its prompt, tools and theme.</summary>
+    public static string Render(AgentSession s)
     {
-        var (messages, prompt) = (s.Store.Entries, s.SystemPromptText);
-        if (messages.Count == 0) throw new InvalidOperationException("Nothing to export yet. Start a conversation first.");
         var tools = s.AllTools.Where(t => t.Active).Select(t => (JsonNode?)new JsonObject { ["name"] = t.Definition.Name, ["description"] = t.Definition.Description, ["parameters"] = t.Definition.Parameters.DeepClone() });
         var theme = s.Resources.Themes.FirstOrDefault(t => t.Name == s.Settings.Str("theme")) ?? Theme.Dark;
-        return Save(Render(s.Store, theme, prompt, new([.. tools])), output, s.Store, s.Cwd);
-    }
-
-    public static string Write(SessionStore store, string? output, string cwd) => Save(Render(store, Theme.Dark, null, null), output, store, cwd);
-
-    static string Save(string html, string? output, SessionStore store, string cwd)
-    {
-        var name = store.SessionFile is { } f ? Path.GetFileNameWithoutExtension(f) : store.SessionId;
-        var path = AppPaths.Expand(output ?? $"{AppPaths.AppName}-session-{name}.html", cwd);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        System.IO.File.WriteAllText(path, html);
-        return path;
+        return Render(s.Store, theme, s.SystemPromptText, new([.. tools]));
     }
 
     public static string Render(SessionStore store, Theme theme, string? systemPrompt, JsonArray? tools)

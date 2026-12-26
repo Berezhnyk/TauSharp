@@ -54,6 +54,8 @@ public sealed class Harness : IHarness
         File.Delete(session.File);
     }
 
+    public string ExportSession(string file, ExportFormat format) => SessionExport.Render(SessionStore.Open(file), format);
+
     public async Task<IConversation> OpenAsync(string cwd, string? file, IExtensionUI ui, Func<string, Task<bool>> askTrust)
     {
         var store = file is null ? SessionStore.Create(cwd, SessionStore.DirectoryFor(cwd, AgentDir)) : SessionStore.Open(file);
@@ -222,7 +224,7 @@ internal sealed class Conversation : IConversation
     public Task CompactAsync(string? instructions) => Current.CompactAsync(instructions);
     public Task NewAsync() => Runtime.NewSessionAsync();
     public Task ReloadAsync() => Runtime.ReloadAsync();
-    public string Export() => HtmlExport.Write(Current);
+    public string Export(ExportFormat format) => SessionExport.Render(Current, format);
 
     public IReadOnlyList<HistoryPoint> History
     {

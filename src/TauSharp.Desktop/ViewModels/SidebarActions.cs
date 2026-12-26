@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TauSharp.CodingAgent;
 using TauSharp.Desktop.Hosting;
@@ -5,7 +6,11 @@ using TauSharp.Projects;
 
 namespace TauSharp.Desktop.ViewModels;
 
-/// <summary>Renaming, deleting and ordering what the sidebar lists.</summary>
+/// <summary>The file that the user chose for an export.</summary>
+/// <param name="Path">Null where the system does not tell it.</param>
+public sealed record ExportTarget(string Name, string? Path, ExportFormat Format, Func<Task<Stream>> OpenAsync);
+
+/// <summary>Renaming, exporting, deleting and ordering what the sidebar lists.</summary>
 public sealed partial class MainViewModel
 {
     // ---- Rename ----
@@ -50,6 +55,51 @@ public sealed partial class MainViewModel
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _harness.Log.Write(LogKind.Notice, e, "Renaming a session"); Problem = $"The session could not be renamed: {e.Message}"; }
         await LoadAsync();
+    }
+
+    // ---- Export ----
+
+    /// <summary>Asks where to save, with a suggested name without its extension. Null when the user cancels.</summary>
+    public Func<string, Task<ExportTarget?>>? PickExportFile { get; set; }
+    /// <summary>What was saved last, until the user dismisses it.</summary>
+    [ObservableProperty] public partial ExportTarget? Exported { get; set; }
+    [RelayCommand] private void DismissExported() => Exported = null;
+
+    /// <summary>Whether the row has a conversation that something was said in.</summary>
+    public bool CanExport(SidebarRow row) => row switch
+    {
+        SessionRow s => s.Saved is not null || s.Open is { IsNew: false },
+        ProjectRow p => _coordinators.GetValueOrDefault(p.Id) is { IsNew: false } || CoordinatorFile(p) is not null,
+        _ => false,
+    };
+
+    private string? CoordinatorFile(ProjectRow row) => State.Coordinators.GetValueOrDefault(row.Id) is { } f && File.Exists(f) ? f : null;
+
+    [RelayCommand]
+    private Task Export(SidebarRow row) => row switch
+    {
+        SessionRow s => ExportAsync(s.Title, s.Open, s.Saved?.File),
+        ProjectRow p => ExportAsync(p.Name, _coordinators.GetValueOrDefault(p.Id), CoordinatorFile(p)),
+        _ => Task.CompletedTask,
+    };
+
+    /// <summary>Exports the conversation that is in front.</summary>
+    [RelayCommand] private Task ExportSession() => Session is { } s ? ExportAsync(s) : Task.CompletedTask;
+
+    private Task ExportAsync(SessionViewModel s) => ExportAsync(s.Title, s, s.File);
+
+    private async Task ExportAsync(string title, SessionViewModel? open, string? file)
+    {
+        (Exported, Problem) = (null, null);
+        try
+        {
+            if (PickExportFile is null || await PickExportFile(SessionExport.FileName(title)) is not { } target) return;
+            // The text comes first, so that a failure leaves a file that exists as it is.
+            var text = await Task.Run(() => open?.Conversation is { } c ? c.Export(target.Format) : _harness.ExportSession(file ?? throw new InvalidOperationException("The conversation is still opening."), target.Format));
+            await using (var stream = await target.OpenAsync()) await stream.WriteAsync(System.Text.Encoding.UTF8.GetBytes(text));
+            Exported = target;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException) { _harness.Log.Write(LogKind.Notice, e, "Exporting a conversation"); Problem = $"The conversation could not be exported: {e.Message}"; }
     }
 
     // ---- Delete ----

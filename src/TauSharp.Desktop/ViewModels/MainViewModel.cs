@@ -416,7 +416,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         new("fork", "git-fork", "Copy the conversation up to an earlier point", (m, _, _) => m.OpenHistory(true)),
         new("name", "pencil", "Rename this session", (m, s, a) => _ = m.RenameAsync(s, a)),
         new("reload", "refresh-cw", "Load extensions, skills and settings again", (_, s, _) => _ = s.RunAsync(() => s.Conversation!.ReloadAsync())),
-        new("export", "download", "Save the conversation as a web page", (_, s, _) => _ = s.RunAsync(() => { s.UI.Notify($"Saved as {s.Conversation!.Export()}"); return Task.CompletedTask; })),
+        new("export", "download", "Save the whole conversation as a file", (m, s, a) => _ = m.ExportAsync(s)),
         new("logs", "file-text", "Show what failed or took long, and export it", (m, _, _) => _ = m.ShowLogs()),
         new("hotkeys", "command", "Show keyboard shortcuts", (m, _, _) => { m.IsSettings = true; m.Settings.Section = SettingsSection.Shortcuts; }),
     ];

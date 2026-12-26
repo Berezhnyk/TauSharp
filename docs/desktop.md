@@ -43,6 +43,16 @@ Point at a project, a conversation or a session in the sidebar and press **…**
 
 A project that is open in another program, such as a terminal, can't be deleted until it is closed there.
 
+## Export
+
+The arrow button at the top right of a conversation, `/export`, or **Export…** in the menu of a sidebar row saves the whole conversation as one file, also when it is not open. Choose the format in the save dialog:
+
+- **Web page** (`.html`) opens in any browser, without a connection. It has all messages, thoughts, tool calls with their results, pictures and branches.
+- **Markdown** (`.md`) is text to read, edit or give to another program. It has the current branch, with tool calls in folded parts, and only mentions pictures.
+- **TauSharp session** (`.jsonl`) is the session itself. `/import` in the terminal reads it.
+
+For a project, that is the conversation with the coordinator, without the threads' own conversations. An export has everything that was said and every output of a command, so look for passwords before you share it.
+
 ## Settings
 
 Settings has providers and sign-in, the default provider and model for new sessions, appearance, extensions and shortcuts. Everything except the look of the app is stored in the [shared settings](settings.md). Theme, text size, window size, panel widths, open folders and the order of the sidebar are in `desktop.json` in the agent directory.

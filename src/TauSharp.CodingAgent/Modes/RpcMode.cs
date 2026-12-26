@@ -167,7 +167,7 @@ public sealed class RpcMode : IExtensionUI
                 };
                 if (s.GetContextUsage() is { } cu) stats["contextUsage"] = new JsonObject { ["tokens"] = cu.Tokens, ["contextWindow"] = cu.ContextWindow, ["percent"] = cu.Percent };
                 Ok(stats); break;
-            case "export_html": Ok(new JsonObject { ["path"] = HtmlExport.Write(s, c["outputPath"].Str()) }); break;
+            case "export_html": Ok(new JsonObject { ["path"] = SessionExport.Write(s, c["outputPath"].Str(), ExportFormat.WebPage) }); break;
             case "switch_session": Cancelled(await _runtime.SwitchSessionAsync(Need(c, "sessionPath"))); break;
             case "fork": { var done = await _runtime.ForkAsync(Need(c, "entryId")); Cancelled(done, done ? new() { ["text"] = _runtime.ForkedText } : null); break; }
             case "clone": Cancelled(await _runtime.CloneAsync()); break;

@@ -227,7 +227,38 @@ public sealed class AgentTests
     {
         await using var h = await Harness.StartAsync();
         h.Model.Reply("</script><script>alert(1)</script>"); await h.AskAsync("q");
-        var file = HtmlExport.Write(h.Session, h.Dir["out.html"]);
+        var file = SessionExport.Write(h.Session, h.Dir["out.html"]);
         Assert.DoesNotContain("<script>alert(1)", File.ReadAllText(file));
     }
+
+    [Fact]
+    public async Task AnExportHoldsTheWholeConversation()
+    {
+        await using var h = await Harness.StartAsync();
+        Assert.Throws<InvalidOperationException>(() => SessionExport.Render(h.Session, ExportFormat.Markdown));
+        h.Dir.Write("project/notes.md", "```\ninside\n```\n");
+        h.Model.Reply((_, _) => FauxApi.Message(new ThinkingContent { Thinking = "Look first.</details>" }, new TextContent("Reading."), new ToolCall { Id = "c1", Name = "read", Arguments = new() { ["path"] = "notes.md" } }))
+            .Call("bash", new() { ["command"] = "echo broken; exit 3" }).Reply("It is **done**.").Reply("Second answer");
+        await h.AskAsync("Read the notes");
+        h.Session.Store.AppendCompaction("They read the notes.", null, 1000, null, null, false);
+        await h.AskAsync("And now?");
+
+        var md = File.ReadAllText(SessionExport.Write(h.Session, h.Dir["out/talk.md"]));
+        Assert.StartsWith("# Read the notes\n", md);
+        string[] inOrder = ["## You, ", "Read the notes", "## Assistant, ", "Look first.&lt;/details>", "Reading.", "<summary>read: notes.md</summary>", "````text\n```\ninside\n```\n````", "<summary>bash: echo broken; exit 3 (failed)</summary>", "It is **done**.", "They read the notes.", "And now?", "Second answer"];
+        var at = md.IndexOf('\n');
+        foreach (var part in inOrder) { var next = md.IndexOf(part, at, StringComparison.Ordinal); Assert.True(next >= 0, $"{part} is missing or out of order in:\n{md}"); at = next; }
+
+        var copy = SessionStore.Open(SessionExport.Write(h.Session, h.Dir["out/talk.jsonl"]));
+        Assert.Equal(h.Session.Store.Entries.Select(e => e.Raw.ToJsonString()), copy.Entries.Select(e => e.Raw.ToJsonString()));
+        // A closed session gives the same text as an open one.
+        Assert.Equal(md, SessionExport.Render(copy, ExportFormat.Markdown));
+        Assert.StartsWith("<!DOCTYPE html>", SessionExport.Render(copy, ExportFormat.WebPage));
+    }
+
+    [Theory]
+    [InlineData("Fix: the \"cart\" / total?", "Fix the cart total")]
+    [InlineData("line one\nline two...", "line one line two")]
+    [InlineData(" ?. ", "Conversation")]
+    public void AnExportHasANameThatWindowsAccepts(string title, string name) => Assert.Equal(name, SessionExport.FileName(title));
 }

@@ -18,7 +18,7 @@
             <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="2,0,0,0" />
           </DockPanel>
         </Button>
-        <Button Classes="icon more" Width="28" Height="28" MinHeight="28" HorizontalAlignment="Right" Margin="0,0,2,0" IsVisible="{Binding !IsRenaming}" Focusable="False" Click="OnMore" ToolTip.Tip="Rename, move or delete" AutomationProperties.Name="Rename, move or delete"><c:Icon NameKey="ellipsis" /></Button>
+        <Button Classes="icon more" Width="28" Height="28" MinHeight="28" HorizontalAlignment="Right" Margin="0,0,2,0" IsVisible="{Binding !IsRenaming}" Focusable="False" Click="OnMore" ToolTip.Tip="Rename, move, export or delete" AutomationProperties.Name="Rename, move, export or delete"><c:Icon NameKey="ellipsis" /></Button>
         <TextBox Text="{Binding Label, Mode=OneTime}" IsVisible="{Binding IsRenaming}" KeyDown="OnRenameKey" LostFocus="OnRenameLeft" PropertyChanged="OnRenameShown" AutomationProperties.Name="New name" />
       </Panel>
     </DataTemplate>
@@ -36,7 +36,7 @@
             <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
           </DockPanel>
         </Button>
-        <Button Classes="icon more" Width="28" Height="28" MinHeight="28" HorizontalAlignment="Right" Margin="0,0,2,0" IsVisible="{Binding !IsRenaming}" Focusable="False" Click="OnMore" ToolTip.Tip="Rename, move or delete" AutomationProperties.Name="Rename, move or delete"><c:Icon NameKey="ellipsis" /></Button>
+        <Button Classes="icon more" Width="28" Height="28" MinHeight="28" HorizontalAlignment="Right" Margin="0,0,2,0" IsVisible="{Binding !IsRenaming}" Focusable="False" Click="OnMore" ToolTip.Tip="Rename, move, export or delete" AutomationProperties.Name="Rename, move, export or delete"><c:Icon NameKey="ellipsis" /></Button>
         <TextBox Text="{Binding Label, Mode=OneTime}" IsVisible="{Binding IsRenaming}" KeyDown="OnRenameKey" LostFocus="OnRenameLeft" PropertyChanged="OnRenameShown" AutomationProperties.Name="New name" />
       </Panel>
     </DataTemplate>

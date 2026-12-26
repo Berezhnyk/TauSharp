@@ -24,6 +24,19 @@
       </DockPanel>
     </Border>
 
+    <!-- The file that an export wrote. At the top, clear of the message box. -->
+    <Border x:Name="ExportedSheet" Classes="sheet floating" IsVisible="{Binding Exported, Converter={x:Static ObjectConverters.IsNotNull}}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="24,52,24,24" Padding="14,6,6,6" MaxWidth="640">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" Margin="12,0,0,0">
+          <Button x:Name="OpenExported" Classes="outline" Content="Open" Click="OnOpenExported" IsVisible="{Binding Exported.Path, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+          <Button Content="Show in folder" Click="OnShowExported" IsVisible="{Binding Exported.Path, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+          <Button Classes="icon" Command="{Binding DismissExportedCommand}" ToolTip.Tip="Dismiss" AutomationProperties.Name="Dismiss"><c:Icon NameKey="x" /></Button>
+        </StackPanel>
+        <c:Icon NameKey="check" Margin="0,0,10,0" />
+        <TextBlock Text="{Binding Exported.Name, StringFormat='Saved as {0}', FallbackValue=''}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding Exported.Path, FallbackValue={x:Null}}" />
+      </DockPanel>
+    </Border>
+
     <!-- The system's window buttons are gone in full screen, so this is the way back that a mouse can find. -->
     <Button x:Name="ExitFullScreen" Classes="icon" IsVisible="False" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,8,0" Click="OnExitFullScreen" ToolTip.Tip="Leave full screen (F11)" AutomationProperties.Name="Leave full screen"><c:Icon NameKey="minimize-2" /></Button>
 

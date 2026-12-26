@@ -43,7 +43,7 @@ static class Program
         if (a.Offline) Environment.SetEnvironmentVariable(AppPaths.EnvPrefix + "OFFLINE", "1");
         if (a.Export is not null)
         {
-            Console.WriteLine(HtmlExport.Write(SessionStore.Open(AppPaths.Expand(a.Export, cwd)), a.ExportTo, cwd)); return 0;
+            Console.WriteLine(SessionExport.Write(SessionStore.Open(AppPaths.Expand(a.Export, cwd)), a.ExportTo, cwd)); return 0;
         }
 
         var interactive = a.Mode is null or "text" && !a.Print && !Console.IsInputRedirected && !Console.IsOutputRedirected;
