@@ -86,7 +86,7 @@ public sealed partial class ToggleSetting(IHarness harness, string path, string 
     }
 }
 
-public enum SettingsSection { Providers, Model, Appearance, Extensions, Mcp, Computer, Phone, Shortcuts, Updates, Logs }
+public enum SettingsSection { Providers, Model, Appearance, Extensions, Mcp, Computer, Phone, Shortcuts, Updates, Logs, ExtensionPage }
 
 public sealed partial class SettingsViewModel : ObservableObject, ILoginInteraction
 {
@@ -121,7 +121,7 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
         RefreshModels();
     }
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsProviders), nameof(IsModel), nameof(IsAppearance), nameof(IsExtensions), nameof(IsMcp), nameof(NeedsReload), nameof(IsComputer), nameof(IsPhone), nameof(IsShortcuts), nameof(IsUpdates), nameof(IsLogs))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsProviders), nameof(IsModel), nameof(IsAppearance), nameof(IsExtensions), nameof(IsMcp), nameof(NeedsReload), nameof(IsComputer), nameof(IsPhone), nameof(IsShortcuts), nameof(IsUpdates), nameof(IsLogs), nameof(IsExtensionPage))]
     public partial SettingsSection Section { get; set; }
     public bool IsProviders => Section == SettingsSection.Providers;
     public bool IsModel => Section == SettingsSection.Model;
@@ -133,13 +133,18 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
     public bool IsShortcuts => Section == SettingsSection.Shortcuts;
     public bool IsUpdates => Section == SettingsSection.Updates;
     public bool IsLogs => Section == SettingsSection.Logs;
+    public bool IsExtensionPage => Section == SettingsSection.ExtensionPage;
     public UpdateViewModel Updates { get; }
     public LogsViewModel Logs { get; }
     public McpViewModel Mcp { get; }
     public PackagesViewModel Packages { get; }
     public PhoneViewModel? Phone { get; internal set; }
     /// <summary>A code only stays valid while someone looks at it.</summary>
-    partial void OnSectionChanged(SettingsSection value) { if (value != SettingsSection.Phone) Phone?.HideCode(); }
+    partial void OnSectionChanged(SettingsSection value) 
+    {
+        if (value != SettingsSection.Phone) Phone?.HideCode();
+        if (value != SettingsSection.ExtensionPage) Page = null;
+    }
 
     [RelayCommand]
     private async Task Show(SettingsSection section)
@@ -150,6 +155,41 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
         if (section == SettingsSection.Computer) ShowComputer();
         if (section == SettingsSection.Providers) await CheckLocalAsync();
         if (section == SettingsSection.Logs) await Logs.LoadAsync();
+    }
+
+    // ---- Pages of extensions ----
+
+    public ObservableCollection<ExtensionPageViewModel> Pages { get; } = [];
+    [ObservableProperty] public partial bool HasPages { get; set; }
+    /// <summary>The page of an extension that shows now.</summary>
+    [ObservableProperty] public partial ExtensionPageViewModel? Page { get; set; }
+    partial void OnPageChanged(ExtensionPageViewModel? value) { foreach (var p in Pages) p.IsCurrent = p == value; }
+
+    [RelayCommand]
+    public Task ShowPage(ExtensionPageViewModel page)
+    {
+        (Page, Section) = (page, SettingsSection.ExtensionPage);
+        return page.ShowAsync();
+    }
+
+    /// <summary>Takes over the pages of the extensions that are loaded now. Pages that stay keep what the user types there.</summary>
+    private void RefreshPages()
+    {
+        var sources = _harness.ExtensionPages;
+        foreach (var gone in Pages.Where(p => sources.All(s => s.Extension != p.Extension)).ToList())
+        {
+            Pages.Remove(gone);
+            if (Page == gone) Section = SettingsSection.Extensions;
+        }
+        for (var i = 0; i < sources.Count; i++)
+        {
+            var at = Pages.ToList().FindIndex(p => p.Extension == sources[i].Extension);
+            if (at < 0) { Pages.Insert(i, new(_harness, sources[i])); continue; }
+            if (at != i) Pages.Move(at, i);
+            Pages[i].Source = sources[i];
+        }
+        HasPages = Pages.Count > 0;
+        if (Page is { } page) _ = page.RunAsync(null, null);
     }
 
     // ---- Providers ----
@@ -204,6 +244,7 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
     {
         try { await Task.Run(_harness.LoadProvidersAsync); }
         catch (Exception e) { _harness.Log.Handled("Loading extensions", e); return; /* A session shows what does not load. */ }
+        RefreshPages();
         RefreshProviders();
         await CheckLocalAsync();
     }

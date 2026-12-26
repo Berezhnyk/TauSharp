@@ -13,6 +13,14 @@ public sealed record RegisteredCommand(string Name, CommandDefinition Definition
 public sealed record RegisteredShortcut(string Key, string Description, Func<IExtensionContext, Task> Handler, LoadedExtension Extension);
 public sealed record RegisteredFlag(string Name, FlagType Type, string Description, object? Default, LoadedExtension Extension);
 
+/// <summary>An extension's page in the settings, with what it needs to read its fields.</summary>
+/// <param name="Extension">Name of the extension. Another one with the same name gets a number, as with commands.</param>
+public sealed record RegisteredSettings(string Extension, SettingsPage Page, ISettingsContext Context)
+{
+    /// <summary>The fields with their current values. Runs code of the extension, so it may throw, and must stay off the thread that draws.</summary>
+    public IReadOnlyList<SettingsField> Read() => Page.Fields(Context);
+}
+
 /// <summary>One extension instance and everything it registered.</summary>
 public sealed class LoadedExtension(ExtensionFactory factory)
 {
@@ -21,6 +29,7 @@ public sealed class LoadedExtension(ExtensionFactory factory)
     internal Dictionary<Type, List<Func<ExtensionEvent, IExtensionContext, Task>>> Handlers { get; } = [];
     public OrderedDictionary<string, ToolDefinition> Tools { get; } = [];
     public OrderedDictionary<string, RegisteredCommand> Commands { get; } = [];
+    public SettingsPage? Settings { get; internal set; }
     public Dictionary<string, Func<CustomMessageView, ITheme, IComponent?>> MessageRenderers { get; } = [];
     public Dictionary<string, Func<JsonNode?, ITheme, IComponent?>> EntryRenderers { get; } = [];
     public List<Func<string, ToolRenderer?>> ToolRenderers { get; } = [];
@@ -118,6 +127,20 @@ public sealed class ExtensionHost : IAsyncDisposable
             return r;
         }
     }
+
+    /// <summary>The settings pages of all extensions by title.</summary>
+    public IReadOnlyList<RegisteredSettings> SettingsPages
+    {
+        get
+        {
+            var context = new SettingsContext(Session.Services.AgentDir, Session.Services.Models.Credentials, Session.ModelView);
+            var r = new Dictionary<string, RegisteredSettings>();
+            lock (_lock) foreach (var x in _extensions) if (x.Settings is { } page) { var n = x.Name; for (var i = 2; !r.TryAdd(n, new(n, page, context)); i++) n = $"{x.Name}:{i}"; }
+            return [.. r.Values.OrderBy(s => s.Page.Title, StringComparer.CurrentCultureIgnoreCase)];
+        }
+    }
+    sealed record SettingsContext(string AgentDir, ICredentialStore Credentials, IModelView Models) : ISettingsContext;
+
     T? Last<T>(Func<LoadedExtension, T?> pick) where T : class { lock (_lock) return _extensions.AsEnumerable().Reverse().Select(pick).FirstOrDefault(x => x is not null); }
     public Func<CustomMessageView, ITheme, IComponent?>? MessageRenderer(string type) => Last(x => x.MessageRenderers.GetValueOrDefault(type));
     public Func<JsonNode?, ITheme, IComponent?>? EntryRenderer(string type) => Last(x => x.EntryRenderers.GetValueOrDefault(type));
@@ -183,6 +206,8 @@ public sealed class ExtensionHost : IAsyncDisposable
         public void RegisterShortcut(string key, string description, Func<IExtensionContext, Task> handler) { lock (host._lock) host.Shortcuts[key.ToLowerInvariant()] = new(key.ToLowerInvariant(), description, handler, x); }
         public void RegisterFlag(string name, FlagType type, string description, object? defaultValue) { lock (host._lock) host.Flags[name] = new(name, type, description, defaultValue, x); }
         public object? GetFlag(string name) => host.FlagValues.TryGetValue(name, out var v) ? v : host.Flags.GetValueOrDefault(name)?.Default;
+
+        public void RegisterSettings(SettingsPage page) { _ = S; lock (host._lock) x.Settings = page; }
 
         public void RegisterMessageRenderer(string customType, Func<CustomMessageView, ITheme, IComponent?> render) => x.MessageRenderers[customType] = render;
         public void RegisterToolRenderer(Func<string, ToolRenderer?> resolve) => x.ToolRenderers.Add(resolve);

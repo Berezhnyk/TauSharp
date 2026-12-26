@@ -416,7 +416,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
             if (s.Conversation!.Session.Model is not { } m || m.Key == before?.Key) _ = s.SetModelAsync(now);
     }
 
-    [RelayCommand] private void ShowSettings() { if (Settings.IsLogs) _ = Settings.Logs.LoadAsync(); if (Settings.IsMcp) _ = Settings.Mcp.LoadAsync(); if (Settings.IsExtensions) _ = Settings.LoadExtensionsAsync(); IsSettings = true; }
+    [RelayCommand] private void ShowSettings() { if (Settings.IsLogs) _ = Settings.Logs.LoadAsync(); if (Settings.IsMcp) _ = Settings.Mcp.LoadAsync(); if (Settings.IsExtensions) _ = Settings.LoadExtensionsAsync(); if (Settings.Page is { } page) _ = page.ShowAsync(); IsSettings = true; }
     [RelayCommand] private Task ShowLogs() { IsSettings = true; return Settings.ShowCommand.ExecuteAsync(SettingsSection.Logs); }
     [RelayCommand] private Task ShowMcp() { IsSettings = true; return Settings.ShowCommand.ExecuteAsync(SettingsSection.Mcp); }
     [RelayCommand] private Task ShowExtensions() { IsSettings = true; Settings.Packages.IsFinding = true; return Settings.ShowCommand.ExecuteAsync(SettingsSection.Extensions); }
@@ -481,6 +481,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         .. Commands.Where(_ => Session?.Conversation is not null).Select(c => new PaletteItem(c.Description, "/" + c.Name, c.Icon, "Commands", () => { c.Run(this, Session!, ""); return Task.CompletedTask; })),
         new("Start a conversation without a folder", null, "message-square", "Commands", NewConversation),
         new("Open a folder", null, "folder-open", "Commands", () => { PickFolderRequested?.Invoke(); return Task.CompletedTask; }),
+        .. Settings.Pages.Select(p => new PaletteItem($"Settings of {p.Title}", "Extension", "puzzle", "Commands", () => { IsSettings = true; return Settings.ShowPage(p); })),
         .. Projects.Select(p => new PaletteItem(p.Name, "Project", "layers", "Projects", () => OpenProject(p))),
         .. Conversations.All.Select(r => new PaletteItem(r.Title, "Conversation", "message-square", "Sessions", () => Open(r))),
         .. Folders.SelectMany(f => f.All.Select(r => new PaletteItem(r.Title, f.Name, "message-square", "Sessions", () => Open(r)))),
