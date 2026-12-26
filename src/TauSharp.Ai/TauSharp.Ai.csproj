@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Model providers, streaming, sign-in and the model catalog of TauSharp.</Description>
+  </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Catalog/data/*.json" LogicalName="catalog/%(Filename)%(Extension)" />
   </ItemGroup>

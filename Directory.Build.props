@@ -14,8 +14,14 @@
     <!-- MIT covers the parts that come from pi. -->
     <PackageLicenseExpression>Apache-2.0 AND MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/Berezhnyk/TauSharp</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Berezhnyk/TauSharp</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>tausharp;ai;agent;coding-agent;llm</PackageTags>
+    <PackageIcon>tausharp.png</PackageIcon>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
   <ItemGroup>
     <None Include="$(MSBuildThisFileDirectory)NOTICE;$(MSBuildThisFileDirectory)LICENSE;$(MSBuildThisFileDirectory)LICENSE-pi.txt;$(MSBuildThisFileDirectory)THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="" Visible="false" />
+    <None Include="$(MSBuildThisFileDirectory)src/TauSharp.Desktop/Assets/tausharp.png;$(MSBuildThisFileDirectory)eng/nuget/README.md" Pack="true" PackagePath="" Visible="false" />
   </ItemGroup>
 </Project>

@@ -80,6 +80,11 @@ public sealed class PackageTests : IDisposable
         var path = await Manager().EnsureAsync(source, SettingsScope.Global, false);
         Assert.Equal("one", File.ReadAllText(Path.Combine(path, "prompts", "a.md")));
         var head = PackageSource.Parse(url, _dir.Path); path = await Manager().EnsureAsync(head, SettingsScope.Global, true); Assert.Equal("two", File.ReadAllText(Path.Combine(path, "prompts", "a.md")));
+        Assert.Null(await Manager().NewerVersionAsync(head, SettingsScope.Global));
+        var before = await Manager().InstalledVersionAsync(head, SettingsScope.Global); Assert.Equal(7, before!.Length);
+        _dir.Write("repo/prompts/a.md", "three"); await Run("commit", "-qam", "3");
+        Assert.NotEqual(before, await Manager().NewerVersionAsync(head, SettingsScope.Global) ?? before);
+        Assert.Null(await Manager().NewerVersionAsync(source, SettingsScope.Global));
     }
 
     [Fact]
