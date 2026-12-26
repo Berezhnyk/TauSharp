@@ -91,10 +91,12 @@ public sealed class Desk : IAsyncDisposable
     /// <summary>Saves another top level, such as the list that a drop-down opens.</summary>
     public static async Task ShotAsync(string name, TopLevel top)
     {
-        for (var i = 0; i < 12; i++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); await Task.Delay(25); }
+        var dir = Environment.GetEnvironmentVariable("TAUSHARP_SHOTS");
+        // Only a picture that someone looks at has to wait for the animations.
+        for (var i = 0; i < (dir is { Length: > 0 } ? 12 : 1); i++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); await Task.Delay(25); }
         var frame = top.CaptureRenderedFrame();
         Assert.NotNull(frame);
-        if (Environment.GetEnvironmentVariable("TAUSHARP_SHOTS") is not { Length: > 0 } dir) return;
+        if (dir is not { Length: > 0 }) return;
         Directory.CreateDirectory(dir);
         frame.Save(Path.Combine(dir, name + ".png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
     }

@@ -81,7 +81,7 @@ Settings has providers and sign-in, the default provider and model for new sessi
 
 When a newer [release](https://github.com/Berezhnyk/TauSharp/releases) exists, a card appears above **Settings**. **Update and restart** downloads it, closes the app, replaces the files and opens the app again. You can keep working during the download. If an agent still works or a message is not sent yet, the update waits, or restarts at once when you say so. Your sessions are saved and stay in the sidebar.
 
-**Settings > Updates** shows the installed version and what is new, looks for updates when you ask, and turns the automatic check off. **Get preview versions** also offers what is not released yet. Previews are tested less. Turned off again, the app waits for the next release.
+**Settings > Updates** shows the installed version and what is new, looks for updates when you ask, and turns the automatic check off. **Get preview versions** also offers what is not released yet: a preview comes out every night after a change. Previews are tested less. Turned off again, the app waits for the next release.
 
 The app and the `tausharp` command share one folder and are updated together, so close `tausharp` in your terminals first. An app that was built from source, or that may not write to its own folder, does not update itself. `tausharp update` does the same [in the terminal](cli.md#tausharp-update).
 

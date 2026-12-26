@@ -1,10 +1,15 @@
 name: Release
+run-name: ${{ github.event_name == 'schedule' && 'Nightly preview' || github.event_name == 'push' && github.ref_name || inputs.version || 'Rehearsal' }}
 
 # Pushing a tag such as v0.2.0 tests, packages and publishes that version. v0.2.0-beta.1 becomes a pre-release.
 # Running it by hand on main with a version does the same and creates the tag. Without a version it is a rehearsal, which
 # builds and tests the same packages and publishes nothing.
+# Every night it does the same with main, if something but documentation changed since the last version, and publishes that as
+# a preview: 0.1.8-preview.20270115 is the main of that day, on the way to 0.1.8. Previews stay off nuget.org and TestFlight.
 # A release made on GitHub's web page works too: its tag starts this, and the archives are added to it.
 on:
+  schedule:
+    - cron: '23 2 * * *'
   push:
     tags: ['v*']
   workflow_dispatch:
@@ -15,8 +20,9 @@ on:
 
 permissions: {}
 
+# A nightly build does not hold up a release.
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.event_name == 'schedule' && 'nightly' || github.ref }}
   cancel-in-progress: false
 
 env:
@@ -25,6 +31,8 @@ env:
 
 jobs:
   test:
+    needs: version
+    if: needs.version.outputs.version != ''
     uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
     permissions:
       contents: read
@@ -36,6 +44,7 @@ jobs:
     permissions:
       contents: read
     outputs:
+      # Empty when there is nothing new for a nightly build. All other jobs are skipped then.
       version: ${{ steps.version.outputs.version }}
       publish: ${{ steps.version.outputs.publish }}
     steps:
@@ -43,6 +52,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Work out the version
         id: version
@@ -51,7 +61,13 @@ jobs:
         run: |
           set -euo pipefail
           publish=true
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            version="$(bash eng/nightly-version.sh)"
+            if [[ -z "$version" ]]; then
+              echo "Nothing but documentation changed since the last version." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          elif [[ "$GITHUB_REF_TYPE" == tag ]]; then
             version="${GITHUB_REF_NAME#v}"
           elif [[ -n "$CHOSEN" ]]; then
             version="${CHOSEN#v}"
@@ -77,6 +93,7 @@ jobs:
   build:
     name: build (${{ matrix.part }})
     needs: version
+    if: needs.version.outputs.version != ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -176,6 +193,7 @@ jobs:
 
   iphone:
     needs: version
+    if: needs.version.outputs.version != ''
     uses: ./.github/workflows/iphone.yml # zizmor: ignore[self-repository]
     permissions:
       contents: read
@@ -237,7 +255,7 @@ jobs:
   # Off until the repository variable NUGET_USER holds a nuget.org user name and nuget.org trusts this workflow.
   nuget:
     needs: [version, test, package, smoke-test, iphone]
-    if: needs.version.outputs.publish == 'true' && vars.NUGET_USER != ''
+    if: needs.version.outputs.publish == 'true' && github.event_name != 'schedule' && vars.NUGET_USER != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: nuget
@@ -341,7 +359,7 @@ jobs:
   # Off until the repository variable APPLE_TEAM_ID is set. The release is out already, so a problem at Apple does not hold it up.
   testflight:
     needs: github-release
-    if: "!cancelled() && needs.github-release.result == 'success' && vars.APPLE_TEAM_ID != ''"
+    if: "!cancelled() && needs.github-release.result == 'success' && github.event_name != 'schedule' && vars.APPLE_TEAM_ID != ''"
     runs-on: xcode-27
     timeout-minutes: 30
     permissions:

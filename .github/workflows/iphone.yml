@@ -1,13 +1,11 @@
 name: iPhone app
 
+# This takes about 15 minutes, so a change starts it only when nothing else can test it. The views and the connection are also
+# tested in TauSharp.Mobile.Tests on every change, and release.yml runs this every night.
 on:
   pull_request:
     paths:
-      - src/TauSharp.Mobile/**
       - src/TauSharp.Mobile.iOS/**
-      - src/TauSharp.Remote/**
-      - src/TauSharp.Ui/**
-      - tests/TauSharp.Mobile.Tests/**
       - eng/iphone*.sh
       - .github/workflows/iphone.yml
       - global.json

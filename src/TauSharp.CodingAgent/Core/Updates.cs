@@ -21,8 +21,11 @@ public sealed class UpdateException(string message, Exception? inner = null) : E
 public static class Updates
 {
     public const string Repository = "Berezhnyk/TauSharp";
-    /// <summary>GitHub's list of releases, or a copy of it at <c>TAUSHARP_UPDATE_URL</c>.</summary>
-    public static string Feed => AppPaths.Env("UPDATE_URL") ?? $"https://api.github.com/repos/{Repository}/releases?per_page=30";
+    /// <summary>
+    /// GitHub's list of releases, or a copy of it at <c>TAUSHARP_UPDATE_URL</c>. Without previews it is only the latest release,
+    /// because a preview comes out almost every night and enough of them would push that release out of the list.
+    /// </summary>
+    public static string Feed(bool previews) => AppPaths.Env("UPDATE_URL") ?? $"https://api.github.com/repos/{Repository}/releases{(previews ? "?per_page=30" : "/latest")}";
     /// <summary>False when the user turned the check at the start off.</summary>
     public static bool Automatic(Func<string, JsonNode?> setting) => !AppPaths.Offline && !AppPaths.EnvFlag("SKIP_VERSION_CHECK") && setting("updates.check").Bool() != false;
 
@@ -38,7 +41,7 @@ public static class Updates
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(TimeSpan.FromSeconds(30));
-        using var r = new HttpRequestMessage(HttpMethod.Get, feed ?? Feed);
+        using var r = new HttpRequestMessage(HttpMethod.Get, feed ?? Feed(previews));
         r.Headers.TryAddWithoutValidation("User-Agent", AppPaths.AppName); r.Headers.TryAddWithoutValidation("Accept", "application/vnd.github+json");
         string text;
         try
@@ -49,7 +52,8 @@ public static class Updates
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new HttpRequestException("GitHub did not answer in time."); }
         var mine = SemVer.Parse(version);
-        return (JsonNode.Parse(text) as JsonArray ?? [])
+        var answer = JsonNode.Parse(text);
+        return (answer as JsonArray ?? (IEnumerable<JsonNode?>)[answer])
             .Where(o => o.Get("draft").Bool() != true)
             .Select(o => (Release: o, Version: SemVer.TryParse(o.Get("tag_name").Str() ?? "", out var v) ? v : default))
             .Where(o => o.Version.CompareTo(mine) > 0 && (previews || !o.Version.IsPrerelease && o.Release.Get("prerelease").Bool() != true))
