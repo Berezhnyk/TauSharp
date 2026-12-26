@@ -32,6 +32,26 @@ public sealed class UpdateTests : IDisposable
         Assert.Equal(expected, (await Updates.CheckAsync(mine, false, _server.Url + "/r"))?.Version);
     }
 
+    [Theory, InlineData("0.10.0", "0.10.0"), InlineData("0.9.0", "0.10.0"), InlineData("0.11.0", null)]
+    public async Task ReinstallingOffersTheSameVersion(string mine, string? expected)
+    {
+        _server.Reply(Entry("0.10.0"));
+        Assert.Equal(expected, (await Updates.CheckAsync(mine, false, _server.Url + "/r", reinstall: true))?.Version);
+    }
+
+    [Theory]
+    [InlineData("", "self note"), InlineData("--self", "self"), InlineData("self", "self"), InlineData("tau --force", "self force"), InlineData("tausharp", "self")]
+    [InlineData("--extensions", "extensions"), InlineData("--self --extensions", "self extensions"), InlineData("tau --extensions", "self extensions"), InlineData("--all", "self extensions")]
+    [InlineData("nuget:A", "extensions nuget:A"), InlineData("--extension nuget:A", "extensions nuget:A"), InlineData("--models", "models")]
+    [InlineData("--all --models", null), InlineData("--all self", null), InlineData("--extensions nuget:A", null), InlineData("nuget:A nuget:B", null), InlineData("--extension", null), InlineData("--extension --all", null), InlineData("--nope", null)]
+    public void UpdateTakesTheArgumentsOfPi(string args, string? expected)
+    {
+        var list = args.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (expected is null) { Assert.Throws<Cli.UsageException>(() => Cli.UpdateRequest.Parse(list)); return; }
+        var r = Cli.UpdateRequest.Parse(list);
+        Assert.Equal(expected, string.Join(' ', new[] { r.Self ? "self" : null, r.Extensions ? "extensions" : null, r.Models ? "models" : null, r.Source, r.Force ? "force" : null, r.Note ? "note" : null }.OfType<string>()));
+    }
+
     [Fact]
     public async Task AFailedCheckIsNotTheLatestVersion()
     {

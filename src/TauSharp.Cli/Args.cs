@@ -108,7 +108,7 @@ public sealed class Args
         Commands:
           install <source> [-l]      Install a package (nuget:, npm:, git: or a path)
           remove <source> [-l]       Remove a package
-          update [source|--extensions|--models|--all]
+          update [source|self|--extensions|--models|--all]
                                      Update TauSharp, packages or model lists
           list                       List configured packages
           config [-l]                Turn extensions, skills, prompts and themes on or off

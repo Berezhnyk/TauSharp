@@ -8,7 +8,7 @@ On Windows, also install [Git for Windows](https://git-scm.com/download/win): th
 
 ## Sign in
 
-Start `tausharp` in a project directory and type `/login`. Choose an account or enter an API key. You can also set the key as an environment variable, such as `ANTHROPIC_API_KEY`. See [Models](models.md) for all providers and local models.
+Start `tau` (or `tausharp`, the same command) in a project directory and type `/login`. Choose an account or enter an API key. You can also set the key as an environment variable, such as `ANTHROPIC_API_KEY`. See [Models](models.md) for all providers and local models.
 
 Type `/model` to choose a model. `ctrl+s` in that list also makes it the default.
 

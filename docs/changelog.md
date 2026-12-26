@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The command is also available as `tau`. `tausharp` stays
+- `tau --update` updates TauSharp, as `tau update` does. The options of `update` work as in pi: `--self`, `--extension <source>`, and `--force` to install the current version again. `--all` no longer refreshes the model lists, which `--models` does
+- `tau update --extensions` says which packages changed, from which version to which
 - A preview version comes out every night after a change. **Settings > Updates > Get preview versions** offers it
 
 ## 0.1.8

@@ -37,7 +37,7 @@ The [documentation](docs/README.md) starts with a [quickstart](docs/quickstart.m
 | `TauSharp.CodingAgent` | Sessions, built-in tools, settings, extension host, JSON and RPC modes |
 | `TauSharp.Extensions.*` | Built-in extensions: codemode, tool search, local models, llama.cpp, MCP, projects, computer use |
 | `TauSharp.Hosting` | Puts agent and extensions together for applications |
-| `TauSharp.Cli` | The `tausharp` command |
+| `TauSharp.Cli` | The `tausharp` command, also called `tau` |
 | `TauSharp.Desktop` | The `tausharp-desktop` app |
 | `TauSharp.Mobile`, `TauSharp.Mobile.iOS` | The [iPhone app](docs/phone.md) |
 | `TauSharp.Remote` | The encrypted connection between the phone and the desktop app |

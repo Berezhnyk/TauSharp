@@ -97,7 +97,17 @@ Shows the extensions, skills, prompt templates and themes that were found, and t
 
 ## `tausharp update`
 
-Installs the newest [release](https://github.com/Berezhnyk/TauSharp/releases) over the folder that `tausharp` runs from, together with the desktop app. Close other TauSharp windows and terminals first. The download is checked against its checksum and started once before anything is replaced, and the earlier version comes back if the installation fails. Your settings and sessions are elsewhere and stay as they are.
+| Command | Updates |
+|---|---|
+| `tau update`, `tau --update` | TauSharp itself, also as `tau update --self` |
+| `tau update --extensions` | All installed [packages](packages.md) without a fixed version |
+| `tau update nuget:My.Package` | One package, also as `--extension nuget:My.Package` |
+| `tau update --all` | TauSharp and all packages |
+| `tau update --models` | The model lists |
+
+`--force` installs TauSharp again when it is the latest version already. Packages of a project are left out until you trust the project; `--approve` includes them once.
+
+Updating TauSharp itself installs the newest [release](https://github.com/Berezhnyk/TauSharp/releases) over the folder that `tausharp` runs from, together with the desktop app. Close other TauSharp windows and terminals first. The download is checked against its checksum and started once before anything is replaced, and the earlier version comes back if the installation fails. Your settings and sessions are elsewhere and stay as they are.
 
 This works for an app from the [Windows installer](windows.md#installer) and for an unpacked release archive in a folder that you may write to. Otherwise the command only names the new version. Previews are offered when you run one, unless the setting `updates.previews` says otherwise.
 
