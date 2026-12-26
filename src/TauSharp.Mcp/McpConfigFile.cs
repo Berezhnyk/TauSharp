@@ -23,8 +23,9 @@ public sealed record LoadedMcpConfig(IReadOnlyList<McpServerEntry> Servers, IRea
     public string? ProjectConfig { get; init; }
 }
 
-/// <summary>Settings changed from <c>/mcp</c>. Null leaves a setting as it is.</summary>
-public sealed record McpServerPatch(bool? Enabled = null, McpExposure? Exposure = null);
+/// <summary>Settings changed from <c>/mcp</c> or the desktop app. Null leaves a setting as it is.</summary>
+/// <param name="ToolExposure">Replaces the exposures of all single tools.</param>
+public sealed record McpServerPatch(bool? Enabled = null, McpExposure? Exposure = null, IReadOnlyList<KeyValuePair<string, McpExposure>>? ToolExposure = null);
 
 /// <summary>Reads and edits <c>mcp.json</c> files.</summary>
 public static partial class McpConfigFile
@@ -115,6 +116,7 @@ public static partial class McpConfigFile
         var keepDefaults = McpServerConfig.IsOverride(server);
         if (patch.Enabled is { } enabled) Set("enabled", enabled, enabled);
         if (patch.Exposure is { } exposure) Set("exposure", exposure.ToName(), exposure == McpExposure.Codemode);
+        if (patch.ToolExposure is { } tools) Set("toolExposure", new JsonObject(tools.Select(tool => KeyValuePair.Create(tool.Key, (JsonNode?)tool.Value.ToName()))), tools.Count == 0);
         return true;
 
         void Set(string key, JsonNode value, bool isDefault)
@@ -137,6 +139,16 @@ public static partial class McpConfigFile
         });
         return replaced;
     }
+
+    /// <summary>Change a server's entry in its place, also under a new name.</summary>
+    public static void Replace(string path, string name, string newName, McpServerConfig config) => Edit(path, root =>
+    {
+        if (root["mcpServers"] is not JsonObject servers || servers.IndexOf(name) is not (>= 0 and var index)) throw new McpConfigException($"{path} does not define MCP server \"{name}\"");
+        if (newName != name && servers.ContainsKey(newName)) throw new McpConfigException($"{path} already defines MCP server \"{newName}\"");
+        servers.RemoveAt(index);
+        servers.Insert(index, newName, config.Raw.DeepClone());
+        return true;
+    });
 
     /// <summary>Remove a server. Returns false when the file does not define it.</summary>
     public static bool Remove(string path, string name)

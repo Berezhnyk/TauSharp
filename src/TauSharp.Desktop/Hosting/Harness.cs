@@ -20,6 +20,7 @@ public sealed class Harness : IHarness
         configure?.Invoke(Services);
         Projects = new(Path.Combine(Services.AgentDir, "projects"));
         Conversations = ConversationDirectory.In(Services.AgentDir);
+        Mcp = new(Services.AgentDir, async (provider, ct) => (await Models.ResolveAuthAsync(provider, ct))?.ApiKey, () => UserSettings().Str("defaultProjectTrust", "ask") == "always");
     }
 
     public AgentServices Services { get; }
@@ -29,6 +30,7 @@ public sealed class Harness : IHarness
     public string ExportLog(DateTimeOffset now) => LogExport.Text(Services, Log, now);
     public ProjectCatalog Projects { get; }
     public ConversationDirectory Conversations { get; }
+    public McpServers Mcp { get; }
 
     public IReadOnlyList<SavedSession> ListSessions(string? cwd = null)
     {
@@ -114,7 +116,7 @@ public sealed class Harness : IHarness
         ["tool-search"] = ("Tool search", "Tools that are rarely needed load only when the agent looks for them."),
         ["llama.cpp"] = ("llama.cpp", "Models on your own llama.cpp server."),
         ["local-models"] = ("Local models", "Models in LM Studio, Ollama and other servers on your computer."),
-        ["mcp"] = ("MCP servers", "Tools from Model Context Protocol servers. Type /mcp in a session to connect one."),
+        ["mcp"] = ("MCP servers", "Tools from Model Context Protocol servers. Add them under MCP servers."),
         ["computer-use"] = ("Computer use", "The agent sees your screen and uses mouse and keyboard, after you allow it."),
         ["projects"] = ("Projects", "Several agents on one goal, with shared memory."),
     };
@@ -127,6 +129,7 @@ public sealed class Harness : IHarness
 
     public async ValueTask DisposeAsync()
     {
+        await Mcp.DisposeAsync();
         foreach (var c in _open.Keys.ToList()) await c.DisposeAsync();
         await _loading.WaitAsync();
         try { _disposed = true; if (_extensions is { } e) await e.DisposeAsync(); _extensions = null; }

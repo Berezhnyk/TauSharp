@@ -86,7 +86,7 @@ public sealed partial class ToggleSetting(IHarness harness, string path, string 
     }
 }
 
-public enum SettingsSection { Providers, Model, Appearance, Extensions, Computer, Shortcuts, Updates, Logs }
+public enum SettingsSection { Providers, Model, Appearance, Extensions, Mcp, Computer, Shortcuts, Updates, Logs }
 
 public sealed partial class SettingsViewModel : ObservableObject, ILoginInteraction
 {
@@ -101,6 +101,8 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
         (_harness, _state) = (harness, state);
         Updates = new(harness);
         Logs = new(harness);
+        Mcp = new(harness);
+        Mcp.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(Mcp.NeedsReload)) OnPropertyChanged(nameof(NeedsReload)); };
         Behavior =
         [
             new(harness, "compaction.enabled", "Summarize long conversations", "Frees up context by itself when a conversation gets close to the model's limit.", true),
@@ -117,24 +119,27 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
         RefreshModels();
     }
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsProviders), nameof(IsModel), nameof(IsAppearance), nameof(IsExtensions), nameof(IsComputer), nameof(IsShortcuts), nameof(IsUpdates), nameof(IsLogs))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsProviders), nameof(IsModel), nameof(IsAppearance), nameof(IsExtensions), nameof(IsMcp), nameof(NeedsReload), nameof(IsComputer), nameof(IsShortcuts), nameof(IsUpdates), nameof(IsLogs))]
     public partial SettingsSection Section { get; set; }
     public bool IsProviders => Section == SettingsSection.Providers;
     public bool IsModel => Section == SettingsSection.Model;
     public bool IsAppearance => Section == SettingsSection.Appearance;
     public bool IsExtensions => Section == SettingsSection.Extensions;
+    public bool IsMcp => Section == SettingsSection.Mcp;
     public bool IsComputer => Section == SettingsSection.Computer;
     public bool IsShortcuts => Section == SettingsSection.Shortcuts;
     public bool IsUpdates => Section == SettingsSection.Updates;
     public bool IsLogs => Section == SettingsSection.Logs;
     public UpdateViewModel Updates { get; }
     public LogsViewModel Logs { get; }
+    public McpViewModel Mcp { get; }
 
     [RelayCommand]
     private async Task Show(SettingsSection section)
     {
         Section = section;
         if (section == SettingsSection.Extensions) await LoadResourcesAsync();
+        if (section == SettingsSection.Mcp) await Mcp.LoadAsync();
         if (section == SettingsSection.Computer) ShowComputer();
         if (section == SettingsSection.Providers) await CheckLocalAsync();
         if (section == SettingsSection.Logs) await Logs.LoadAsync();
@@ -445,13 +450,15 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
     // ---- Extensions ----
 
     public ObservableCollection<ResourceGroup> Resources { get; } = [];
-    [ObservableProperty] public partial bool ResourcesChanged { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(NeedsReload))] public partial bool ResourcesChanged { get; set; }
+    /// <summary>Something on the page that shows now is not in use yet by the open sessions.</summary>
+    public bool NeedsReload => IsExtensions && ResourcesChanged || IsMcp && Mcp.NeedsReload;
     [ObservableProperty] public partial string? ResourceError { get; set; }
     public string AgentDir => _harness.AgentDir;
 
     /// <summary>What open sessions have loaded, to tell whether a switch changes anything for them.</summary>
     private Dictionary<string, bool>? _loaded;
-    public Func<bool> HasOpenSessions { get; set; } = () => false;
+    public Func<bool> HasOpenSessions { get; set => field = Mcp.HasOpenSessions = value; } = () => false;
     private void CompareResources() => ResourcesChanged = _loaded is not null && HasOpenSessions() && Resources.SelectMany(g => g.Rows).Any(r => _loaded.TryGetValue(r.Key, out var was) && was != r.IsEnabled);
     private void RememberResources() => _loaded = Resources.SelectMany(g => g.Rows).DistinctBy(r => r.Key).ToDictionary(r => r.Key, r => r.IsEnabled);
 
@@ -470,7 +477,7 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
     }
 
     public event Action? ReloadRequested;
-    [RelayCommand] private void ReloadSessions() { RememberResources(); ResourcesChanged = false; ReloadRequested?.Invoke(); }
+    [RelayCommand] private void ReloadSessions() { RememberResources(); ResourcesChanged = false; Mcp.Remember(); ReloadRequested?.Invoke(); }
 
     public static IReadOnlyList<(string Keys, string What)> Shortcuts { get; } =
     [
