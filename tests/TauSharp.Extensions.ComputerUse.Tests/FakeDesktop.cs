@@ -20,8 +20,12 @@ sealed class FakeDesktop(params DisplayInfo[] displays) : IDesktop
                 pixels[(y * area.Width + x) * 4 + (x + area.X - Square.X is >= 0 and < 100 && y + area.Y - Square.Y is >= 0 and < 100 ? 2 : 0)] = 255;
         return new(area.Width, area.Height, pixels);
     }
-    public string? ActiveWindow => "Editor";
+    public string? ActiveWindow { get; set; } = "Editor";
     public IReadOnlyList<WindowInfo> GetWindows() => Windows;
+    public List<ControlInfo> Controls { get; } = [];
+    public IReadOnlyList<ControlInfo> GetControls() => Controls;
+    public bool Activate(nint window) { var w = Windows.First(w => w.Id == window); Windows.Remove(w); Windows.Insert(0, w); Add($"activate {w.Title}"); return true; }
+    public void Launch(string what) { Add($"open {what}"); Windows.Insert(0, new(99, what, new(1400, 200, 400, 300))); }
     public (int X, int Y)? Mouse => null;
     public IHighlight? CreateHighlight() => new Marker(this);
     sealed class Marker(FakeDesktop owner) : IHighlight

@@ -83,6 +83,20 @@ sealed unsafe partial class WindowsDesktop : IDesktop
         return windows;
     }
 
+    public IReadOnlyList<ControlInfo> GetControls()
+    {
+        using var _ = new PhysicalPixels();
+        var active = GetForegroundWindow();
+        // TauSharp's own window is the conversation itself.
+        if (active == 0 || GetWindowThreadProcessId(active, out var process) == 0 || process == Environment.ProcessId) return [];
+        // Menus and the like are windows of their own in front of the active one.
+        List<nint> windows = [];
+        for (var window = GetTopWindow(0); window != 0 && window != active && windows.Count < 4; window = GetWindow(window, 2))
+            if (BoundsOf(window) is not null && GetWindowThreadProcessId(window, out var id) != 0 && id == process && (DwmGetWindowAttribute(window, 14, out int cloaked, sizeof(int)) != 0 || cloaked == 0)) windows.Add(window);
+        windows.Add(active);
+        return [.. windows.SelectMany(WindowsControls.Read)];
+    }
+
     /// <summary>Null when the window is closed, hidden or minimized.</summary>
     internal static Area? BoundsOf(nint window)
     {
@@ -109,12 +123,29 @@ sealed unsafe partial class WindowsDesktop : IDesktop
         }
     }
 
+    public bool Activate(nint window)
+    {
+        if (IsIconic(window)) ShowWindow(window, 9);
+        if (GetForegroundWindow() == window) return true;
+        // Windows only lets a program change the front window that had the last input. A key without effect counts as such.
+        Send(Keyboard(0xFF, 0, 0)); Send(Keyboard(0xFF, 0, 2));
+        SetForegroundWindow(window);
+        for (var i = 0; i < 20 && GetForegroundWindow() != window; i++) Thread.Sleep(10);
+        return GetForegroundWindow() == window;
+    }
+
+    public void Launch(string what) => Desktops.Start(what);
+
     public void Move(int x, int y)
     {
         using var _ = new PhysicalPixels();
-        // SetCursorPos is exact; the event after it makes programs notice that the mouse has moved.
-        if (!SetCursorPos(x, y)) throw new InvalidOperationException(Blocked);
-        Send(MouseEvent(0x0001));
+        // Programs that read the pointer's own messages, such as the Paint of Windows 11, see no movement when only the cursor is set.
+        // So this sends movements as a mouse does. Windows wants them as 65536ths of all displays together, rounded up to hit the pixel.
+        int left = GetSystemMetrics(76), top = GetSystemMetrics(77), width = Math.Max(1, GetSystemMetrics(78)), height = Math.Max(1, GetSystemMetrics(79));
+        static int Part(int at, int size) => (int)(((long)at * 65536 + size - 1) / size);
+        const uint moveAbsoluteOnAllDisplays = 0x0001 | 0x8000 | 0x4000;
+        Send(new Input { Type = 0, Mouse = new() { X = Part(x - left, width), Y = Part(y - top, height), Flags = moveAbsoluteOnAllDisplays } });
+        if (GetCursorPos(out var now) && (now.X != x || now.Y != y) && !SetCursorPos(x, y)) throw new InvalidOperationException(Blocked);
     }
 
     public void Button(MouseButton button, bool down)
@@ -216,6 +247,8 @@ sealed unsafe partial class WindowsDesktop : IDesktop
     [LibraryImport("user32")] private static partial nint GetDC(nint window);
     [LibraryImport("user32")] private static partial int ReleaseDC(nint window, nint dc);
     [LibraryImport("user32")] private static partial nint GetForegroundWindow();
+    [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool SetForegroundWindow(nint window);
+    [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool ShowWindow(nint window, int how);
     [LibraryImport("user32")] private static partial int GetWindowTextW(nint window, char* text, int count);
     [LibraryImport("user32")] private static partial uint GetWindowThreadProcessId(nint window, out uint process);
     [LibraryImport("user32")] private static partial nint GetShellWindow();
