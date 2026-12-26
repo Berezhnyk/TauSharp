@@ -37,16 +37,23 @@ archive="$(cd "$folder" && ls "$name".zip "$name".tar.gz 2> /dev/null || true)"
 extension="${archive#"$name"}"
 cp "$folder/$archive" "$feed/$next$extension"
 if command -v sha256sum > /dev/null; then hash="$(sha256sum "$feed/$next$extension")"; else hash="$(shasum -a 256 "$feed/$next$extension")"; fi
-port=$((20000 + RANDOM))
+# Below the ports that systems hand out themselves. From 49152 on, Windows also reserves whole blocks that no program can open.
+port=$((20000 + RANDOM % 10000))
 cat > "$feed/releases.json" << JSON
 [{"tag_name": "v999.0.0", "html_url": "http://127.0.0.1:$port", "body": "", "assets": [{"name": "$next$extension", "size": 0,
   "digest": "sha256:${hash%% *}", "browser_download_url": "http://127.0.0.1:$port/$next$extension"}]}]
 JSON
 python="$(command -v python3 || command -v python)"
-"$python" -m http.server "$port" --bind 127.0.0.1 --directory "$feed" > /dev/null 2>&1 &
+"$python" -m http.server "$port" --bind 127.0.0.1 --directory "$feed" > "$work/server.log" 2>&1 &
 server=$!
 trap 'kill "$server" 2> /dev/null || true; rm -rf "$work" || true' EXIT
-for _ in $(seq 50); do if curl -sf "http://127.0.0.1:$port/releases.json" > /dev/null; then break; fi; sleep 0.2; done
+ready=
+for _ in $(seq 50); do if curl -sf "http://127.0.0.1:$port/releases.json" > /dev/null; then ready=1; break; fi; sleep 0.2; done
+if [[ -z "$ready" ]]; then
+  echo "::error::the local list of releases did not start on port $port"
+  cat "$work/server.log"
+  exit 1
+fi
 
 echo changed > "$app/README.md"
 rm "$app/LICENSE"
