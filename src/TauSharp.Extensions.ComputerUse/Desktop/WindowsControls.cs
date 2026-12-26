@@ -10,7 +10,7 @@ namespace TauSharp.Extensions.ComputerUse;
 [SupportedOSPlatform("windows")]
 static class WindowsControls
 {
-    const int BoundsId = 30001, TypeId = 30003, NameId = 30005, FocusId = 30008, EnabledId = 30010, IdId = 30011, HelpId = 30013, PasswordId = 30019, OffscreenId = 30022, ValueId = 30045, SelectedId = 30079, ToggleId = 30086;
+    const int BoundsId = 30001, TypeId = 30003, NameId = 30005, FocusId = 30008, EnabledId = 30010, IdId = 30011, HelpId = 30013, PasswordId = 30019, OffscreenId = 30022, ValueId = 30045, SelectedId = 30079, ToggleId = 30086, OldStateId = 30096;
     const int Descendants = 4;
 
     static readonly Dictionary<int, string> Kinds = new()
@@ -25,7 +25,7 @@ static class WindowsControls
         var automation = (IUIAutomation)new CUIAutomation();
         automation.CreateCacheRequest(out var request);
         // All properties come with the search. Asking for each of them would be a call into the other program each time.
-        foreach (var id in (int[])[BoundsId, TypeId, NameId, FocusId, EnabledId, IdId, HelpId, PasswordId, OffscreenId, ValueId, SelectedId, ToggleId]) request.AddProperty(id);
+        foreach (var id in (int[])[BoundsId, TypeId, NameId, FocusId, EnabledId, IdId, HelpId, PasswordId, OffscreenId, ValueId, SelectedId, ToggleId, OldStateId]) request.AddProperty(id);
         automation.GetControlViewCondition(out var condition);
         automation.ElementFromHandle(window, out var root);
         var controls = new List<ControlInfo>();
@@ -44,7 +44,8 @@ static class WindowsControls
             if (name is null && value is null) continue;
             List<string> state = [];
             if (Get(SelectedId) is true) state.Add("selected");
-            if (Get(ToggleId) is 1) state.Add("on");
+            // Older toolbars only have the state of the interface before this one: 8 is pressed and 16 is checked.
+            if (Get(ToggleId) is 1 || Get(OldStateId) is int old && (old & 0x18) != 0) state.Add("on");
             if (Get(FocusId) is true) state.Add("has the keyboard");
             if (Get(EnabledId) is false) state.Add("disabled");
             controls.Add(new(kind, name ?? "", new((int)b[0], (int)b[1], (int)b[2], (int)b[3]), string.Join(", ", state), kind is "field" or "combo box" or "number field" or "slider" && value != name ? value : null));
