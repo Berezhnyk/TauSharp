@@ -31,6 +31,133 @@ public class ExtensionTests
         Assert.DoesNotContain(h.Session.ActiveTools, t => t is "screen" or "computer");
     }
 
+    /// <summary>Answers menus with the option that starts with the next answer.</summary>
+    public class Answers : System.Reflection.DispatchProxy
+    {
+        Queue<string> _next = [];
+        public List<string> Questions { get; } = [];
+        internal static Answers Give(Harness h, params string[] answers)
+        {
+            var ui = Create<IExtensionUI, Answers>();
+            h.Session.UI = ui;
+            var a = (Answers)(object)ui;
+            a._next = new(answers);
+            return a;
+        }
+        protected override object? Invoke(System.Reflection.MethodInfo? method, object?[]? args)
+        {
+            if (method!.Name != "SelectAsync") return method.ReturnType.IsValueType && method.ReturnType != typeof(void) ? Activator.CreateInstance(method.ReturnType) : null;
+            Questions.Add((string)args![0]!);
+            var answer = _next.Dequeue();
+            return Task.FromResult<string?>(((IReadOnlyList<string>)args[1]!).First(o => o.StartsWith(answer)));
+        }
+    }
+
+    [Theory]
+    [InlineData("Allow in", ComputerUseMode.Off, true)] [InlineData("Always", ComputerUseMode.Control, true)] [InlineData("Only", ComputerUseMode.Off, false)]
+    public async Task The_agent_asks_and_then_has_the_tools_in_the_same_run(string answer, ComputerUseMode saved, bool control)
+    {
+        var desktop = new FakeDesktop();
+        await using var h = await Start(desktop, new() { VisionModel = LocalModel });
+        var ui = Answers.Give(h, answer);
+        Assert.Contains("request_computer_use", h.Session.ActiveTools);
+        h.Model.Call("request_computer_use", new() { ["reason"] = "Draw a puppy in Paint" });
+        if (control) h.Model.Call("computer", new() { ["steps"] = new JsonArray(new JsonObject { ["action"] = "click", ["x"] = 10, ["y"] = 10 }) });
+        h.Model.Reply("done");
+        Assert.Equal("done", await h.AskAsync("Use computer use to draw a puppy in paint"));
+        Assert.Contains("Draw a puppy in Paint", ui.Questions.Single());
+        Assert.All(Results(h), r => Assert.False(r.IsError, r.Content.PlainText()));
+        Assert.Contains("screen", h.Session.ActiveTools); Assert.Equal(control, h.Session.ActiveTools.Contains("computer")); Assert.DoesNotContain("request_computer_use", h.Session.ActiveTools);
+        Assert.Equal(control, desktop.Log.Contains("Left down"));
+        Assert.Equal(saved, ComputerUseConfig.Load(h.AgentDir).Mode);
+    }
+
+    [Fact]
+    public async Task A_project_thread_gets_what_its_conversation_has_or_asks()
+    {
+        var desktop = new FakeDesktop();
+        IExtensionApi? api = null;
+        await using var h = await Start(desktop, new() { VisionModel = LocalModel }, other: Inline.Of(tau => api ??= tau));
+        async Task<AgentSession> Thread()
+        {
+            var flags = new Dictionary<string, object?>();
+            await api!.Events.EmitAsync(EventChannels.SessionFlags, flags);
+            return Assert.IsType<AgentSession>(await api.CreateAgentSessionAsync(new() { InMemory = true, Flags = flags, UI = h.Session.UI }));
+        }
+        Answers.Give(h);
+        await using (var asks = await Thread()) { Assert.Contains("request_computer_use", asks.ActiveTools); Assert.DoesNotContain("computer", asks.ActiveTools); }
+
+        await h.Session.PromptAsync("/computer control");
+        await using var thread = await Thread();
+        Assert.Contains("computer", thread.ActiveTools); Assert.DoesNotContain("request_computer_use", thread.ActiveTools);
+        var click = new JsonObject { ["steps"] = new JsonArray(new JsonObject { ["action"] = "click", ["x"] = 10, ["y"] = 10 }) };
+        h.Model.Call("computer", (JsonObject)click.DeepClone()).Reply("ok");
+        await thread.PromptAsync("go");
+        Assert.Contains("Left down", desktop.Log);
+
+        await h.Session.PromptAsync("/computer off");
+        desktop.Log.Clear();
+        h.Model.Call("computer", click).Reply("ok");
+        await thread.PromptAsync("go");
+        Assert.Contains("turned this off", thread.Messages.OfType<ToolResultMessage>().Last().Content.PlainText());
+        Assert.Empty(desktop.Log);
+    }
+
+    [Fact]
+    public async Task The_agent_does_not_ask_again_after_a_no()
+    {
+        await using var h = await Start(new FakeDesktop(), new() { VisionModel = LocalModel });
+        Answers.Give(h, "Do not");
+        h.Model.Call("request_computer_use", new() { ["reason"] = "Draw" }).Reply("ok");
+        await h.AskAsync("go");
+        Assert.Contains("did not allow", Last(h)); Assert.Contains("Do not use scripts", Last(h));
+        Assert.DoesNotContain(h.Session.ActiveTools, t => t is "screen" or "computer" or "request_computer_use");
+    }
+
+    [Fact]
+    public async Task A_drawing_is_one_call_with_a_look_at_the_end()
+    {
+        var desktop = new FakeDesktop();
+        await using var h = await Start(desktop, new() { Mode = ComputerUseMode.Control }, FauxApi.Model()); // Sees pictures itself
+        static JsonArray Path(params int[] xy) => [.. xy.Chunk(2).Select(p => (JsonNode)new JsonArray(p[0], p[1]))];
+        h.Model.Call("computer", new() { ["look"] = "Is it there?", ["steps"] = new JsonArray(new JsonObject { ["action"] = "open", ["text"] = "paint" }) })
+            // The picture is the window at 1400, 200 with 400 x 300 pixels, and positions are in that picture now.
+            .Call("computer", new() { ["steps"] = new JsonArray(
+                new JsonObject { ["action"] = "draw", ["path"] = Path(100, 100, 120, 100, 120, 110) },
+                new JsonObject { ["action"] = "draw", ["path"] = Path(10, 20) }) })
+            .Reply("done");
+        await h.AskAsync("draw");
+        Assert.All(Results(h), r => Assert.False(r.IsError, r.Content.PlainText()));
+        Assert.Contains("Picture of 400 x 300", Results(h)[0].Content.PlainText());
+        Assert.Single(Results(h)[0].Content.OfType<ImageContent>());
+        Assert.Equal(["open paint", "activate paint", "capture 1400,200 400x300",
+            "move 1500,300", "Left down", "move 1520,300", "move 1520,310", "Left up",
+            "move 1410,220", "Left down", "Left up"], desktop.Log);
+        Assert.Contains("Drew a line of 3 points. Drew a line of 1 points.", Last(h));
+    }
+
+    [Fact]
+    public async Task A_failed_step_says_what_was_done()
+    {
+        var desktop = new FakeDesktop();
+        await using var h = await Start(desktop, new() { Mode = ComputerUseMode.Control, VisionModel = LocalModel });
+        h.Model.Call("computer", new() { ["steps"] = new JsonArray(new JsonObject { ["action"] = "move", ["x"] = 1, ["y"] = 1 }, new JsonObject { ["action"] = "click", ["x"] = 5000, ["y"] = 1 }, new JsonObject { ["action"] = "type", ["text"] = "no" }) }).Reply("ok");
+        await h.AskAsync("go");
+        Assert.True(Results(h).Single().IsError);
+        Assert.Contains("Done: Moved the mouse to 1, 1. Step 2 of 3 failed", Last(h));
+        Assert.Equal(["move 3,3"], desktop.Log);
+    }
+
+    [Fact]
+    public async Task A_very_wide_screen_is_not_reduced_as_much()
+    {
+        var desktop = new FakeDesktop(new DisplayInfo(new(0, 0, 3440, 1440), true));
+        await using var h = await Start(desktop, new() { Mode = ComputerUseMode.Look }, FauxApi.Model());
+        h.Model.Call("screen", []).Reply("ok");
+        await h.AskAsync("go");
+        Assert.Contains("Screen of 1568 x 656", Last(h));
+    }
+
     [Fact]
     public async Task The_saved_mode_is_only_for_conversations_with_the_user()
     {
@@ -40,7 +167,7 @@ public class ExtensionTests
         {
             Assert.Contains("computer", h.Session.ActiveTools);
             await using var thread = await api!.CreateAgentSessionAsync(new() { InMemory = true }); // How project threads and subagents start
-            Assert.DoesNotContain(Assert.IsType<AgentSession>(thread).ActiveTools, t => t is "screen" or "computer");
+            Assert.DoesNotContain(Assert.IsType<AgentSession>(thread).ActiveTools, t => t is "screen" or "computer" or "request_computer_use");
         }
         await using (var h = await Start(new FakeDesktop(), saved, mode: RunMode.Print)) Assert.DoesNotContain(h.Session.ActiveTools, t => t is "screen" or "computer");
         await using (var h = await Start(new FakeDesktop(), saved, mode: RunMode.Print, flags: new() { ["computer"] = "look" }))
@@ -65,6 +192,60 @@ public class ExtensionTests
         // First everything, reduced, and then a sharp part.
         Assert.Equal([(1024, 576), (480, 300)], requests[1..3].Select(Pictures.SizeOf));
         Assert.All(new[] { requests[0], requests[3] }, r => Assert.DoesNotContain(r, m => m is UserMessage u && u.Content.OfType<ImageContent>().Any() || m is ToolResultMessage t && t.Content.OfType<ImageContent>().Any()));
+    }
+
+    [Fact]
+    public async Task A_model_that_writes_longer_than_it_looks_gets_one_larger_picture()
+    {
+        const string model = "faux/faux-1";
+        var desktop = new FakeDesktop();
+        await using var h = await Start(desktop, new() { Mode = ComputerUseMode.Control, VisionModel = model });
+        // Set before each request, because a slow build server is measured as well.
+        ScreenReader.WritesLongerThanItLooks[model] = true;
+        h.Model.Call("screen", new() { ["question"] = "Where is the red square?" }).ReplyWithRed().Reply("ok");
+        await h.AskAsync("look");
+        ScreenReader.WritesLongerThanItLooks[model] = true;
+        h.Model.Call("computer", new() { ["action"] = "move", ["target"] = "the red square" }).ReplyWithRed().Reply("ok");
+        await h.AskAsync("go");
+        Assert.All(Results(h), r => Assert.False(r.IsError, r.Content.PlainText()));
+        var requests = h.Model.Requests.ToArray();
+        Assert.Equal([(2400, 1350), (2400, 1350)], new[] { requests[1], requests[4] }.Select(Pictures.SizeOf));
+        var to = desktop.Log.Last()[5..].Split(',').Select(int.Parse).ToArray();
+        Assert.InRange(to[0], 1544, 1556); Assert.InRange(to[1], 344, 356);
+    }
+
+    [Fact]
+    public async Task Controls_of_the_system_come_with_every_look_and_are_found_by_name()
+    {
+        var desktop = new FakeDesktop { Controls = { new("button", "Fill", new(200, 100, 40, 40), "on"), new("field", "File name", new(400, 100, 200, 40), "", "puppy.png"), new("button", "Elsewhere", new(3000, 100, 40, 40)), new("text", "It exists already", new(0, 0, 100, 20)) } };
+        await using var h = await Start(desktop, new() { Mode = ComputerUseMode.Control, VisionModel = LocalModel, OverviewSize = 0 });
+        h.Model.Call("screen", new() { ["question"] = "Which tool is on?" }).Reply("None.")
+            .Call("computer", new() { ["steps"] = new JsonArray(new JsonObject { ["action"] = "click", ["target"] = "fill" }) }).Reply("ok");
+        await h.AskAsync("go");
+        Assert.EndsWith("Controls of the active window, from the system (x, y):\n110, 60  button \"Fill\" (on)\n250, 60  field \"File name\" contains \"puppy.png\"\n25, 5  text \"It exists already\"", Results(h)[0].Content.PlainText());
+        Assert.Contains("Clicked \"fill\".", Last(h));
+        Assert.Contains("move 220,120", desktop.Log); // Without asking the vision model
+        Assert.DoesNotContain("Controls", Last(h)); // The window is still the same.
+    }
+
+    [Fact]
+    public async Task A_vision_model_that_repeats_itself_is_stopped()
+    {
+        await using var h = await Start(new FakeDesktop(), new() { Mode = ComputerUseMode.Look, VisionModel = LocalModel, OverviewSize = 0 });
+        h.Model.Call("screen", new() { ["question"] = "Which colors?" }).Reply("Many.\n" + string.Concat(Enumerable.Range(0, 400).Select(i => $$"""{"bbox_2d": [{{i}}, 10, {{i + 2}}, 20], "label": "swatch"}""" + "\n"))).Reply("ok");
+        await h.AskAsync("look");
+        Assert.False(Results(h).Single().IsError, Last(h));
+        Assert.Contains("Many.", Last(h));
+        Assert.Equal(20, Last(h).Split("swatch").Length - 1);
+    }
+
+    [Fact]
+    public async Task States_the_edges_of_a_large_area()
+    {
+        await using var h = await Start(new FakeDesktop(), new() { Mode = ComputerUseMode.Look, VisionModel = LocalModel, OverviewSize = 0 });
+        h.Model.Call("screen", new() { ["question"] = "Where is the canvas?" }).Reply("""In the middle. {"bbox_2d": [250, 250, 750, 500], "label": "canvas"}""").Reply("ok");
+        await h.AskAsync("look");
+        Assert.Contains("640, 270  canvas (from 320, 180 to 960, 360)", Last(h));
     }
 
     [Fact]

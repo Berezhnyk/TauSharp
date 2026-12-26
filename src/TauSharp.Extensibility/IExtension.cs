@@ -324,6 +324,18 @@ public sealed class AgentSessionOptions
     public Func<string, bool>? IncludeExtension { get; init; }
     /// <summary>Handles dialogs of this session. Null answers them with their defaults.</summary>
     public IExtensionUI? UI { get; init; }
+    /// <summary>Values that the extensions of this session get from <see cref="IExtensionApi.GetFlag"/>.</summary>
+    public IReadOnlyDictionary<string, object?>? Flags { get; init; }
+}
+
+/// <summary>Channels of <see cref="IExtensionApi.Events"/> that the bundled extensions use.</summary>
+public static class EventChannels
+{
+    /// <summary>
+    /// Sent by an extension before it starts a session that works for the user of this conversation, such as a project thread.
+    /// The data is an <c>IDictionary&lt;string, object?&gt;</c> for <see cref="AgentSessionOptions.Flags"/>, to which other extensions add what the user has allowed here.
+    /// </summary>
+    public const string SessionFlags = "session-flags";
 }
 
 /// <summary>An agent session driven by code. All members are safe to call from any thread.</summary>

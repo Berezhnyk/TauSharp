@@ -386,7 +386,7 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
 
     public static bool CanUseComputer => !OperatingSystem.IsMacOS();
     public static IReadOnlyList<Choice> ComputerChoices { get; } =
-        [new("Nothing", nameof(ComputerUseMode.Off)), new("See the screen", nameof(ComputerUseMode.Look)), new("Use mouse and keyboard", nameof(ComputerUseMode.Control))];
+        [new("Ask first", nameof(ComputerUseMode.Off)), new("See the screen", nameof(ComputerUseMode.Look)), new("Use mouse and keyboard", nameof(ComputerUseMode.Control))];
     private ComputerUseConfig _computer = new();
     [ObservableProperty] public partial string? ComputerError { get; set; }
     public event Action? VisionModelPickRequested;

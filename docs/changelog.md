@@ -3,6 +3,15 @@
 ## Unreleased
 
 - Desktop app: drag the edge of the sidebar or the side panel to change its width. Double-click the edge to reset it
+- Computer use: when it is off, the agent asks you to allow it. Before, it did not know about it and helped itself with scripts
+- Computer use: threads of a project may use it when their conversation may, and ask otherwise. Before, they never could
+- Computer use: many clicks, keys and drawn lines in one step, with a look at the result at the end. The agent can also open programs and bring windows to the front
+- Computer use on Windows: the frame, its label and the ring around the pointer are larger, clicks stay visible for a moment, and the frame is around the window that the agent uses
+- Computer use: models that see the screen themselves get a sharper picture of very wide screens, and state positions in the picture that they see
+- Computer use on Windows: lines and drags work in programs that ignored them, such as the Paint of Windows 11
+- Computer use on Windows: the agent gets the names, places and states of buttons and fields from the system, so it knows which tool is selected and what a dialog asks, and hits small icons
+- Computer use: a vision model that repeats itself is stopped, and the agent does only what was asked, for example without saving on its own
+- Computer use: fewer requests to the vision model when writing takes it longer than looking, and answers with the edges of large areas
 - An installer for Windows, `tausharp-<version>-win-x64-setup.exe`: start menu, `PATH`, and removal in the Windows settings. An installed app still updates itself
 
 ## 0.1.2
