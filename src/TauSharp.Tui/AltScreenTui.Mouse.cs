@@ -66,6 +66,7 @@ public sealed partial class AltScreenTui
     {
         if ((report.Code & 3) > 1) return; // Sideways
         var direction = (report.Code & 3) == 0 ? -1 : 1;
+        if (direction < 0) Reveal();
         var delta = direction * _wheel.Next(direction, Dispatcher.Now.TotalMilliseconds) * (report.Alt ? AltWheelFactor : 1);
         var e = CreateEvent(MouseEventType.Wheel, report) with { WheelDelta = delta };
         if (DispatchMouse(e).Result is { } result)
@@ -130,6 +131,7 @@ public sealed partial class AltScreenTui
     private void HandleMouseReport(MouseReport report)
     {
         var type = report.Released ? MouseEventType.Release : !report.IsMotion ? MouseEventType.Press : report.Button == MouseButton.None ? MouseEventType.Move : MouseEventType.Drag;
+        if (type == MouseEventType.Press) Reveal(); // It may start a selection, which remembers rows.
         var e = CreateEvent(type, report);
         if ((_capture ?? _pressTarget) is { } target)
         {

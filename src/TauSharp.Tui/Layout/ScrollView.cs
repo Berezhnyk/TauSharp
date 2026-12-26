@@ -23,7 +23,8 @@ public sealed record ScrollViewOptions
 }
 
 /// <summary>What a scroll view needs from the interface that shows it.</summary>
-internal sealed record ScrollHost(Action RequestRender, IUiDispatcher Dispatcher);
+/// <param name="RequestLayout">Draws again after the content changed, and not only its position.</param>
+internal sealed record ScrollHost(Action RequestRender, IUiDispatcher Dispatcher, Action RequestLayout);
 
 /// <summary>Shows a part of a higher component. Scrolls only in fullscreen mode, as part of the layout root.</summary>
 public sealed class ScrollView(IComponent child, ScrollViewOptions? options = null) : Container(child)
@@ -104,9 +105,38 @@ public sealed class ScrollView(IComponent child, ScrollViewOptions? options = nu
         _host?.RequestRender();
     }
 
+    /// <summary>
+    /// Adds content above what the child shows now. It is called once, before the reader leaves the end, so that a long transcript can start
+    /// with its last part. The child must be a <see cref="Container"/>.
+    /// </summary>
+    public Action? LoadEarlier { get; set; }
+
+    /// <summary>Loads the earlier content and keeps the visible rows in place. Returns whether there was any.</summary>
+    public bool Reveal()
+    {
+        if (LoadEarlier is not { } load) return false;
+        LoadEarlier = null;
+        var width = (_child as Container)?.RenderedLines?.Width;
+        load();
+        if (width is { } w)
+        {
+            var height = ((Container)_child).RenderChildLines(w).Height;
+            ScrollTop += Math.Max(0, height - _contentHeight);
+            _contentHeight = height;
+            (_content, _resizeAnchor) = (null, null);
+        }
+        _host?.RequestLayout();
+        return true;
+    }
+
     /// <param name="disableFollow">Does not follow the end from now on, even when this is the end.</param>
     public void ScrollTo(int top, bool disableFollow = false)
     {
+        if (top < MaxScrollTop)
+        {
+            var before = ScrollTop;
+            if (Reveal()) top += ScrollTop - before;
+        }
         top = Math.Clamp(top, 0, MaxScrollTop);
         var atEnd = top == MaxScrollTop;
         MoveTo(top, Options.FollowEnd && atEnd && !disableFollow, atEnd && disableFollow);
@@ -116,13 +146,19 @@ public sealed class ScrollView(IComponent child, ScrollViewOptions? options = nu
     public int ScrollBy(int lines)
     {
         if (lines == 0) return 0;
+        if (lines < 0) Reveal();
         var start = IsFollowingEnd ? MaxScrollTop : ScrollTop;
         var top = (int)Math.Clamp((long)start + lines, 0, MaxScrollTop);
         MoveTo(top, Options.FollowEnd && top == MaxScrollTop, false);
         return lines - (top - start);
     }
 
-    public void ScrollToStart() => MoveTo(0, Options.FollowEnd && MaxScrollTop == 0, false, showBar: true);
+    public void ScrollToStart()
+    {
+        Reveal();
+        MoveTo(0, Options.FollowEnd && MaxScrollTop == 0, false, showBar: true);
+    }
+
     public void ScrollToEnd() => MoveTo(MaxScrollTop, Options.FollowEnd, false, showBar: true);
 
     internal void UpdateLayout(int contentHeight, int viewportHeight, ScrollHost host)
@@ -158,6 +194,8 @@ public sealed class ScrollView(IComponent child, ScrollViewOptions? options = nu
             else if (content != previous) _resizeAnchor = null;
         }
         if (_contentHeight <= ViewportHeight) HideBar();
+        // The last part alone may not fill the screen.
+        if (LoadEarlier is not null && _contentHeight < ViewportHeight * 2) host.Dispatcher.Post(() => Reveal());
     }
 
     public override void AddChild(IComponent component) => throw SingleChild();

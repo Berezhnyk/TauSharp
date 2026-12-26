@@ -33,7 +33,7 @@ public static class SessionExport
         return format switch
         {
             ExportFormat.Markdown => MarkdownExport.Render(store),
-            ExportFormat.SessionFile => string.Concat(store.Entries.Select(e => e.Raw).Prepend(store.HeaderRecord).Select(o => o.ToJsonString(Ai.Json.Options) + "\n")),
+            ExportFormat.SessionFile => string.Concat(store.Entries.Select(e => e.CopyRaw()).Prepend(store.HeaderRecord).Select(o => o.ToJsonString(Ai.Json.Options) + "\n")),
             _ => HtmlExport.Render(store, Theme.Dark, null, null),
         };
     }

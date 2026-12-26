@@ -121,7 +121,7 @@ public sealed partial class ProjectsExtension : IExtension, ICoordinatorSink, IC
         _tau.SendMessage(new CustomMessageInput(MailType, Prompts.Outside(m.FromName, m.From, m.Text), Details: new JsonObject { ["from"] = m.FromName, ["text"] = m.Text }), MessageDelivery.FollowUp, triggerTurn: true);
 
     private static JsonNode? LastEntry(IExtensionContext context) =>
-        context.Session.GetEntries().LastOrDefault(x => (string?)x["customType"] == EntryType)?["data"];
+        context.Session.LastEntryOf(EntryType)?["data"];
 
     private static string? LastProject(IExtensionContext context) => (string?)LastEntry(context)?["id"];
 

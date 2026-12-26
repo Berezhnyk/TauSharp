@@ -40,7 +40,7 @@ public static class EventJson
         ToolExecutionUpdateEvent x => O("tool_execution_update", ("toolCallId", x.ToolCallId), ("toolName", x.ToolName), ("partialResult", Result(x.Partial))),
         ToolExecutionEndEvent x => O("tool_execution_end", ("toolCallId", x.ToolCallId), ("toolName", x.ToolName), ("result", Result(x.Result)), ("isError", x.IsError), ("durationMs", x.DurationMs)),
         QueueUpdateEvent x => O("queue_update", ("steering", Strings(x.Steering)), ("followUp", Strings(x.FollowUp))),
-        EntryAppendedEvent x => O("entry_appended", ("entry", x.Entry.Raw.DeepClone())),
+        EntryAppendedEvent x => O("entry_appended", ("entry", x.Entry.CopyRaw())),
         SessionInfoChangedEvent x => O("session_info_changed", ("name", x.Name)),
         ThinkingLevelSelectEvent x => O("thinking_level_changed", ("level", x.Level.Wire())),
         CompactionStartEvent x => O("compaction_start", ("reason", Reason(x.Reason))),

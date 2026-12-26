@@ -304,14 +304,38 @@ sealed partial class InteractiveApp
     void RebuildChat()
     {
         _chat.Clear(); _tools.Clear(); _answer = null; _lastStatus = null;
-        foreach (var (e, messages) in Session.Store.Project())
+        var entries = Session.Store.Project();
+        // A long conversation starts with its end. The rest follows when the user scrolls up. The terminal's own scrollback needs everything at once.
+        var first = _scroll is not { IsFollowingEnd: true } || entries.Count <= RecentEntries * 2 ? 0 : entries.FindLastIndex(entries.Count - RecentEntries, e => e.Messages is [UserMessage]);
+        if (_scroll is not null) _scroll.LoadEarlier = first > 0 ? () => AddEarlier(entries[..first]) : null;
+        AddEntries(first > 0 ? entries[first..] : entries);
+        // A run may still be going on, for example after a mode switch; its open calls are not finished.
+        if (!Session.IsStreaming) EndOpenCalls();
+        _footer.Changed(); _tui.RequestRender();
+    }
+    const int RecentEntries = 60;
+
+    void AddEntries(List<ProjectedEntry> entries)
+    {
+        foreach (var (e, messages) in entries)
         {
             foreach (var m in messages) AddMessage(m);
             if (e.Type == "custom") AddEntry(e);
         }
-        // A run may still be going on, for example after a mode switch; its open calls are not finished.
-        if (!Session.IsStreaming) foreach (var t in _tools.Values.Where(t => !t.IsDone)) t.Set(ToolResult.Error("No result"), false);
-        _footer.Changed(); _tui.RequestRender();
+    }
+
+    void EndOpenCalls() { foreach (var t in _tools.Values.Where(t => !t.IsDone)) t.Set(ToolResult.Error("No result"), false); }
+
+    /// <summary>Puts older entries above what the transcript shows now.</summary>
+    void AddEarlier(List<ProjectedEntry> entries)
+    {
+        var (shown, tools, answer, status) = (_chat.Children.ToList(), _tools.ToList(), _answer, _lastStatus);
+        _chat.Clear(); _tools.Clear(); _answer = null;
+        AddEntries(entries);
+        EndOpenCalls();
+        foreach (var c in shown) _chat.AddChild(c);
+        foreach (var (id, view) in tools) _tools[id] = view;
+        (_answer, _lastStatus) = (answer, status);
     }
 
     void AddEntry(SessionEntry e)

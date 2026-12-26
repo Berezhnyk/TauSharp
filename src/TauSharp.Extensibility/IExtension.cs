@@ -161,6 +161,19 @@ public interface ISessionView
     IReadOnlyList<JsonObject> GetBranch();
 }
 
+/// <summary>A session that finds an entry without turning all of them into JSON.</summary>
+public interface ISessionEntryLookup
+{
+    JsonObject? LastEntryOf(string customType);
+}
+
+public static class SessionViewExtensions
+{
+    /// <summary>The newest entry in the file that an extension stored under <paramref name="customType"/>. Much cheaper than <see cref="ISessionView.GetEntries"/> in a long session.</summary>
+    public static JsonObject? LastEntryOf(this ISessionView session, string customType) => session is ISessionEntryLookup lookup ? lookup.LastEntryOf(customType)
+        : session.GetEntries().LastOrDefault(e => e["customType"] is JsonValue v && v.TryGetValue(out string? type) && type == customType);
+}
+
 public interface IModelView
 {
     /// <summary>Every known model: chat, image and classifier. Filter on <see cref="Model.Type"/>.</summary>

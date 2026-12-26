@@ -1,21 +1,67 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using TauSharp.Ai;
 using TauSharp.Extensibility;
 
 namespace TauSharp.CodingAgent;
 
-/// <summary>One line of a session file after the header. <see cref="Raw"/> is what the file holds.</summary>
-public sealed class SessionEntry(JsonObject raw)
+/// <summary>One line of a session file after the header.</summary>
+public sealed class SessionEntry
 {
+    // Usually only the text of the line is kept, because a parsed tree takes many times its size.
+    readonly ReadOnlyMemory<byte> _line;
+    readonly JsonObject? _raw;
+    WeakReference<JsonObject>? _parsed;
     Message? _message;
-    public JsonObject Raw => raw;
-    public string Type { get; } = raw["type"].Str() ?? "";
-    public string Id { get; } = raw["id"].Str() ?? "";
-    public string? ParentId { get; internal set; } = raw["parentId"].Str();
-    public DateTimeOffset Time => DateTimeOffset.TryParse(raw["timestamp"].Str(), out var t) ? t : default;
-    public string? this[string name] => raw[name].Str();
+
+    public SessionEntry(JsonObject raw)
+    {
+        _raw = raw;
+        (Type, Id, ParentId) = (raw["type"].Str() ?? "", raw["id"].Str() ?? "", raw["parentId"].Str());
+    }
+
+    internal SessionEntry(in SessionLine line) { _line = line.Text; (Type, Id, ParentId) = (line.Type ?? "", line.Id ?? "", line.ParentId); }
+
+    /// <summary>What the file holds.</summary>
+    public JsonObject Raw
+    {
+        get
+        {
+            if (_raw is not null) return _raw;
+            if (_parsed is { } p && p.TryGetTarget(out var known)) return known;
+            var parsed = Parse();
+            _parsed = new(parsed);
+            return parsed;
+        }
+    }
+    JsonObject Parse() => (JsonObject)JsonNode.Parse(_line.Span)!;
+    /// <summary>A copy of <see cref="Raw"/> that the caller may change.</summary>
+    public JsonObject CopyRaw() => _raw is { } r ? (JsonObject)r.DeepClone() : Parse();
+    internal void WriteTo(Stream s) { if (_raw is { } r) JsonSerializer.Serialize<JsonNode>(s, r, Json.Options); else s.Write(_line.Span); }
+
+    public string Type { get; }
+    public string Id { get; }
+    public string? ParentId { get; internal set; }
+    public DateTimeOffset Time => DateTimeOffset.TryParse(this["timestamp"], out var t) ? t : default;
+    public string? this[string name]
+    {
+        get
+        {
+            if (_raw is { } r) return r[name].Str();
+            var reader = new Utf8JsonReader(_line.Span);
+            return SessionLine.Seek(ref reader, name) && reader.TokenType == JsonTokenType.String ? reader.GetString() : null;
+        }
+    }
+    Message? ReadMessage()
+    {
+        if (_raw is { } r) return Json.FromNode<Message>(r["message"]);
+        var reader = new Utf8JsonReader(_line.Span);
+        return SessionLine.Seek(ref reader, "message") ? JsonSerializer.Deserialize<Message>(ref reader, Json.Options) : null;
+    }
+
+    internal bool HasMessage => _message is not null;
 
     /// <summary>The message this entry adds to the context, or null.</summary>
     public Message? Message
@@ -23,26 +69,102 @@ public sealed class SessionEntry(JsonObject raw)
         get
         {
             if (_message is not null) return _message;
-            var ts = Time.ToUnixTimeMilliseconds();
-            return _message = Type switch
+            var message = Type switch
             {
-                "message" => Json.FromNode<Message>(raw["message"]),
-                "custom_message" => new CustomMessage { CustomType = this["customType"] ?? "", Content = Blocks(raw["content"]), Display = raw["display"].Bool() ?? true, Details = raw["details"]?.DeepClone(), Timestamp = ts },
-                "branch_summary" => new BranchSummaryMessage { Summary = this["summary"] ?? "", FromId = this["fromId"], Timestamp = ts },
-                "compaction" => new CompactionSummaryMessage { Summary = this["summary"] ?? "", TokensBefore = raw["tokensBefore"].Long(), Timestamp = ts },
-                _ => null,
+                "message" => ReadMessage(),
+                "custom_message" => new CustomMessage { CustomType = this["customType"] ?? "", Content = Blocks(Raw["content"]), Display = Raw["display"].Bool() ?? true, Details = Raw["details"]?.DeepClone(), Timestamp = Time.ToUnixTimeMilliseconds() },
+                "branch_summary" => new BranchSummaryMessage { Summary = this["summary"] ?? "", FromId = this["fromId"], Timestamp = Time.ToUnixTimeMilliseconds() },
+                "compaction" => new CompactionSummaryMessage { Summary = this["summary"] ?? "", TokensBefore = Raw["tokensBefore"].Long(), Timestamp = Time.ToUnixTimeMilliseconds() },
+                _ => (Message?)null,
             };
+            // Everyone has to get the same object, also when several threads read it at once.
+            return message is null ? null : Interlocked.CompareExchange(ref _message, message, null) ?? message;
         }
         internal init => _message = value;
     }
 
-    public Usage? Usage => Type is "compaction" or "branch_summary" or "usage" ? Json.FromNode<Usage>(raw["usage"]) : null;
+    public Usage? Usage => Type is "compaction" or "branch_summary" or "usage" ? Json.FromNode<Usage>(Raw["usage"]) : null;
 
     internal static List<ContentBlock> Blocks(JsonNode? n) => n switch
     {
         JsonArray a => a.Select(Json.FromNode<ContentBlock>).OfType<ContentBlock>().ToList(),
         _ => n.Str() is { Length: > 0 } s ? [new TextContent(s)] : [],
     };
+}
+
+/// <summary>A line of a session file with the fields that every entry has. The rest is only checked, not kept.</summary>
+readonly record struct SessionLine(ReadOnlyMemory<byte> Text, string? Type, string? Id, string? ParentId)
+{
+    /// <summary>Lines of the file that hold a JSON object. A crash can leave a cut last line; what does not parse is skipped.</summary>
+    public static IEnumerable<SessionLine> Read(string file)
+    {
+        byte[] all;
+        using (var s = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1))
+        {
+            all = GC.AllocateUninitializedArray<byte>(checked((int)s.Length));
+            // Another program may be shortening the file.
+            var n = s.ReadAtLeast(all, all.Length, throwOnEndOfStream: false);
+            if (n < all.Length) Array.Resize(ref all, n);
+        }
+        var lines = Split(all);
+        var parsed = new SessionLine?[lines.Count];
+        if (all.Length < 1 << 20) for (var i = 0; i < parsed.Length; i++) parsed[i] = Parse(lines[i]);
+        else Parallel.For(0, parsed.Length, i => parsed[i] = Parse(lines[i]));
+        return parsed.OfType<SessionLine>();
+    }
+
+    static List<ReadOnlyMemory<byte>> Split(ReadOnlyMemory<byte> rest)
+    {
+        var lines = new List<ReadOnlyMemory<byte>>();
+        if (rest.Span.StartsWith(Encoding.UTF8.Preamble)) rest = rest[3..];
+        while (rest.Length > 0)
+        {
+            var end = rest.Span.IndexOf((byte)'\n');
+            lines.Add(end < 0 ? rest : rest[..end]);
+            rest = end < 0 ? default : rest[(end + 1)..];
+        }
+        return lines;
+    }
+
+    public static SessionLine? Parse(ReadOnlyMemory<byte> text)
+    {
+        if (text.Span.Trim(" \t\r"u8).IsEmpty) return null;
+        if (!System.Text.Unicode.Utf8.IsValid(text.Span)) text = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(text.Span));
+        string? type = null, id = null, parent = null;
+        try
+        {
+            var r = new Utf8JsonReader(text.Span);
+            if (!r.Read() || r.TokenType != JsonTokenType.StartObject) return null;
+            while (r.Read() && r.TokenType == JsonTokenType.PropertyName)
+            {
+                var field = r.ValueTextEquals("type"u8) ? 1 : r.ValueTextEquals("id"u8) ? 2 : r.ValueTextEquals("parentId"u8) ? 3 : 0;
+                r.Read();
+                if (field == 0 || r.TokenType != JsonTokenType.String) r.Skip();
+                else if (field == 1) type = r.ValueTextEquals("message"u8) ? "message" : r.GetString();
+                else if (field == 2) id = r.GetString();
+                else parent = r.GetString();
+            }
+            r.Read(); // Throws when something follows the object.
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException) { return null; }
+        return new(text, type, id, parent);
+    }
+
+    /// <summary>Moves a new reader to the value of a property of the outermost object.</summary>
+    public static bool Seek(ref Utf8JsonReader r, string name)
+    {
+        r.Read();
+        while (r.Read() && r.TokenType == JsonTokenType.PropertyName)
+        {
+            var found = r.ValueTextEquals(name);
+            r.Read();
+            if (found) return true;
+            r.Skip();
+        }
+        return false;
+    }
+
+    public JsonObject ToObject() => (JsonObject)JsonNode.Parse(Text.Span)!;
 }
 
 /// <param name="Messages">What the model sees of the entry; empty when it contributes nothing or was omitted.</param>
@@ -58,7 +180,7 @@ public sealed class SessionTreeNode(SessionEntry entry) { public SessionEntry En
 /// A conversation as an append-only JSONL file whose entries form a tree. The leaf marks the current position; appending adds
 /// a child there. The format is the same as pi's, version 3.
 /// </summary>
-public sealed class SessionStore : ISessionView
+public sealed class SessionStore : ISessionView, ISessionEntryLookup
 {
     const int Version = 3;
     readonly List<SessionEntry> _entries = [];
@@ -110,13 +232,21 @@ public sealed class SessionStore : ISessionView
     public static SessionStore Open(string file, string? dir = null)
     {
         file = Path.GetFullPath(file);
-        var lines = ReadLines(file);
-        if (lines.Count == 0 || lines[0]["type"].Str() != "session") throw new InvalidDataException($"Not a session file: {file}");
-        var old = lines[0]["version"].Int() ?? 1;
-        if (old < Version) Migrate(lines, old);
-        var s = new SessionStore(lines[0], file, dir ?? Path.GetDirectoryName(file)!) { _written = true };
-        foreach (var l in lines.Skip(1)) if (l["id"].Str() is not null) s.Add(new(l));
-        if (old < Version) s.Rewrite();
+        var lines = SessionLine.Read(file).ToList();
+        if (lines.Count == 0 || lines[0].Type != "session") throw new InvalidDataException($"Not a session file: {file}");
+        var header = lines[0].ToObject();
+        var old = header["version"].Int() ?? 1;
+        if (old < Version)
+        {
+            var parsed = lines.Select(l => l.ToObject()).ToList();
+            Migrate(parsed, old);
+            var migrated = new SessionStore(parsed[0], file, dir ?? Path.GetDirectoryName(file)!) { _written = true };
+            foreach (var l in parsed.Skip(1)) if (l["id"].Str() is not null) migrated.Add(new(l));
+            migrated.Rewrite();
+            return migrated;
+        }
+        var s = new SessionStore(header, file, dir ?? Path.GetDirectoryName(file)!) { _written = true };
+        foreach (var l in lines.Skip(1)) if (l.Id is not null) s.Add(new(l));
         return s;
     }
 
@@ -134,7 +264,7 @@ public sealed class SessionStore : ISessionView
     {
         var source = Open(file);
         var s = Create(cwd, dir, id, source.SessionFile);
-        foreach (var e in source._entries) s.Add(new((JsonObject)e.Raw.DeepClone()));
+        foreach (var e in source._entries) s.Add(new(e.CopyRaw()));
         s.LeafId = source.LeafId;
         s.Rewrite();
         return s;
@@ -151,7 +281,7 @@ public sealed class SessionStore : ISessionView
             foreach (var e in path.Where(e => e.Type != "label"))
             {
                 // Leaving labels out breaks parent links, so connect the rest again.
-                var raw = (JsonObject)e.Raw.DeepClone(); raw["parentId"] = parent;
+                var raw = e.CopyRaw(); raw["parentId"] = parent;
                 s.Add(new(raw)); parent = e.Id;
             }
             foreach (var e in path) if (_labels.TryGetValue(e.Id, out var l)) s.SetLabel(e.Id, l);
@@ -161,15 +291,6 @@ public sealed class SessionStore : ISessionView
     }
 
     static bool SamePath(string? a, string b) => a is not null && string.Equals(Path.TrimEndingDirectorySeparator(a), Path.TrimEndingDirectorySeparator(b), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
-
-    static List<JsonObject> ReadLines(string file)
-    {
-        var r = new List<JsonObject>();
-        using var s = new StreamReader(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
-        // A crash can leave a cut last line; skip what does not parse.
-        while (s.ReadLine() is { } l) if (l.Length > 0) try { if (JsonNode.Parse(l) is JsonObject o) r.Add(o); } catch (System.Text.Json.JsonException) { }
-        return r;
-    }
 
     static JsonObject? ReadHeader(string file)
     {
@@ -215,7 +336,8 @@ public sealed class SessionStore : ISessionView
         {
             var raw = new JsonObject { ["type"] = type, ["id"] = NewId(_byId.ContainsKey), ["parentId"] = LeafId, ["timestamp"] = Now() };
             fill(raw);
-            e = new(raw) { Message = message! };
+            var line = JsonSerializer.SerializeToUtf8Bytes<JsonNode>(raw, Json.Options);
+            e = new(new SessionLine(line, type, raw["id"].Str(), LeafId)) { Message = message! };
             Add(e);
             if (Persisted)
             {
@@ -226,7 +348,7 @@ public sealed class SessionStore : ISessionView
                     using var s = new FileStream(SessionFile!, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite);
                     // A crash can leave a cut last line. Without a line break, this entry would be lost with it.
                     if (s.Length > 0) { s.Seek(-1, SeekOrigin.End); if (s.ReadByte() != '\n') s.WriteByte((byte)'\n'); }
-                    s.Write(Encoding.UTF8.GetBytes(raw.ToJsonString(Json.Options) + "\n"));
+                    s.Write([.. line, (byte)'\n']);
                 }
             }
         }
@@ -237,9 +359,10 @@ public sealed class SessionStore : ISessionView
     void Rewrite()
     {
         System.IO.Directory.CreateDirectory(Path.GetDirectoryName(SessionFile!)!);
-        var sb = new StringBuilder(_header.ToJsonString(Json.Options)).Append('\n');
-        foreach (var e in _entries) sb.Append(e.Raw.ToJsonString(Json.Options)).Append('\n');
-        AtomicFile.WriteAllText(SessionFile!, sb.ToString(), true);
+        using var all = new MemoryStream();
+        JsonSerializer.Serialize<JsonNode>(all, _header, Json.Options); all.WriteByte((byte)'\n');
+        foreach (var e in _entries) { e.WriteTo(all); all.WriteByte((byte)'\n'); }
+        AtomicFile.WriteAllBytes(SessionFile!, all.GetBuffer().AsSpan(0, (int)all.Length), true);
         _written = true;
     }
 
@@ -327,10 +450,20 @@ public sealed class SessionStore : ISessionView
 
     // ---- Context ----
 
+    /// <summary>Reads the messages of a session that was just opened on several processors.</summary>
+    static void ReadMessages(List<SessionEntry> path)
+    {
+        var unread = path.Where(e => e.Type == "message" && !e.HasMessage).ToList();
+        if (unread.Count < 100) return;
+        try { Parallel.ForEach(unread, e => _ = e.Message); }
+        catch (AggregateException) { } // Whoever needs the message gets the error.
+    }
+
     /// <summary>The active entries with the messages the model sees, after compaction and context edits.</summary>
     public List<ProjectedEntry> Project(string? leaf = null)
     {
         List<SessionEntry> path; lock (_lock) path = PathTo(leaf ?? LeafId);
+        ReadMessages(path);
         var c = path.FindLastIndex(e => e.Type == "compaction");
         var edits = path.Where(e => e.Type == "context_edit").GroupBy(e => e["targetId"] ?? "").ToDictionary(g => g.Key, g => g.Last());
         IReadOnlyList<Message> See(SessionEntry e)
@@ -407,6 +540,7 @@ public sealed class SessionStore : ISessionView
     }
 
     IReadOnlyList<JsonObject> ISessionView.GetEntries() => Entries.Select(e => e.Raw).ToList();
+    JsonObject? ISessionEntryLookup.LastEntryOf(string customType) => Entries.LastOrDefault(e => e.Type is "custom" or "custom_message" && e["customType"] == customType)?.Raw;
     IReadOnlyList<JsonObject> ISessionView.GetBranch() => Branch().Select(e => e.Raw).ToList();
 
     // ---- Listing ----
@@ -429,16 +563,31 @@ public sealed class SessionStore : ISessionView
         return System.IO.Directory.Exists(root) ? System.IO.Directory.EnumerateDirectories(root).SelectMany(d => List(d, null, ct)).OrderByDescending(s => s.Modified).ToList() : [];
     }
 
+    static string? Role(SessionLine line)
+    {
+        var r = new Utf8JsonReader(line.Text.Span);
+        if (!SessionLine.Seek(ref r, "message") || r.TokenType != JsonTokenType.StartObject) return null;
+        while (r.Read() && r.TokenType == JsonTokenType.PropertyName)
+        {
+            var found = r.ValueTextEquals("role"u8);
+            r.Read();
+            if (found) return r.TokenType == JsonTokenType.String ? r.GetString() : null;
+            r.Skip();
+        }
+        return null;
+    }
+
     static SessionSummary? Summarize(string file)
     {
-        var lines = ReadLines(file);
-        if (lines.Count == 0 || lines[0]["type"].Str() != "session") return null;
+        JsonObject? h = null;
         string? name = null, first = null; var count = 0; long last = 0; var text = new StringBuilder();
-        foreach (var l in lines.Skip(1))
+        foreach (var line in SessionLine.Read(file))
         {
-            if (l["type"].Str() == "session_info") name = l["name"].Str();
-            if (l["type"].Str() != "message") continue;
-            var m = l["message"]; var role = m.Get("role").Str();
+            if (h is null) { if (line.Type != "session") return null; h = line.ToObject(); continue; }
+            if (line.Type == "session_info") name = line.ToObject()["name"].Str();
+            // Results of tools are most of a file, and nothing of them is shown.
+            if (line.Type != "message" || Role(line) is not ("user" or "assistant")) continue;
+            var m = line.ToObject()["message"]; var role = m.Get("role").Str();
             if (role is not ("user" or "assistant")) continue;
             count++;
             last = Math.Max(last, m.Get("timestamp").Long());
@@ -446,7 +595,7 @@ public sealed class SessionStore : ISessionView
             if (role == "user" && first is null && t.Length > 0) first = t;
             if (text.Length < 200_000) text.Append(t).Append(' ');
         }
-        var h = lines[0];
+        if (h is null) return null;
         var modified = last > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(last) : new DateTimeOffset(File.GetLastWriteTimeUtc(file));
         return new(file, h["id"].Str() ?? "", h["cwd"].Str() ?? "", string.IsNullOrEmpty(name) ? null : name, DateTimeOffset.TryParse(h["timestamp"].Str(), out var c) ? c : modified, modified, count, first ?? "(no messages)", h["parentSession"].Str(), text.ToString());
     }

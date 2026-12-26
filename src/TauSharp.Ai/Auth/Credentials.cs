@@ -146,7 +146,10 @@ public static class AtomicFile
     }
 
     /// <summary>Writes a temporary file and renames it, so readers never see a partial file.</summary>
-    public static void WriteAllText(string path, string text, bool secret = false)
+    public static void WriteAllText(string path, string text, bool secret = false) => WriteAllBytes(path, System.Text.Encoding.UTF8.GetBytes(text), secret);
+
+    /// <inheritdoc cref="WriteAllText"/>
+    public static void WriteAllBytes(string path, ReadOnlySpan<byte> content, bool secret = false)
     {
         // Follow links so that a linked dotfile keeps being a link.
         if (new FileInfo(path) is { LinkTarget: not null } link && link.ResolveLinkTarget(true) is { } target) path = target.FullName;
@@ -159,7 +162,7 @@ public static class AtomicFile
             if (!OperatingSystem.IsWindows())
                 o.UnixCreateMode = secret ? UnixFileMode.UserRead | UnixFileMode.UserWrite
                     : File.Exists(path) ? File.GetUnixFileMode(path) : UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead;
-            using (var w = new StreamWriter(new FileStream(tmp, o))) w.Write(text);
+            using (var w = new FileStream(tmp, o)) w.Write(content);
             Replace(tmp, path);
         }
         catch { try { File.Delete(tmp); } catch (IOException) { } throw; }
