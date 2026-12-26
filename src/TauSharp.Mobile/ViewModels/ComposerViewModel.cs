@@ -12,7 +12,7 @@ public abstract partial class ComposerViewModel(AppViewModel app) : ObservableOb
     protected AppViewModel App => app;
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SendCommand))] public partial string Draft { get; set; } = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Hint))] public partial bool IsWorking { get; protected set; }
-    /// <summary>Null when there is nothing to choose, for example with an older TauSharp on the computer.</summary>
+    /// <summary>Null when there is nothing to choose.</summary>
     [ObservableProperty] public partial string? ModelName { get; private set; }
     /// <summary>Null when the model has only one.</summary>
     [ObservableProperty] public partial string? EffortName { get; private set; }
@@ -22,7 +22,12 @@ public abstract partial class ComposerViewModel(AppViewModel app) : ObservableOb
     protected string? Effort { get; private set; }
 
     protected virtual bool CanSend => !string.IsNullOrWhiteSpace(Draft);
-    [RelayCommand(CanExecute = nameof(CanSend))] private void Send() => OnSend(Draft.Trim());
+    [RelayCommand(CanExecute = nameof(CanSend))] private void Send()
+    {
+        var text = Draft.Trim();
+        if (text.Split((char[]?)null, 2) is ["/model", .. var query] && OpenModels(query.FirstOrDefault()?.Trim() ?? "")) Draft = "";
+        else OnSend(text);
+    }
     protected abstract void OnSend(string text);
     [RelayCommand] private void Stop() => OnStop();
     protected virtual void OnStop() { }
@@ -32,7 +37,7 @@ public abstract partial class ComposerViewModel(AppViewModel app) : ObservableOb
     {
         Model = app.Models?.Models.FirstOrDefault(m => m.Id == model);
         Effort = Model is { Efforts.Count: > 1 } m ? Fit(m, effort) : null;
-        ModelName = app.Models is not { Models.Count: > 0 } ? null : Model?.Name ?? name;
+        ModelName = app.Models is { Models.Count: > 0 } || app.IsOldComputer ? Model?.Name ?? name : null;
         EffortName = Effort is null ? null : NameOf(Effort);
     }
 
@@ -45,13 +50,21 @@ public abstract partial class ComposerViewModel(AppViewModel app) : ObservableOb
 
     private static string NameOf(string effort) => effort == "xhigh" ? "Extra high" : char.ToUpperInvariant(effort[0]) + effort[1..];
 
-    [RelayCommand]
-    private void ChooseModel()
+    [RelayCommand] private void ChooseModel() => OpenModels("");
+
+    /// <summary>Returns false when the computer has no models.</summary>
+    private bool OpenModels(string query)
     {
-        if (app.Models is not { Models.Count: > 0 } list) return;
+        if (app.IsOldComputer)
+        {
+            app.Show(new("Model", [], $"TauSharp on {app.ComputerName} is older than this app. Update it there, and you can choose the model and its effort here."));
+            return true;
+        }
+        if (app.Models is not { Models.Count: > 0 } list) return false;
         // What is in use comes first, because the list can be very long.
         app.Show(new("Model", [.. list.Models.OrderBy(m => m.Provider != Model?.Provider).ThenBy(m => m.Id != Model?.Id).GroupBy(m => m.Provider).Select(g => new SheetGroup(g.Key, [.. g.Select(m =>
-            new SheetOption(m.Name, m.Id == list.Default ? $"{m.Detail}, default" : m.Detail, m.Id == Model?.Id, () => OnChoose(m, null)))]))]));
+            new SheetOption(m.Name, m.Id == list.Default ? $"{m.Detail}, default" : m.Detail, m.Id == Model?.Id, () => OnChoose(m, null)))]))]) { Query = query });
+        return true;
     }
 
     [RelayCommand]

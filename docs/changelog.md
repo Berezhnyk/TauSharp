@@ -1,12 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.1.7
 
 - Desktop app: **Settings > Extensions > Find more**, or `/extensions`, finds extensions on nuget.org and installs them. It shows who published them and asks first. Installed packages can be updated and removed there too
 - Authors publish an extension on nuget.org with the package type `TauSharpExtension`. [How to make one](https://github.com/Berezhnyk/TauSharp/blob/main/docs/packages.md#on-nugetorg)
 - The TauSharp libraries are on nuget.org, starting with `TauSharp.Extensibility` for people who write extensions
 - iPhone app: a new first page where you write right away, with what needs you and your recent work above the message box. **See all** has the full list
-- iPhone app: choose the model and its effort, for a new conversation or an open one
+- iPhone app: choose the model and its effort, for a new conversation or an open one, below the message box or with `/model`
+- Desktop app: **Settings > Updates > Get preview versions** offers new versions before their release
 - Desktop app: a conversation that a message woke up is marked as unread even when its answer was very fast
 
 ## 0.1.6

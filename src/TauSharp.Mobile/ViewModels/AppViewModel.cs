@@ -56,7 +56,10 @@ public sealed partial class AppViewModel : ObservableObject
     [ObservableProperty] public partial string? Note { get; private set; }
     /// <summary>What can be chosen on the computer. Null when TauSharp there is too old to say.</summary>
     [ObservableProperty] public partial ModelList? Models { get; private set; }
-    partial void OnModelsChanged(ModelList? value) { Home.ModelsChanged(); Conversation.ModelsChanged(); }
+    /// <summary>TauSharp there is older than this app, and lets a phone choose no model.</summary>
+    public bool IsOldComputer { get; private set; }
+    partial void OnModelsChanged(ModelList? value) => ShowModels();
+    private void ShowModels() { Home.ModelsChanged(); Conversation.ModelsChanged(); }
 
     /// <summary>A list to choose from, in front of the page.</summary>
     [ObservableProperty] public partial SheetViewModel? Sheet { get; private set; }
@@ -171,6 +174,7 @@ public sealed partial class AppViewModel : ObservableObject
         if (message is Overview o)
         {
             if (_isFirstOverview || o.Models is not null) Models = o.Models;
+            if (_isFirstOverview && IsOldComputer != o.Models is null) { IsOldComputer = o.Models is null; ShowModels(); }
             _isFirstOverview = false;
             Home.Show(o);
             return;
@@ -242,7 +246,7 @@ public sealed partial class AppViewModel : ObservableObject
 
     private void ForgetWhatShows()
     {
-        (Sheet, Models, _from) = (null, null, Page.Home);
+        (Sheet, IsOldComputer, Models, _from) = (null, false, null, Page.Home);
         Home.Clear();
         Conversation.Clear();
     }

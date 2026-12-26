@@ -76,7 +76,7 @@ sealed class Commands(AgentServices services, string cwd)
         rest.Remove("--force"); rest.Remove("--extension");
         var target = rest.FirstOrDefault(); var failed = false;
         var all = target == "--all";
-        if (target is null or "--self" or "self" or AppPaths.AppName || all) failed |= !await SelfAsync(ct);
+        if (target is null or "--self" or "self" or AppPaths.AppName || all) failed |= !await SelfAsync(settings, ct);
         if (target is "--models" || all)
         {
             foreach (var (p, e) in await services.Models.RefreshAsync(null, ct)) { Console.Error.WriteLine($"{p}: {e}"); failed = true; }
@@ -94,12 +94,12 @@ sealed class Commands(AgentServices services, string cwd)
         return failed ? 1 : 0;
     }
 
-    static async Task<bool> SelfAsync(CancellationToken ct)
+    static async Task<bool> SelfAsync(Settings settings, CancellationToken ct)
     {
         try
         {
             Installation.Current?.TakeResult();
-            if (await Updates.CheckAsync(AppPaths.Version, ct: ct) is not { } release) { Console.WriteLine($"tausharp {AppPaths.Version} is the latest version."); return true; }
+            if (await Updates.CheckAsync(AppPaths.Version, Updates.Previews(settings.Get, AppPaths.Version), ct: ct) is not { } release) { Console.WriteLine($"tausharp {AppPaths.Version} is the latest version."); return true; }
             if (Installation.Current is not { } installation || release.Archive is null) { Console.WriteLine($"tausharp {release.Version} is available (this is {AppPaths.Version}): {release.Url}"); return true; }
             if (installation.IsUsedByOthers()) throw new UpdateException($"tausharp {release.Version} is available, but TauSharp still runs in another window or terminal. Close it and update again.");
             Console.WriteLine($"Downloading tausharp {release.Version}");

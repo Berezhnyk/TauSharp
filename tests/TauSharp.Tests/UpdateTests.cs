@@ -15,10 +15,11 @@ public sealed class UpdateTests : IDisposable
 
     [Theory]
     [InlineData("0.1.0", "0.10.0"), InlineData("0.10.0", null), InlineData("0.10.0-beta.1", "0.11.0-beta.2"), InlineData("0.11.0-beta.2", null), InlineData("1.0.0", null)]
-    public async Task OffersTheNewestSuitableRelease(string mine, string? expected)
+    [InlineData("0.1.0", "0.11.0-beta.2", true), InlineData("0.10.0", "0.11.0-beta.2", true), InlineData("0.10.0-beta.1", "0.10.0", false), InlineData("0.11.0-beta.2", null, false)]
+    public async Task OffersTheNewestSuitableRelease(string mine, string? expected, bool? chosen = null)
     {
         _server.Reply($"[{Entry("0.9.0")},{Entry("0.11.0-beta.2", true)},{Entry("0.10.0")},{Entry("0.12.0", draft: true)},{Entry("0.2.0")}]");
-        var r = await Updates.CheckAsync(mine, _server.Url + "/r");
+        var r = await Updates.CheckAsync(mine, Updates.Previews(_ => chosen, mine), _server.Url + "/r");
         Assert.Equal(expected, r?.Version);
         if (r is not null) Assert.Equal(("Notes " + expected, "https://x/" + expected, null), (r.Notes, r.Url, r.Archive));
     }
@@ -27,7 +28,7 @@ public sealed class UpdateTests : IDisposable
     public async Task AFailedCheckIsNotTheLatestVersion()
     {
         _server.Reply("{}", 404);
-        await Assert.ThrowsAsync<HttpRequestException>(() => Updates.CheckAsync("0.1.0", _server.Url + "/r"));
+        await Assert.ThrowsAsync<HttpRequestException>(() => Updates.CheckAsync("0.1.0", false, _server.Url + "/r"));
     }
 
     void Installed(string folder, params (string Name, string Text)[] files)
