@@ -8,7 +8,7 @@ mkdir -p "$1"
 shots="$(cd "$1" && pwd)"
 cd "$(dirname "$0")/.."
 work="$(mktemp -d)"
-id=io.github.berezhnyk.tausharp
+id=com.berezhnyk.tausharp
 
 # The simulator's tools can wait forever, and a Mac has no timeout command.
 limited() { perl -e 'alarm shift; exec @ARGV' "$@"; }

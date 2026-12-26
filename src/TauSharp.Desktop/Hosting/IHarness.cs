@@ -63,6 +63,9 @@ public interface IConversation : IAsyncDisposable
     event Action<IReadOnlyList<string>>? QueueChanged;
     event Action<NotifyLevel, string>? Noticed;
 
+    /// <summary>How many runs of the agent have ended since this was opened.</summary>
+    int Runs { get; }
+
     IDisposable Subscribe(Action<ExtensionEvent> handler);
     Task SubmitAsync(string text, IReadOnlyList<ImageContent> images, MessageDelivery delivery);
     /// <summary>Takes back what is queued, so that it can be edited.</summary>

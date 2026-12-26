@@ -7,13 +7,14 @@
     <RootNamespace>TauSharp.Mobile.iOS</RootNamespace>
     <IsPackable>false</IsPackable>
     <SupportedOSPlatformVersion>16.0</SupportedOSPlatformVersion>
-    <ApplicationId>io.github.berezhnyk.tausharp</ApplicationId>
+    <ApplicationId>com.berezhnyk.tausharp</ApplicationId>
     <ApplicationTitle>TauSharp</ApplicationTitle>
     <AppIcon>AppIcon</AppIcon>
     <!-- Opens a link by itself and connects, so that a simulator can be tested without a finger. Never in a build for a phone. -->
     <DefineConstants Condition="'$(OpenTestLink)' == 'true'">$(DefineConstants);OPEN_TEST_LINK</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
+    <BundleResource Include="PrivacyInfo.xcprivacy" LogicalName="PrivacyInfo.xcprivacy" />
     <PackageReference Include="Avalonia.iOS" Version="12.2.2" />
     <ProjectReference Include="../TauSharp.Mobile/TauSharp.Mobile.csproj" />
   </ItemGroup>

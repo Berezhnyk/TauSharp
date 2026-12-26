@@ -13,8 +13,10 @@ trap 'rm -rf "$work"' EXIT
 
 # Apple allows only numbers here. A pre-release has the number of its release.
 number="${version%%-*}"
+# TestFlight takes each build number once, and only higher ones.
+build="$(($(date +%s) / 60))"
 dotnet build src/TauSharp.Mobile.iOS/TauSharp.Mobile.iOS.csproj --configuration Release --runtime ios-arm64 \
-  -p:Version="$version" -p:ApplicationDisplayVersion="$number" -p:ApplicationVersion="$number" -p:EnableCodeSigning=false
+  -p:Version="$version" -p:ApplicationDisplayVersion="$number" -p:ApplicationVersion="$build" -p:EnableCodeSigning=false
 
 mkdir "$work/Payload"
 cp -R src/TauSharp.Mobile.iOS/bin/Release/net11.0-ios/ios-arm64/*.app "$work/Payload/"

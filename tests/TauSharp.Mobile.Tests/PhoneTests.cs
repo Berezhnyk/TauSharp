@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
@@ -12,6 +13,7 @@ using TauSharp.Extensibility;
 using TauSharp.Mobile.ViewModels;
 using TauSharp.Mobile.Views;
 using TauSharp.Projects;
+using TauSharp.Remote;
 using Page = TauSharp.Mobile.ViewModels.Page;
 using MainViewModel = TauSharp.Desktop.ViewModels.MainViewModel;
 
@@ -49,7 +51,10 @@ public sealed class Pair : IAsyncDisposable
     public Pair(bool dark = false, Action<Pair>? prepare = null)
     {
         Cwd = Directory.CreateDirectory(Path.Combine(Root, "shop")).FullName;
-        Harness = new(Path.Combine(Root, "agent"), services =>
+        // Other test programs run at the same time and use the usual port. One of them could take it while a test has turned the phones off.
+        var agent = Directory.CreateDirectory(Path.Combine(Root, "agent")).FullName;
+        File.WriteAllText(Path.Combine(agent, "phone.json"), JsonSerializer.Serialize(PhoneFile.Empty with { Port = 20_000 + Environment.ProcessId % 10_000 }, RemoteJson.Default.PhoneFile));
+        Harness = new(agent, services =>
         {
             services.Models.Register((IChatApi)Model);
             services.Models.Register("faux", new JsonObject
@@ -323,6 +328,7 @@ public sealed class PhoneTests
         Assert.Equal(2, p.Open.Items.Count);
         await p.ShotAsync("offline");
         await p.Desk.Phones.SetAsync(true);
+        Assert.Null(p.Desk.Phones.Error);
         await p.Until(() => p.Phone.IsOnline, "the phone to come back");
         p.Model.Reply("Yes.");
         p.Tap("Send");

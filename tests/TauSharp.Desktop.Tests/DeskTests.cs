@@ -349,8 +349,9 @@ public sealed class DeskTests
         await d.ShotAsync("conversation-project");
     });
 
-    [Fact]
-    public Task A_message_opens_a_closed_conversation_in_the_background() => TestApp.Run(async () =>
+    /// <param name="busy">The window is busy until the answer is there, so it hears nothing of the run.</param>
+    [Theory, InlineData(false), InlineData(true)]
+    public Task A_message_opens_a_closed_conversation_in_the_background(bool busy) => TestApp.Run(async () =>
     {
         await using var d = new Desk();
         d.Model.Reply("Noted.").Reply("The guide is done, so I can plan the release.");
@@ -363,6 +364,12 @@ public sealed class DeskTests
         var me = Assert.Single(d.Harness.Conversations.List());
         Assert.Equal("Tell me when the guide is done", me.Title);
         d.Harness.Conversations.Send(me.Id, new("docs", "Docs", "The guide is done.", 1, DateTimeOffset.UtcNow));
+        if (busy)
+        {
+            await d.Until(() => d.Main.Conversations.All.Single().Open is not null, "the conversation to open");
+            Assert.True(SpinWait.SpinUntil(() => d.Model.Requests.Count == 2, 20_000));
+            Thread.Sleep(500);
+        }
         await d.Until(() => d.Main.Conversations.All.Single() is { IsUnread: true, IsRunning: false }, "the conversation to answer");
         Assert.Null(d.Main.Session);
         await d.ShotAsync("conversation-unread");
