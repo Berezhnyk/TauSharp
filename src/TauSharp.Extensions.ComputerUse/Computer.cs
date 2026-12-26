@@ -285,10 +285,10 @@ sealed class Computer(Func<IDesktop> open) : IDisposable
 
     /// <summary>Holds the left button from the first point to the last.</summary>
     /// <param name="careful">Waits at both ends, which programs need to notice that something is dragged and where it is dropped. Not for lines in a drawing.</param>
-    public async Task DragAsync(IReadOnlyList<(int X, int Y)> points, IReadOnlyList<int> held, bool careful, CancellationToken ct)
+    /// <param name="stride">The longest way between two movements. Long straight lines need few of them.</param>
+    public async Task DragAsync(IReadOnlyList<(int X, int Y)> points, IReadOnlyList<int> held, bool careful, CancellationToken ct, int stride = 25, double pause = 4)
     {
         // Programs see only the last of the movements that arrive while they are busy, so without any pause they would cut off corners.
-        const int stride = 25;
         await MoveAsync(points[0].X, points[0].Y, ct);
         Pause(careful ? 30 : 15, ct);
         await HoldAsync(held, async () =>
@@ -301,7 +301,7 @@ sealed class Computer(Func<IDesktop> open) : IDisposable
                 {
                     var (from, to) = (points[p - 1], points[p]);
                     var steps = Math.Max(careful ? 10 : 1, (int)Math.Ceiling(Distance(from, to) / stride));
-                    for (var i = 1; i <= steps; i++) { Desktop.Move(from.X + (to.X - from.X) * i / steps, from.Y + (to.Y - from.Y) * i / steps); Pause(careful ? 8 : 4, ct); }
+                    for (var i = 1; i <= steps; i++) { Desktop.Move(from.X + (to.X - from.X) * i / steps, from.Y + (to.Y - from.Y) * i / steps); Pause(careful ? 8 : pause, ct); }
                 }
                 await Task.Delay(careful ? 60 : 10, ct);
             }
@@ -316,6 +316,9 @@ sealed class Computer(Func<IDesktop> open) : IDisposable
     public static List<(int X, int Y)> Curve(IReadOnlyList<(int X, int Y)> points)
     {
         var curve = new List<(int X, int Y)>();
+        // A closed outline with a corner starts at the corner, so that all the rest of it is soft.
+        if (points.Count > 3 && points[0] == points[^1] && Enumerable.Range(1, points.Count - 1).FirstOrDefault(i => points[i] == points[i - 1]) is > 0 and var corner)
+            points = [.. points.Skip(corner), .. points.Skip(1).Take(corner - 1)];
         var parts = new List<List<(int X, int Y)>> { new() };
         foreach (var point in points)
         {
@@ -334,7 +337,7 @@ sealed class Computer(Func<IDesktop> open) : IDisposable
                 (double X, double Y) a = i > 1 ? part[i - 2] : closed ? part[^2] : (2 * b.X - c.X, 2 * b.Y - c.Y), d = i < part.Count - 1 ? part[i + 1] : closed ? part[1] : (2 * c.X - b.X, 2 * c.Y - b.Y);
                 // The centripetal Catmull-Rom spline: it makes no loops and does not swing out where points are close to each other.
                 double t1 = Math.Sqrt(Math.Sqrt(Square(a, b))), t2 = t1 + Math.Sqrt(Math.Sqrt(Square(b, c))), t3 = t2 + Math.Sqrt(Math.Sqrt(Square(c, d)));
-                const double spacing = 8;
+                const double spacing = 12;
                 var steps = Math.Max(1, (int)Math.Ceiling(Math.Sqrt(Square(b, c)) / spacing));
                 for (var s = 1; s <= steps; s++)
                 {
@@ -349,6 +352,70 @@ sealed class Computer(Func<IDesktop> open) : IDisposable
 
         static double Square((double X, double Y) a, (double X, double Y) b) => (a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y);
         static (double X, double Y) Mix((double X, double Y) a, (double X, double Y) b, double part) => (a.X + (b.X - a.X) * part, a.Y + (b.Y - a.Y) * part);
+    }
+
+    /// <summary>Colors the inside of a closed outline with the pen that is in use, as somebody does by hand. It covers what was there.</summary>
+    public async Task ColorAsync(IReadOnlyList<(int X, int Y)> outline, IReadOnlyList<int> held, CancellationToken ct)
+    {
+        const int longest = 400;
+        // How thick the pen is on the screen depends on its size and on the zoom of the program, so the outline shows it.
+        const int margin = 40;
+        var screen = Display.Bounds;
+        int left = Math.Max(screen.X, outline.Min(p => p.X) - margin), top = Math.Max(screen.Y, outline.Min(p => p.Y) - margin);
+        int right = Math.Min(screen.X + screen.Width, outline.Max(p => p.X) + margin), bottom = Math.Min(screen.Y + screen.Height, outline.Max(p => p.Y) + margin);
+        var area = new Area(left, top, Math.Max(1, right - left), Math.Max(1, bottom - top));
+        var before = Desktop.Capture(area);
+        await DragAsync(outline, held, careful: false, ct);
+        await Task.Delay(100, ct); // The program draws it.
+        var after = Desktop.Capture(area);
+        var changed = 0;
+        for (var i = 0; i < before.Bgrx.Length; i += 4) if (!before.Bgrx.AsSpan(i, 3).SequenceEqual(after.Bgrx.AsSpan(i, 3))) changed++;
+        var length = outline.Zip(outline.Skip(1), (a, b) => Distance(a, b)).Sum();
+        // Less when a part of the outline had this color already. Then the lines are closer together than they need to be.
+        var spacing = Math.Clamp(changed / Math.Max(1, length) * 0.7, 2, 30);
+        foreach (var line in Inside(outline, spacing)) await DragAsync(line, held, careful: false, ct, longest, pause: 3);
+    }
+
+    /// <summary>Lines from side to side through the inside of a closed outline, each as long as possible.</summary>
+    public static List<List<(int X, int Y)>> Inside(IReadOnlyList<(int X, int Y)> outline, double spacing)
+    {
+        var lines = new List<List<(int X, int Y)>>();
+        var open = new List<(double From, double To, List<(int X, int Y)> Line)>();
+        double top = outline.Min(p => p.Y), bottom = outline.Max(p => p.Y);
+        for (var row = top + spacing / 2; row < bottom; row += spacing)
+        {
+            var y = Math.Floor(row) + 0.5; // Never exactly on a point
+            // Outlines of models can cross themselves. Everything that they go around is inside.
+            var crossings = new List<(double X, int Turn)>();
+            for (var i = 0; i < outline.Count; i++)
+            {
+                var (a, b) = (outline[i], outline[(i + 1) % outline.Count]);
+                if (a.Y > y != b.Y > y) crossings.Add((a.X + (y - a.Y) * (b.X - a.X) / (b.Y - a.Y), b.Y > a.Y ? 1 : -1));
+            }
+            var pieces = new List<(double From, double To)>();
+            var turns = 0; double start = 0;
+            foreach (var (x, turn) in crossings.OrderBy(c => c.X))
+            {
+                if (turns == 0) start = x;
+                turns += turn;
+                if (turns == 0) pieces.Add((start, x));
+            }
+            var next = new List<(double From, double To, List<(int X, int Y)> Line)>();
+            foreach (var piece in pieces)
+            {
+                static bool Touch(double from, double to, double otherFrom, double otherTo) => from <= otherTo && otherFrom <= to;
+                var above = open.Where(o => Touch(o.From, o.To, piece.From, piece.To)).ToList();
+                // Where the inside splits or joins, a new line begins. Otherwise it would cross the outside.
+                var line = above is [var only] && pieces.Count(p => Touch(p.From, p.To, only.From, only.To)) == 1 ? only.Line : null;
+                if (line is null) lines.Add(line = []);
+                var (from, to) = (((int)Math.Round(piece.From), (int)y), ((int)Math.Round(piece.To), (int)y));
+                if (line.Count > 0 && Math.Abs(line[^1].X - piece.To) < Math.Abs(line[^1].X - piece.From)) (from, to) = (to, from);
+                line.AddRange([from, to]);
+                next.Add((piece.From, piece.To, line));
+            }
+            open = next;
+        }
+        return lines;
     }
 
     public Task PressAsync(IReadOnlyList<int> keys) => HoldAsync(keys, () => Task.Delay(30));

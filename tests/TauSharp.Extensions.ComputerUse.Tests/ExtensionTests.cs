@@ -511,4 +511,65 @@ public class ExtensionTests
         Assert.Equal([(5, 5)], Computer.Curve([(5, 5)]));
         Assert.Equal([(5, 5)], Computer.Curve([(5, 5), (5, 5)]));
     }
+
+    [Fact]
+    public void The_inside_of_an_outline_is_covered_and_nothing_else()
+    {
+        // The letter M: two legs below, and a notch above that splits the first lines.
+        (int X, int Y)[] outline = [(0, 0), (50, 60), (100, 0), (100, 150), (70, 150), (70, 90), (30, 90), (30, 150), (0, 150), (0, 0)];
+        var lines = Computer.Inside(outline, 4);
+        Assert.Equal(5, lines.Count); // Both tips, the middle and both legs
+        var covered = lines.SelectMany(line => line.Zip(line.Skip(1), (a, b) => Enumerable.Range(0, 21).Select(i => (X: a.X + (b.X - a.X) * i / 20.0, Y: a.Y + (b.Y - a.Y) * i / 20.0))).SelectMany(p => p)).ToList();
+        Assert.DoesNotContain(covered, p => p.X is > 34 and < 66 && p.Y > 94);
+        Assert.DoesNotContain(covered, p => p.Y < 40 && Math.Abs(p.X - 50) < 10);
+        foreach (var (x, y) in ((int, int)[])[(5, 20), (95, 20), (50, 75), (15, 140), (85, 140)]) Assert.Contains(covered, p => Math.Abs(p.X - x) < 6 && Math.Abs(p.Y - y) < 4);
+        // An outline that crosses itself has no holes.
+        Assert.Contains(Computer.Inside([(0, 0), (100, 0), (100, 100), (0, 100), (0, 0), (100, 0), (100, 100), (0, 100)], 10).SelectMany(l => l), p => p.X == 100);
+    }
+
+    [Fact]
+    public async Task A_colored_area_takes_one_step()
+    {
+        var desktop = new FakeDesktop();
+        desktop.Controls.AddRange([new("button", "Orange", new(10, 10, 20, 20)), new("button", "Black", new(50, 10, 20, 20))]);
+        await using var h = await Start(desktop, new() { Mode = ComputerUseMode.Control, VisionModel = LocalModel });
+        h.Model.Call("computer", (JsonObject)JsonNode.Parse("""{"steps":[{"action":"draw","fill":"Orange","outline":"Black","path":[[100,100],[200,100],[200,150],[100,150]]}]}""")!).Reply("ok");
+        await h.AskAsync("go");
+        Assert.False(Results(h).Single().IsError, Last(h));
+        Assert.Contains("""Drew an area of 5 points in "Orange".""", Last(h));
+        int orange = desktop.Log.IndexOf("move 20,20"), black = desktop.Log.IndexOf("move 60,20");
+        Assert.InRange(orange, 0, black);
+        // The outline and at least one line inside in the first color, then only the outline.
+        Assert.True(desktop.Log.Skip(orange + 3).Take(black - orange - 3).Count(l => l == "Left down") >= 2);
+        Assert.Single(desktop.Log.Skip(black + 3), l => l == "Left down");
+    }
+
+    [Theory]
+    [InlineData("""{"action":"drag","path":[[100,100],[200,150]]}""")]
+    [InlineData("""{"action":"drag","path":"[[100,100],[200,150]]"}""")]
+    [InlineData("""{"action":"drag","path":[100,100,200,150]}""")]
+    [InlineData("""{"action":"drag","path":[{"x":100,"y":100},{"x":"200","y":"150"}]}""")]
+    [InlineData("""{"action":"drag","x":100,"y":100,"to_x":200,"to_y":150}""")]
+    [InlineData("""{"action":"drag","from":[100,100],"to":[200,150]}""")]
+    public async Task A_drag_works_in_every_clear_form(string step)
+    {
+        var desktop = new FakeDesktop();
+        await using var h = await Start(desktop, new() { Mode = ComputerUseMode.Control, VisionModel = LocalModel });
+        h.Model.Call("computer", new() { ["steps"] = new JsonArray(JsonNode.Parse(step)) }).Reply("ok");
+        await h.AskAsync("go");
+        Assert.Contains("Dragged from 100, 100 to 200, 150", Last(h));
+        Assert.Contains("Left down", desktop.Log);
+    }
+
+    [Fact]
+    public async Task A_wrong_drag_is_found_before_the_first_step_and_shown_correctly()
+    {
+        var desktop = new FakeDesktop();
+        await using var h = await Start(desktop, new() { Mode = ComputerUseMode.Control, VisionModel = LocalModel });
+        h.Model.Call("computer", (JsonObject)JsonNode.Parse("""{"steps":[{"action":"click","x":5,"y":5},{"action":"drag","to_x_form":654}]}""")!).Reply("ok");
+        await h.AskAsync("go");
+        Assert.True(Results(h).Single().IsError);
+        Assert.Contains("Nothing was done. Step 2 of 2 is wrong", Last(h)); Assert.Contains("[[200, 150], [340, 260]]", Last(h)); Assert.Contains("to_x_form", Last(h));
+        Assert.DoesNotContain("Left down", desktop.Log);
+    }
 }

@@ -28,11 +28,11 @@ The frame, label and ring are not in the screenshots that the model gets, and cl
 
 ## Many steps at once
 
-The agent can put many steps into one call: open a program, click, type, press keys, and draw lines or soft curves along a list of points. On Windows the answer says which controls have changed, such as the selected tool or the value of a slider, and sliders can be set to an exact number. The agent can also look at the result in the same call. That is much faster than one step at a time, because each call waits for the model.
+The agent can put many steps into one call: open a program, click, type, press keys, draw lines or soft curves along a list of points, and color areas. On Windows the answer says which controls have changed, such as the selected tool or the value of a slider, and sliders can be set to an exact number. The agent can also look at the result in the same call. That is much faster than one step at a time, because each call waits for the model.
 
 ## Skill for Paint
 
-On Windows, TauSharp brings the [skill](resources.md#skills) `ms-paint`. The agent reads it before it draws in Paint. It knows, for example, which of the two colors fills a shape, and that a shape must be finished before the next one. To change it, copy the folder `skills/computer-use/ms-paint` from the program's folder to `~/.tausharp/agent/skills/`: a skill of yours with the same name is used instead.
+On Windows, TauSharp brings the [skill](resources.md#skills) `ms-paint`. The agent reads it before it draws in Paint. It knows, for example, in which order to draw the parts of a picture, and how to set the brush size. To change it, copy the folder `skills/computer-use/ms-paint` from the program's folder to `~/.tausharp/agent/skills/`: a skill of yours with the same name is used instead.
 
 ## The model that reads the screen
 
