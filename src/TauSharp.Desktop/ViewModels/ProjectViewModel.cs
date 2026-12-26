@@ -96,6 +96,7 @@ public sealed partial class ProjectViewModel : ObservableObject, IThreadLinks, I
                 .. pulses.Select(p => $"{p.Key}{p.Value?.Since.Ticks}{ThreadRow.Quiet(p.Value)}")]);
             _titles = threads.ToDictionary(t => t.Id, t => t.Title);
             ShowUsage(threads);
+            _coordinator.WorkingThreads = pulses.Count;
             if (Selected is { } open) ShowStatus(threads.FirstOrDefault(t => t.Id == open.Id), pulses.GetValueOrDefault(open.Id));
             if (seen == _seen) return;
             _seen = seen;

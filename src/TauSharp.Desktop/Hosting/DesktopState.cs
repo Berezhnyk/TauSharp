@@ -12,6 +12,8 @@ public sealed class DesktopState
 {
     [JsonConverter(typeof(JsonStringEnumConverter<AppTheme>))] public AppTheme Theme { get; set; }
     [JsonConverter(typeof(JsonStringEnumConverter<TextSize>))] public TextSize TextSize { get; set; } = TextSize.Normal;
+    /// <summary>Conversations show one row for all thoughts and tool calls of a turn.</summary>
+    public bool HideSteps { get; set; } = true;
     public double Width { get; set; } = 1280;
     public double Height { get; set; } = 820;
     public bool Maximized { get; set; }
