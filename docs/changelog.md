@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.4
 
 - Computer use on Windows: after its steps the agent gets the controls that changed, such as the selected tool, and it can read the list of controls alone. Both take no vision model
 - Computer use on Windows: sliders and number fields are set to an exact value, and windows are maximized, in one step
