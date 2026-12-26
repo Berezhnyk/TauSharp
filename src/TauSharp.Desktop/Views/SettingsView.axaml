@@ -15,7 +15,7 @@
       </Panel>
     </Grid>
     <Grid Grid.Row="1" ColumnDefinitions="200,*" MaxWidth="944" DataContext="{Binding Settings}" x:DataType="vm:SettingsViewModel">
-      <StackPanel Margin="12,4" Spacing="1" XYFocus.NavigationModes="Keyboard">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="12,4,12,12" Spacing="1" XYFocus.NavigationModes="Keyboard">
         <TextBlock Classes="heading" Text="Settings" Margin="8,0,0,12" />
         <Button Classes="row nav" Classes.on="{Binding IsProviders}" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:SettingsSection.Providers}" Content="Providers" />
         <Button Classes="row nav" Classes.on="{Binding IsModel}" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:SettingsSection.Model}" Content="Model and behavior" />
@@ -27,7 +27,18 @@
         <Button Classes="row nav" Classes.on="{Binding IsShortcuts}" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:SettingsSection.Shortcuts}" Content="Shortcuts" />
         <Button Classes="row nav" Classes.on="{Binding IsUpdates}" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:SettingsSection.Updates}" Content="Updates" />
         <Button Classes="row nav" Classes.on="{Binding IsLogs}" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:SettingsSection.Logs}" Content="Logs" />
-      </StackPanel>
+        <StackPanel IsVisible="{Binding HasPages}">
+          <TextBlock Classes="small muted strong" Text="From extensions" Margin="8,16,0,6" />
+          <ItemsControl x:Name="ExtensionPages" ItemsSource="{Binding Pages}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ExtensionPageViewModel">
+                <Button Classes="row nav" Classes.on="{Binding IsCurrent}" Command="{Binding $parent[ItemsControl].((vm:SettingsViewModel)DataContext).ShowPageCommand}" CommandParameter="{Binding}" AutomationProperties.Name="{Binding Title}"><TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" /></Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </StackPanel></ScrollViewer>
       <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsLogs}">
         <Panel MaxWidth="680" Margin="24,4,40,48">
           <!-- Providers -->
@@ -260,6 +271,9 @@
               <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ShortcutRow"><DockPanel Margin="0,5"><Border DockPanel.Dock="Right" Classes="key"><TextBlock Classes="small" Text="{Binding Keys}" /></Border><TextBlock Text="{Binding What}" /></DockPanel></DataTemplate></ItemsControl.ItemTemplate>
             </ItemsControl>
           </StackPanel>
+
+          <!-- The page of an extension -->
+          <v:ExtensionPageView DataContext="{Binding Page}" IsVisible="{Binding $parent[ScrollViewer].((vm:SettingsViewModel)DataContext).IsExtensionPage}" />
 
           <!-- Updates -->
           <Panel IsVisible="{Binding IsUpdates}"><StackPanel DataContext="{Binding Updates}" x:DataType="vm:UpdateViewModel" Spacing="6">

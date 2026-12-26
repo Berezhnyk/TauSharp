@@ -469,15 +469,31 @@ sealed partial class InteractiveApp
             Flag("notices.cacheMisses", "Cache notices", "Tell when much of the prompt cache was missed"),
             Flag("notices.compactionCosts", "Compaction costs", "Tell what a compaction cost"),
         };
-        await ShowAsync<Choice>(done =>
+        // Pages of extensions take the place of this list, and leaving one leads back here.
+        var pages = Session.Extensions.SettingsPages;
+        string? opened = null;
+        Action<Choice?> leave = null!;
+        items.AddRange(pages.Select(p => new SettingItem(PageId(p), p.Page.Title, "…")
         {
+            Description = p.Page.Description ?? "Settings of this extension",
+            Submenu = (_, close) => { leave(new(PageId(p), "")); close(); return new Text(""); },
+        }));
+        static string PageId(RegisteredSettings p) => "extension:" + p.Extension;
+        while ((await ShowAsync<Choice>(done =>
+        {
+            leave = done;
             SettingsList list = null!;
             list = new(items, Math.Clamp(_terminal.Rows - 14, 6, 20), _look.SettingsList, (id, value) =>
             {
                 try { Change(id, value); list.UpdateValue(id, value); } catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException) { Error(e.Message); }
             }, () => done(null), true);
+            if (opened is not null) list.SelectItem(opened);
             return new Panel(_look, () => _look.Accent(_look.Bold("Settings")), list);
-        });
+        }))?.Id is { } id)
+        {
+            opened = id;
+            await ExtensionSettingsAsync(pages.First(p => PageId(p) == id));
+        }
 
         void Change(string id, string value)
         {

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Extensions can add their own page to the settings: in the desktop app under **Settings > From extensions**, and in the terminal in `/settings`. [How to make one](https://github.com/Berezhnyk/TauSharp/blob/main/docs/extensions.md#settings-page)
+
 ## 0.1.7
 
 - Desktop app: **Settings > Extensions > Find more**, or `/extensions`, finds extensions on nuget.org and installs them. It shows who published them and asks first. Installed packages can be updated and removed there too

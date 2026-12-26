@@ -41,6 +41,8 @@ public interface IHarness : IAsyncDisposable
     Task<IConversation> OpenAsync(string cwd, string? file, IExtensionUI ui, Func<string, Task<bool>> askTrust);
     /// <summary>Loads the user's extensions without a session, so that the providers they add are known.</summary>
     Task LoadProvidersAsync();
+    /// <summary>The settings pages of the user's extensions, as of the last <see cref="LoadProvidersAsync"/>.</summary>
+    IReadOnlyList<RegisteredSettings> ExtensionPages { get; }
     Task LoginAsync(string provider, bool apiKey, ILoginInteraction ui, CancellationToken ct);
     /// <summary>User-level settings, by dotted path. They are shared with the terminal interface.</summary>
     JsonNode? GetSetting(string path);

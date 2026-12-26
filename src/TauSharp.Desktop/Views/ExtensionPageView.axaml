@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:TauSharp.Desktop.ViewModels"
+             x:Class="TauSharp.Desktop.Views.ExtensionPageView" x:DataType="vm:ExtensionPageViewModel">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.note"><Setter Property="TextWrapping" Value="Wrap" /></Style>
+  </UserControl.Styles>
+  <StackPanel Spacing="6">
+    <TextBlock Classes="heading" Text="{Binding Title}" />
+    <TextBlock Classes="soft" TextWrapping="Wrap" LineHeight="20" Margin="0,0,0,10" Text="{Binding Description}" IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <SelectableTextBlock Classes="remove" Text="{Binding Error, StringFormat='This extension could not show its settings. {0}'}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <ItemsControl ItemsSource="{Binding Rows}">
+      <ItemsControl.DataTemplates>
+        <DataTemplate x:DataType="vm:ToggleRow">
+          <Border Classes="settingRow"><DockPanel>
+            <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding IsOn}" OnContent="" OffContent="" AutomationProperties.Name="{Binding Title}" />
+            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0"><TextBlock Text="{Binding Title}" FontWeight="Medium" TextWrapping="Wrap" /><TextBlock Classes="small muted note" Classes.remove="{Binding IsFailed}" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" /></StackPanel>
+          </DockPanel></Border>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:ChoiceRow">
+          <Border Classes="settingRow"><DockPanel>
+            <ComboBox DockPanel.Dock="Right" MaxWidth="320" ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" AutomationProperties.Name="{Binding Title}" />
+            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0"><TextBlock Text="{Binding Title}" FontWeight="Medium" TextWrapping="Wrap" /><TextBlock Classes="small muted note" Classes.remove="{Binding IsFailed}" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" /></StackPanel>
+          </DockPanel></Border>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:TextRow">
+          <Border Classes="settingRow"><DockPanel>
+            <TextBox DockPanel.Dock="Right" Width="280" VerticalAlignment="Center" Text="{Binding Draft}" PlaceholderText="{Binding Placeholder}" AutomationProperties.Name="{Binding Title}" />
+            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0"><TextBlock Text="{Binding Title}" FontWeight="Medium" TextWrapping="Wrap" /><TextBlock Classes="small muted note" Classes.remove="{Binding IsFailed}" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" /></StackPanel>
+          </DockPanel></Border>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:SecretRow">
+          <Border Classes="settingRow"><DockPanel>
+            <TextBox DockPanel.Dock="Right" Width="280" VerticalAlignment="Center" PasswordChar="•" Text="{Binding Draft}" PlaceholderText="{Binding Placeholder}" AutomationProperties.Name="{Binding Title}" />
+            <Button DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,6,0" Command="{Binding RemoveCommand}" Content="Remove" IsVisible="{Binding IsSet}" AutomationProperties.Name="{Binding Title, StringFormat='Remove {0}'}" />
+            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0"><TextBlock Text="{Binding Title}" FontWeight="Medium" TextWrapping="Wrap" /><TextBlock Classes="small muted note" Classes.remove="{Binding IsFailed}" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" /></StackPanel>
+          </DockPanel></Border>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:ListRow">
+          <Border Classes="settingRow"><StackPanel Spacing="8">
+            <StackPanel><TextBlock Text="{Binding Title}" FontWeight="Medium" TextWrapping="Wrap" /><TextBlock Classes="small muted note" Classes.remove="{Binding IsFailed}" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" /></StackPanel>
+            <TextBox Text="{Binding Draft}" PlaceholderText="{Binding Placeholder}" AcceptsReturn="True" AcceptsTab="False" MinHeight="72" MaxHeight="200" AutomationProperties.Name="{Binding Title}" />
+          </StackPanel></Border>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:ButtonRow">
+          <Border Classes="settingRow"><DockPanel>
+            <Button DockPanel.Dock="Right" Classes="outline" VerticalAlignment="Center" Command="{Binding RunCommand}" Content="{Binding Label}" AutomationProperties.Name="{Binding Title}" />
+            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0"><TextBlock Text="{Binding Title}" FontWeight="Medium" TextWrapping="Wrap" /><TextBlock Classes="small muted note" Classes.remove="{Binding IsFailed}" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" /></StackPanel>
+          </DockPanel></Border>
+        </DataTemplate>
+      </ItemsControl.DataTemplates>
+    </ItemsControl>
+  </StackPanel>
+</UserControl>

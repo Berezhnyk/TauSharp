@@ -132,13 +132,13 @@ static class Dialogs
 {
     public static string Keys(Look l, string confirm = "select") => l.Hint(TuiKeybindings.SelectConfirm, confirm) + "  " + l.Hint(TuiKeybindings.SelectCancel, "cancel");
 
-    public static IFocusable Pick(Look l, string title, IReadOnlyList<Choice> choices, Action<Choice?> done, string? selected = null, bool? search = null, Action<Choice>? preview = null)
+    public static IFocusable Pick(Look l, string title, IReadOnlyList<Choice> choices, Action<Choice?> done, string? selected = null, bool? search = null, Action<Choice>? preview = null, bool check = true)
     {
         var width = choices.Count == 0 ? 0 : Math.Min(40, choices.Max(c => AnsiText.VisibleWidth(c.Label)));
         var list = new PickList<Choice>(l, () => choices, c => c.Label + " " + c.Id, (c, sel, _) =>
         {
             var label = c.Description is null ? c.Label : c.Label + new string(' ', Math.Max(0, width - AnsiText.VisibleWidth(c.Label)));
-            return (sel ? l.Accent(label) : label) + (c.Id == selected ? l.Fg("success", " ✓") : "") + (c.Description is { } d ? "  " + l.Muted(d) : "");
+            return (sel ? l.Accent(label) : label) + (check && c.Id == selected ? l.Fg("success", " ✓") : "") + (c.Description is { } d ? "  " + l.Muted(d) : "");
         }) { Searchable = search ?? choices.Count > 10, OnSelect = c => done(c), OnCancel = () => done(null), OnMove = preview };
         if (selected is not null) list.Select(choices.FirstOrDefault(c => c.Id == selected));
         return new Panel(l, () => l.Accent(l.Bold(title)), list, () => l.Hint("tui.select.up", "") + l.Hint("tui.select.down", "navigate") + "  " + Keys(l));

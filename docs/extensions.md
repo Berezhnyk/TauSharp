@@ -108,6 +108,43 @@ Command handlers get a context that can also replace the session: `NewSessionAsy
 
 An extension that also implements `ICliCommandProvider` adds shell commands: `tausharp deploy ...`.
 
+## Settings page
+
+`tau.RegisterSettings` adds a page to **Settings** in the desktop app, under **From extensions**, and to `/settings` in the terminal. You describe the fields, and TauSharp draws them, so the page looks like the others and works with the keyboard.
+
+```csharp
+tau.RegisterSettings(new()
+{
+    Title = "Web access",
+    Description = "Searches the web and reads pages.",
+    Fields = ctx =>
+    {
+        var c = MyConfig.Load(ctx.AgentDir);
+        return
+        [
+            new ToggleField("on", "Search the web", null, c.On, (on, ct) => (c with { On = on }).SaveAsync(ctx.AgentDir)),
+            new SecretField("key", "API key", "From your account page.", ctx.Credentials.Get("my-search") is not null, (key, ct) =>
+                key is null ? ctx.Credentials.DeleteAsync("my-search", ct) : ctx.Credentials.ModifyAsync("my-search", _ => Task.FromResult<Credential?>(Credential.ApiKey(key)), ct)),
+        ];
+    },
+});
+```
+
+| Field | |
+|---|---|
+| `ToggleField` | On or off |
+| `ChoiceField` | One of several values |
+| `TextField` | A line of text |
+| `SecretField` | A key or password, which is never shown. It can be replaced and removed. |
+| `ListField` | Several lines, one per entry |
+| `ButtonField` | Does something, such as a test, and shows the text that it returns |
+
+- You store the values where you want. Use a file of your own in `ctx.AgentDir`, and `ctx.Credentials` for keys.
+- `Fields` runs when the page opens and again after each change. Leave out fields that do not matter for the values of others.
+- Each change is saved at once. If a function throws, the user sees the message next to the field.
+- There may be no session while the page is open, so everything that the page needs is in its context. Open sessions use a change as soon as you read your settings again: read them when you need them, not once at the start.
+- The desktop app shows the pages of your own extensions, not those of a project's extensions. `/settings` in the terminal shows both.
+
 ## Messages
 
 `tau.SendUserMessage("...")` speaks for the user. `tau.SendMessage(new("my-type", "..."), triggerTurn: true)` adds a message of your own; `RegisterMessageRenderer` draws it. While the agent works, `MessageDelivery` says when the message arrives: `Steer` after the current step, `FollowUp` when it is done, `NextTurn` with the user's next prompt.
@@ -181,4 +218,5 @@ In the directory `examples/extensions`. Try one with `tausharp -e examples/exten
 | `custom-compaction.cs` | Own summaries, model requests |
 | `custom-provider.cs`, `router.cs` | Providers and virtual models |
 | `status-line.cs`, `minimal-tools.cs` | Footer, drawing of built-in tools |
+| `settings-page.cs` | A page in the settings |
 | `modal-editor.cs`, `issue-autocomplete.cs`, `snake.cs` | Editor, completions, own components |
