@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
 using TauSharp.Agent;
@@ -303,7 +304,8 @@ public sealed class ComputerUseExtension : IExtension
             Use the user's mouse and keyboard. Give all steps that you are sure of in one call: every call takes many seconds, a step almost none. Each step has an action:
             open: starts the program, file or address in text and brings its window to the front. activate: brings the window with text in its title to the front. maximize: the same, and lets it fill the screen.
             click, double_click, right_click, middle_click, move: at x and y, or target. scroll: direction and amount, over x and y or target if given.
-            drag: from x and y or target to to_x and to_y or to_target. draw: holds the button along path, a list of points; with smooth, a few points make a soft curve. Put a whole drawing with all its strokes into one call.
+            drag: from the first point of path to the second, such as {"action": "drag", "path": [[200, 150], [340, 260]]}. Between things with a name: from target to to_target.
+            draw: holds the button along path, a list of points; with smooth, a few points make a soft curve. With fill and outline, a closed path becomes a colored area that covers what is below it. Put a whole drawing with all its strokes into one call.
             set: gives the slider or number field named target the number in value, at once and exactly. Do not click or drag a slider.
             type: text, into the focused field. key: a combination in text, such as "enter" or "ctrl+s". wait: seconds.
             x and y are positions as the tool "screen" gave them. target is the exact name of a control, which is found at once, or a description that is then looked for on the screen, which takes longer.
@@ -320,22 +322,29 @@ public sealed class ComputerUseExtension : IExtension
             ("steps", S.Array(S.Object(
                 ("action", S.Enum(null, "open", "activate", "maximize", "click", "double_click", "right_click", "middle_click", "move", "drag", "draw", "scroll", "set", "type", "key", "wait"), true),
                 ("x", S.Number(), false), ("y", S.Number(), false), ("target", S.String("Instead of x and y, for example \"the Save button in the dialog\""), false),
-                ("to_x", S.Number(), false), ("to_y", S.Number(), false), ("to_target", S.String(), false),
-                ("path", S.Array(S.Array(S.Number()), "For draw: points as [x, y]"), false),
+                ("to_target", S.String("For drag: where to drop it, when that has a name"), false),
+                ("path", S.Array(S.Array(S.Number()), "For draw and drag: points as [x, y]"), false),
                 ("smooth", S.Boolean("For draw: a soft curve through the points instead of straight lines, so few points are enough. The same point twice in a row is a corner"), false),
+                ("fill", S.String("For draw: name of the color button for the inside, such as \"Orange\". It is clicked, and the inside is colored with the pencil or brush in use"), false),
+                ("outline", S.String("For draw: name of the color button for the line, such as \"Black\". It is clicked before the line is drawn"), false),
                 ("text", S.String("Text to type, keys to press, or what to open or activate"), false), ("hold", S.String("Keys to hold during a click or drag, such as \"ctrl\""), false),
                 ("direction", S.Enum(null, "up", "down", "left", "right"), false), ("amount", S.Integer("Wheel steps, 3 by default"), false), ("value", S.Number("For set"), false),
                 ("seconds", S.Number("1 by default, 30 at most"), false)), "What to do, in this order"), true),
             ("look", S.String("Look at the window or screen after the last step and answer this question, for example \"Is the drawing complete?\""), false)),
-        // Some models leave out the list when there is only one step.
         PrepareArguments = arguments =>
         {
-            if (arguments["steps"] is JsonArray || arguments["action"] is null && arguments["steps"] is null) return arguments;
-            var look = arguments["look"]; arguments.Remove("look");
-            var step = arguments["steps"] is JsonObject inner ? inner.DeepClone() : arguments;
-            var whole = new JsonObject { ["steps"] = new JsonArray(step) };
-            if (look is not null) whole["look"] = look;
-            return whole;
+            // Some models leave out the list when there is only one step.
+            if (arguments["steps"] is not JsonArray && (arguments["action"] is not null || arguments["steps"] is not null))
+            {
+                var look = arguments["look"]; arguments.Remove("look");
+                var step = arguments["steps"] is JsonObject inner ? inner.DeepClone() : arguments;
+                arguments = new JsonObject { ["steps"] = new JsonArray(step) };
+                if (look is not null) arguments["look"] = look;
+            }
+            foreach (var step in (arguments["steps"] as JsonArray ?? []).OfType<JsonObject>().Where(s => s["action"].Str() is "drag" or "draw"))
+                try { if (Points(step) is { Count: > 0 } points) step["path"] = new JsonArray([.. points.Select(p => (JsonNode)new JsonArray(p.X, p.Y))]); }
+                catch (ArgumentException) { } // The model hears of it before the first step.
+            return arguments;
         },
         Execute = ControlAsync,
     };
@@ -348,6 +357,11 @@ public sealed class ComputerUseExtension : IExtension
         var machine = Machine;
         var usage = new Usage();
         var done = new List<string>();
+        // Half a drawing or form is worse than none, so what is clearly wrong is found before the first step.
+        for (var i = 0; i < steps.Count; i++)
+            if (steps[i]["action"].Str() is "drag" or "draw")
+                try { Points(steps[i]); }
+                catch (ArgumentException e) { throw new ArgumentException($"Nothing was done. Step {i + 1} of {steps.Count} is wrong: {e.Message}"); }
         var before = machine.Desktop.ActiveWindow;
         var controlsBefore = await machine.ControlsAsync(ct);
         _drawn.Clear();
@@ -382,6 +396,42 @@ public sealed class ComputerUseExtension : IExtension
         var now = await machine.ControlsAsync(ct);
         var controls = window != before ? Describe(now, machine, machine.Display.Bounds) : DescribeChanges(controlsBefore, now, machine);
         return new() { Content = [new TextContent((window is null ? text : $"{text} Active window: {window}.") + controls)], Usage = usage.TotalTokens > 0 ? usage : null };
+    }
+
+    /// <summary>
+    /// The path of a drag or a drawing. Small models vary the form, so every one with a clear meaning counts. Empty when a drag has targets instead.
+    /// </summary>
+    /// <exception cref="ArgumentException">There is no usable path. The message shows the model a correct step.</exception>
+    static List<(double X, double Y)> Points(JsonObject step)
+    {
+        var action = step["action"].Str();
+        var path = step["path"] ?? step["points"];
+        if (path.Str() is { } text) try { path = JsonNode.Parse(text); } catch (System.Text.Json.JsonException) { path = null; }
+        List<(double X, double Y)>? points = null;
+        if (path is JsonArray list)
+        {
+            var parts = list.Select(Point).ToList();
+            if (parts.All(p => p is not null)) points = [.. parts.Select(p => p!.Value)];
+            else if (list.Count % 2 == 0 && list.All(n => Number(n) is not null)) points = [.. list.Chunk(2).Select(p => (Number(p[0])!.Value, Number(p[1])!.Value))];
+        }
+        else if (action == "drag")
+        {
+            if (step["target"] is not null && step["to_target"] is not null) return [];
+            var from = Number(step["x"]) is { } x && Number(step["y"]) is { } y ? (x, y) : Point(step["from"]) ?? Point(step["start"]);
+            var to = Number(step["to_x"]) is { } toX && Number(step["to_y"]) is { } toY ? (toX, toY) : Point(step["to"]) ?? Point(step["end"]);
+            if (from is { } a && to is { } b) points = [a, b];
+            else if ((from is not null || step["target"] is not null) && (to is not null || step["to_target"] is not null)) return [];
+        }
+        if (points is { Count: > 0 } && (action == "draw" || points.Count > 1)) return points;
+        var got = step.ToJsonString();
+        throw new ArgumentException($"{action} needs a path. Correct is, for example: "
+            + (action == "drag" ? """{"action": "drag", "path": [[200, 150], [340, 260]]}, from the first point to the second.""" : """{"action": "draw", "path": [[200, 150], [260, 180], [340, 260]]}.""")
+            + $" This step was: {(got.Length > 300 ? got[..300] + "…" : got)}");
+
+        static double? Number(JsonNode? node) => node.Num() ?? (double.TryParse(node.Str(), CultureInfo.InvariantCulture, out var number) ? number : null);
+        static (double X, double Y)? Point(JsonNode? node) =>
+            node is JsonArray { Count: 2 } xy && Number(xy[0]) is { } x && Number(xy[1]) is { } y ? (x, y)
+            : node is JsonObject o && Number(o["x"]) is { } ox && Number(o["y"]) is { } oy ? (ox, oy) : null;
     }
 
     /// <summary>Where the steps of the current call have drawn or dragged, in pixels of the desktop.</summary>
@@ -470,8 +520,10 @@ public sealed class ComputerUseExtension : IExtension
         async Task<string> Move() { var at = await Position(""); Show((at.X, at.Y)); await machine.MoveAsync(at.X, at.Y, ct); return $"Moved the mouse to {at.Text}."; }
         async Task<string> Drag()
         {
-            var from = await Position("");
-            var to = await Position("to_");
+            var points = Points(arguments);
+            (int X, int Y, string Text) At((double X, double Y) p) { var (px, py) = machine.ToDesktop(p.X, p.Y); return (px, py, FormattableString.Invariant($"{p.X}, {p.Y}")); }
+            var from = points.Count > 0 ? At(points[0]) : await Position("");
+            var to = points.Count > 0 ? At(points[^1]) : await Position("to_");
             Show((from.X, from.Y));
             _drawn.AddRange([(from.X, from.Y), (to.X, to.Y)]);
             await machine.DragAsync([(from.X, from.Y), (to.X, to.Y)], Held(), careful: true, ct);
@@ -479,14 +531,28 @@ public sealed class ComputerUseExtension : IExtension
         }
         async Task<string> Draw()
         {
-            var points = (arguments["path"] as JsonArray ?? []).Select(p => p is JsonArray { Count: 2 } xy && xy[0].Num() is { } x && xy[1].Num() is { } y ? machine.ToDesktop(x, y) : throw new ArgumentException("path is a list of points, each [x, y].")).ToList();
-            if (points.Count == 0) throw new ArgumentException("draw needs a path.");
+            var points = Points(arguments).Select(p => machine.ToDesktop(p.X, p.Y)).ToList();
+            var (fill, outline) = (arguments["fill"].Str()?.Trim(), arguments["outline"].Str()?.Trim());
+            if (fill is { Length: > 0 } && points.Count > 2 && points[0] != points[^1]) points.Add(points[0]);
             Show(points[0]);
             var smooth = arguments["smooth"].Bool() == true;
             var line = smooth ? Computer.Curve(points) : points;
             _drawn.AddRange(line);
-            await machine.DragAsync(line, Held(), careful: false, ct);
-            return $"Drew a {(smooth ? "curve" : "line")} of {points.Count} points.";
+            if (fill is { Length: > 0 })
+            {
+                await Choose(fill);
+                await machine.ColorAsync(line, Held(), ct);
+            }
+            if (outline is { Length: > 0 }) await Choose(outline);
+            if (fill is not { Length: > 0 } || outline is { Length: > 0 }) await machine.DragAsync(line, Held(), careful: false, ct);
+            return fill is { Length: > 0 } ? $"Drew an area of {points.Count} points in \"{fill}\"." : $"Drew a {(smooth ? "curve" : "line")} of {points.Count} points.";
+
+            async Task Choose(string color)
+            {
+                var at = await Find(color);
+                await machine.ClickAsync(at.X, at.Y, MouseButton.Left, 1, [], ct);
+                await Task.Delay(20, ct);
+            }
         }
         async Task<string> Scroll()
         {
@@ -517,7 +583,12 @@ public sealed class ComputerUseExtension : IExtension
         async Task<(int X, int Y, string Text)> Position(string prefix)
         {
             if (arguments[prefix + "x"].Num() is { } x && arguments[prefix + "y"].Num() is { } y) { var (px, py) = machine.ToDesktop(x, y); return (px, py, FormattableString.Invariant($"{x}, {y}")); }
-            if (arguments[prefix + "target"].Str() is not { Length: > 0 } target) throw new ArgumentException($"{action} needs {prefix}x and {prefix}y, or {prefix}target.");
+            if (arguments[prefix + "target"].Str() is not { Length: > 0 } target) throw new ArgumentException($"{action} needs {(prefix.Length > 0 ? "to_target" : "x and y, or target")}.");
+            return await Find(target);
+        }
+
+        async Task<(int X, int Y, string Text)> Find(string target)
+        {
             var named = Named(await machine.ControlsAsync(ct));
             // A menu that the step before has opened may need a moment to appear. Waiting for it is much faster than the vision model.
             for (var i = 0; i < 4 && named is { Count: 0 }; i++) { await Task.Delay(200, ct); named = Named(await machine.ControlsAsync(ct)); }

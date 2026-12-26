@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.4
 
 - Computer use on Windows: after its steps the agent gets the controls that changed, such as the selected tool, and it can read the list of controls alone. Both take no vision model
 - Computer use on Windows: sliders and number fields are set to an exact value, and windows are maximized, in one step
@@ -8,7 +8,9 @@
 - Computer use: TauSharp tells you when a local vision model writes unusually slowly, which mostly means that it does not run entirely on the graphics card
 - Computer use: clicks take about half the time and strokes about a quarter
 - Computer use: the agent draws soft curves from a few points
-- The skill for Paint draws animals, people and plants freehand and fills them, and uses shapes only for things like a ball. It sets the brush size directly and checks a drawing once instead of after each part
+- Computer use: the agent colors a part of a drawing in one step, over whatever is below it, so outlines may cross
+- Computer use: drags have a simpler form. A wrong one is found before the first step, and the agent gets a correct example
+- The skill for Paint draws freehand, from back to front, so that small models can follow it too. It sets the brush size directly and checks a drawing once instead of after each part
 
 ## 0.1.3
 
