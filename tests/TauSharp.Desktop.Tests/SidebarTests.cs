@@ -80,7 +80,7 @@ public sealed class SidebarTests
         Assert.Equal(["Gamma", "Alpha", "Beta"], again.Projects.Select(r => r.Name));
 
         Assert.True(d.Main.HasOwnOrder(d.Main.Conversations.Rows[0]));
-        await d.Main.SortByLatestAsync(d.Main.Conversations.Rows[0]);
+        d.Main.SortByLatest(d.Main.Conversations.Rows[0]);
         Assert.Equal(["Four", "Three", "Two", "One"], Titles(d));
 
         // A click still opens.

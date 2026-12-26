@@ -158,9 +158,10 @@ public sealed partial class MainViewModel
     /// <summary>Whether the user has put the sessions of this row's list in an order of their own.</summary>
     public bool HasOwnOrder(SidebarRow row) => GroupOf(row) is { } g && State.SessionOrder.ContainsKey(g.Path);
 
-    public Task SortByLatestAsync(SidebarRow row)
+    public void SortByLatest(SidebarRow row)
     {
-        if (GroupOf(row) is { } g && State.SessionOrder.Remove(g.Path)) State.Save();
-        return LoadAsync();
+        if (GroupOf(row) is not { } g || !State.SessionOrder.Remove(g.Path)) return;
+        g.Show([.. g.All.OrderByDescending(r => r.Saved?.UpdatedAt ?? DateTimeOffset.MaxValue)], null);
+        State.Save();
     }
 }
