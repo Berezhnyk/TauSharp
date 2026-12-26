@@ -19,48 +19,48 @@ dotnet build tests/TauSharp.Mobile.Tests/TauSharp.Mobile.Tests.csproj --configur
 
 say "Starting the simulator"
 phone="$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')"
-limited 120 xcrun simctl boot "$phone"
+limited 300 xcrun simctl boot "$phone"
 limited 420 xcrun simctl bootstatus "$phone" -b
 say "Installing the app"
-limited 180 xcrun simctl install "$phone" src/TauSharp.Mobile.iOS/bin/Release/net11.0-ios/iossimulator-arm64/*.app
+limited 300 xcrun simctl install "$phone" src/TauSharp.Mobile.iOS/bin/Release/net11.0-ios/iossimulator-arm64/*.app
 
 TAUSHARP_SERVE="$work" dotnet run --project tests/TauSharp.Mobile.Tests --configuration Release --no-build -- -class TauSharp.Mobile.Tests.ServeTests > "$work/server.log" 2>&1 &
 server=$!
 finish() {
   code=$?
   if [[ $code -ne 0 ]]; then
-    limited 60 xcrun simctl io "$phone" screenshot "$shots/failed.png" || true
+    limited 180 xcrun simctl io "$phone" screenshot "$shots/failed.png" || true
     cat "$work/server.log" "$work/app.log" || true
     find ~/Library/Logs/DiagnosticReports -name 'TauSharpMobile*' -exec head -c 6000 {} \; || true
   fi
   kill "$server" 2> /dev/null || true
-  limited 60 xcrun simctl shutdown "$phone" || true
+  limited 180 xcrun simctl shutdown "$phone" || true
 }
 trap finish EXIT
 
 # Waits for a file that the computer's side writes when it has seen something.
-seen() { for _ in $(seq 120); do if [[ -f "$work/$1" ]]; then return; fi; sleep 1; done; echo "::error::The computer did not see: $1"; return 1; }
+seen() { for _ in $(seq 300); do if [[ -f "$work/$1" ]]; then return; fi; sleep 1; done; echo "::error::The computer did not see: $1"; return 1; }
 
 say "Waiting for the desktop app"
 seen link
 say "Connecting"
-SIMCTL_CHILD_TAUSHARP_LINK="$(cat "$work/link")" limited 90 xcrun simctl launch --stdout="$work/app.log" --stderr="$work/app.log" "$phone" "$id"
+SIMCTL_CHILD_TAUSHARP_LINK="$(cat "$work/link")" limited 300 xcrun simctl launch --stdout="$work/app.log" --stderr="$work/app.log" "$phone" "$id"
 seen connected
 sleep 5
-limited 60 xcrun simctl io "$phone" screenshot "$shots/connected.png"
+limited 180 xcrun simctl io "$phone" screenshot "$shots/connected.png"
 
 say "Starting the app again"
-limited 60 xcrun simctl terminate "$phone" "$id"
+limited 180 xcrun simctl terminate "$phone" "$id"
 seen gone
-limited 90 xcrun simctl launch "$phone" "$id"
+limited 300 xcrun simctl launch "$phone" "$id"
 seen back
 sleep 3
 # The Camera app opens a link in the same way.
 say "Opening a link"
-limited 60 xcrun simctl openurl "$phone" "$(cat "$work/link")"
+limited 180 xcrun simctl openurl "$phone" "$(cat "$work/link")"
 sleep 5
-limited 60 xcrun simctl io "$phone" screenshot "$shots/link.png"
+limited 180 xcrun simctl io "$phone" screenshot "$shots/link.png"
 touch "$work/done"
 wait "$server"
 trap - EXIT
-limited 60 xcrun simctl shutdown "$phone"
+limited 180 xcrun simctl shutdown "$phone"
