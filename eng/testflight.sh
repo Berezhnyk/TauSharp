@@ -16,6 +16,10 @@ unzip -q "$1"/*-iphone.ipa -d "$work/ipa"
 mv "$work/ipa/Payload" "$archive/Products/Applications"
 app="$(basename "$archive"/Products/Applications/*.app)"
 value() { /usr/libexec/PlistBuddy -c "Print :$1" "$archive/Products/Applications/$app/Info.plist"; }
+# The libraries of .NET come signed with their file names. Xcode keeps those names, and Apple wants the bundle identifiers.
+for library in "$archive/Products/Applications/$app"/Frameworks/*.framework; do
+  codesign --force --sign - --identifier "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$library/Info.plist")" "$library"
+done
 cat > "$archive/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
