@@ -2,13 +2,15 @@
 name: ms-paint
 description: Draw or edit a picture in Microsoft Paint with computer use. Read this before the first click in Paint.
 ---
-Written for the Paint of Windows 11. Button names below are the English ones. Paint shows them in the user's language, so use the names from the list of controls.
+Written for the Paint of Windows 11. All names below, also "Size" and the colors, are the English ones. Paint shows them in the user's language, and a step with an English name fails there. So take every name for your steps from the list of controls.
+
+If the user describes another way to draw, such as outlines first and then "Fill", keep their picture but draw it as described here, unless they insist: outlines that cross leave white gaps.
 
 ## Start
 
 1. In one call: `open` with `mspaint`, then `maximize`. Never use `win+up`: it moves a window that is maximized already to the upper half of the screen. Then call `screen` with `controls_only`. Click "Fit to window" at the bottom right if the canvas is small, and read the controls again.
 2. The list of controls has the canvas as an `area` with its exact edges, such as `area "Using Brush tool on Canvas" (from 196, 139 to 1082, 637)`. Do not test where it is. Stay inside of the edges. The name also tells which tool is in use.
-3. "Color 1" is active in a new picture, and the colors that you click go there. Never click "Color 2".
+3. "Color 1" is active in a new picture, and the colors that you click go there. Never click "Color 2", and never "Edit colors": use one of the 20 colors that are there.
 4. If the canvas already has a picture that the user did not ask you to change, ask first.
 
 If the window is narrow, tools and shapes are hidden behind buttons such as "Tools" and "Shapes". Maximize it instead of opening them.
@@ -23,7 +25,8 @@ The step clicks the color "Orange", colors the inside, clicks "Black" and draws 
 
 - An area covers everything below it. So let parts overlap: the head lies over the top of the body, the body over the end of the tail. Never leave a gap between parts that belong together, and never work out where lines meet.
 - `smooth` makes a soft curve through the points, so 8 to 14 points are enough for a head or a body: one where the direction changes. Give a point twice in a row for a corner, such as the tip of an ear.
-- Use "fill" without "outline" for parts without a line, such as grass, stripes or a cheek.
+- Use "fill" without "outline" for parts without a line, such as grass or a cheek.
+- Thin things such as stripes, whiskers or blades of grass are a `draw` without "fill": one line each, with their color as "outline". An area is never thinner than the pen, so narrow ones run together.
 - "fill" and "outline" are names of color buttons from the list of controls.
 - Do not use the tool "Fill" for parts, only for the sky in step 1 below. It stops at every line, and runs out through every gap.
 - An animal put together from ovals and triangles looks clumsy. Draw a body with its hips and feet as one part, and the ears of a cat as corners of its head.
@@ -33,13 +36,13 @@ The step clicks the color "Orange", colors the inside, clicks "Black" and draws 
 Plan the whole picture first and use most of the canvas: for each part one line with its name, its color and its box (left, top, right, bottom), and check that the boxes of parts that belong together overlap. Then work out the points inside of each box, and give all steps in one or two calls. 40 steps in a call are fine and take less than a minute.
 
 1. **Sky**: click "Fill", the color, and a point on the empty canvas. All of it becomes sky.
-2. Click "Pencil" and `set` "Size" to 3.
-3. **Ground**: a `draw` with "fill" and without `smooth`, over the full width of the canvas: `[[left,horizon],[right,horizon],[right,bottom],[left,bottom]]`, 1 inside of the edges.
+2. Click "Pencil" and `set` "Size" to 8, so that the ground reaches the edges.
+3. **Ground**: a `draw` with "fill" and without `smooth`, over the full width of the canvas: `[[left,horizon],[right,horizon],[right,bottom],[left,bottom]]`, 1 inside of the edges. Then `set` "Size" to 3.
 4. **Sun, clouds** and other things far away.
 5. **Each animal or person, from back to front**: tail, body, belly, legs in front, head, then ears that hang down.
 6. **Things in front**, such as the ball, last, so that they cover the paws that touch them.
 7. **Faces**: snout, nose, mouth. Mouth and whiskers are a `draw` without "fill", with "outline" "Black".
-8. **Eyes**: click "Brushes" and "Black", `set` "Size" to 13, a `draw` with a single point for each eye. Then "White", "Size" 4, and a point a little above and to the right in each.
+8. **Eyes**: click "Brushes", `set` "Size" to 13, and for each eye a `draw` with a single point and "outline" "Black". A face from the front or half turned has two eyes, only one from the side has one. Then "Size" 4, and in each eye a point with "outline" "White", a little above and to the right of its middle.
 
 Example: all steps for sky, grass and a sitting cat with a raised paw, on a canvas from 256, 172 to 1024, 604. In this order: tail, body, belly, head, inner ears, nose, mouth, whiskers, eyes.
 
@@ -48,8 +51,9 @@ Example: all steps for sky, grass and a sitting cat with a raised paw, on a canv
 {"action": "click", "target": "Light turquoise"},
 {"action": "click", "x": 640, "y": 300},
 {"action": "click", "target": "Pencil"},
-{"action": "set", "target": "Size", "value": 3},
+{"action": "set", "target": "Size", "value": 8},
 {"action": "draw", "fill": "Lime", "path": [[257,440],[1023,440],[1023,603],[257,603]]},
+{"action": "set", "target": "Size", "value": 3},
 {"action": "draw", "smooth": true, "fill": "Orange", "outline": "Black", "path": [[370,500],[325,512],[308,490],[314,455],[306,418],[290,421],[294,455],[284,492],[300,530],[370,538]]},
 {"action": "draw", "smooth": true, "fill": "Orange", "outline": "Black", "path": [[400,330],[364,405],[350,480],[350,540],[376,558],[440,560],[508,556],[516,538],[502,500],[512,455],[560,480],[592,484],[606,466],[588,448],[545,428],[500,385],[465,330]]},
 {"action": "draw", "smooth": true, "fill": "White", "outline": "Black", "path": [[400,400],[432,392],[462,402],[470,440],[462,500],[430,512],[402,500],[392,445]]},
@@ -61,10 +65,9 @@ Example: all steps for sky, grass and a sitting cat with a raised paw, on a canv
 {"action": "draw", "outline": "Black", "path": [[398,328],[350,320]]},
 {"action": "draw", "outline": "Black", "path": [[464,328],[512,320]]},
 {"action": "click", "target": "Brushes"},
-{"action": "click", "target": "Black"},
 {"action": "set", "target": "Size", "value": 13},
-{"action": "draw", "path": [[411,302]]},
-{"action": "draw", "path": [[451,302]]}
+{"action": "draw", "outline": "Black", "path": [[411,302]]},
+{"action": "draw", "outline": "Black", "path": [[451,302]]}
 ```
 
 The cat goes from 284, 232 to 606, 560. For your picture, move all its points by the same amount, scale them, and change the form and the colors. For an animal that looks to the other side, mirror x.

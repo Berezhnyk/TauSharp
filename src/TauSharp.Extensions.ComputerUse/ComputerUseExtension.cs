@@ -308,7 +308,7 @@ public sealed class ComputerUseExtension : IExtension
             draw: holds the button along path, a list of points; with smooth, a few points make a soft curve. With fill and outline, a closed path becomes a colored area that covers what is below it. Put a whole drawing with all its strokes into one call.
             set: gives the slider or number field named target the number in value, at once and exactly. Do not click or drag a slider.
             type: text, into the focused field. key: a combination in text, such as "enter" or "ctrl+s". wait: seconds.
-            x and y are positions as the tool "screen" gave them. target is the exact name of a control, which is found at once, or a description that is then looked for on the screen, which takes longer.
+            x and y are positions as the tool "screen" gave them. target is the exact name of a control, in the language of the program, which is found at once, or a description that is then looked for on the screen, which takes longer.
             The answer lists the controls that changed, such as the tool that is on or the value of a slider, so do not look for these. With look, you see the result in the same answer, without another call, but that takes many seconds.
             """,
         PromptSnippet = "Use the user's mouse and keyboard",
@@ -549,7 +549,7 @@ public sealed class ComputerUseExtension : IExtension
 
             async Task Choose(string color)
             {
-                var at = await Find(color);
+                var at = await Find(color, first: true); // A palette can have a color twice, for example after the user has added one.
                 await machine.ClickAsync(at.X, at.Y, MouseButton.Left, 1, [], ct);
                 await Task.Delay(20, ct);
             }
@@ -587,14 +587,14 @@ public sealed class ComputerUseExtension : IExtension
             return await Find(target);
         }
 
-        async Task<(int X, int Y, string Text)> Find(string target)
+        async Task<(int X, int Y, string Text)> Find(string target, bool first = false)
         {
             var named = Named(await machine.ControlsAsync(ct));
             // A menu that the step before has opened may need a moment to appear. Waiting for it is much faster than the vision model.
             for (var i = 0; i < 4 && named is { Count: 0 }; i++) { await Task.Delay(200, ct); named = Named(await machine.ControlsAsync(ct)); }
             List<Area>? Named(IReadOnlyList<ControlInfo> controls) => controls.Count == 0 ? null : controls.Where(c => c.Kind != "text" && c.Name.Equals(target.Trim(), StringComparison.OrdinalIgnoreCase))
                 .GroupBy(c => c.Kind == ControlInfo.Area).OrderBy(g => g.Key).FirstOrDefault()?.Select(c => c.Bounds).Distinct().ToList() ?? []; // A button or link rather than the picture with the same name
-            if (named is [var only])
+            if (named is [var only, ..] && (first || named.Count == 1))
             {
                 var (cx, cy) = (only.X + only.Width / 2, only.Y + only.Height / 2);
                 return (cx, cy, $"\"{target.Trim()}\"");

@@ -531,7 +531,7 @@ public class ExtensionTests
     public async Task A_colored_area_takes_one_step()
     {
         var desktop = new FakeDesktop();
-        desktop.Controls.AddRange([new("button", "Orange", new(10, 10, 20, 20)), new("button", "Black", new(50, 10, 20, 20))]);
+        desktop.Controls.AddRange([new("button", "Orange", new(10, 10, 20, 20)), new("button", "Black", new(50, 10, 20, 20)), new("button", "Black", new(90, 10, 20, 20))]); // One that the user has added
         await using var h = await Start(desktop, new() { Mode = ComputerUseMode.Control, VisionModel = LocalModel });
         h.Model.Call("computer", (JsonObject)JsonNode.Parse("""{"steps":[{"action":"draw","fill":"Orange","outline":"Black","path":[[100,100],[200,100],[200,150],[100,150]]}]}""")!).Reply("ok");
         await h.AskAsync("go");

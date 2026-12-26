@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Computer use on Windows: Paint no longer hangs when its dialog "Edit colors" is open
+- The skill for Paint works with the names of the user's language, colors the ground up to the edges and draws stripes as lines, so that they do not run together
+
 ## 0.1.4
 
 - Computer use on Windows: after its steps the agent gets the controls that changed, such as the selected tool, and it can read the list of controls alone. Both take no vision model
