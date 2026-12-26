@@ -152,11 +152,14 @@ public sealed partial class MainWindow : Window
         if (main.IsPalette) return;
         if (e.Key == Key.Escape && (e.Source as Visual)?.FindAncestorOfType<SidebarView>(true)?.TakesEscape(e.Source) == true) return;
         var ctrl = e.KeyModifiers == (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control);
+        // In the sidebar, it is about the row that has the keyboard.
+        if (ctrl && e.Key == Key.E && e.Source is StyledElement { DataContext: SessionRow }) return;
         var handled = true;
         if (ctrl && e.Key == Key.K) main.OpenPalette();
         else if (ctrl && e.Key == Key.N) main.NewCommand.Execute(null);
         else if (e.KeyModifiers == ((OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control) | KeyModifiers.Shift) && e.Key == Key.N) main.NewConversationCommand.Execute(null);
         else if (ctrl && e.Key == Key.O) main.PickFolderCommand.Execute(null);
+        else if (ctrl && e.Key == Key.E && main.HasSession) main.CompleteSessionCommand.Execute(null);
         else if (ctrl && e.Key == Key.B) main.ToggleSidebarCommand.Execute(null);
         else if (ctrl && e.Key == Key.J) main.TogglePanelCommand.Execute(null);
         else if (ctrl && e.Key == Key.OemComma) main.ShowSettingsCommand.Execute(null);

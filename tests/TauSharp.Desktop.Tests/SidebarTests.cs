@@ -167,8 +167,8 @@ public sealed class SidebarTests
         IEnumerable<MenuItem> Items() => d.Window.GetVisualDescendants().OfType<MenuItem>();
         await d.Until(() => Items().Any(), "the menu");
         await d.ShotAsync("sidebar-menu");
-        Assert.Equal(["Rename", "Move up", "Move down", "Close", "Export…", "Delete"], Items().Select(i => (string)i.Header!));
-        var rename = Items().First();
+        Assert.Equal(["Complete", "Rename", "Move up", "Move down", "Close", "Export…", "Delete"], Items().Select(i => (string)i.Header!));
+        var rename = Items().Single(i => (string)i.Header! == "Rename");
         rename.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
         await d.Until(() => d.Window.FocusManager?.GetFocusedElement() is TextBox { DataContext: SessionRow r } && r == one, "the name to be edited");
     });

@@ -43,6 +43,7 @@ public sealed partial class SidebarView : UserControl
             item.Click += (_, _) => run();
             menu.Items.Add(item);
         }
+        if (row is SessionRow s) Add(s.IsArchived ? "Move back" : "Complete", CompleteKey, true, () => Main.CompleteCommand.Execute(s));
         Add("Rename", new(Key.F2), true, () => Main.RenameCommand.Execute(row));
         Add("Move up", new(Key.Up, KeyModifiers.Alt), Main.CanMove(row, -1), () => Main.Move(row, -1));
         Add("Move down", new(Key.Down, KeyModifiers.Alt), Main.CanMove(row, 1), () => Main.Move(row, 1));
@@ -56,12 +57,25 @@ public sealed partial class SidebarView : UserControl
         menu.ShowAt(anchor, atPointer);
     }
 
+    private static readonly KeyGesture CompleteKey = new(Key.E, OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control);
+
+    /// <summary>The next row takes the keyboard, so that several can be completed in a row.</summary>
+    private async Task CompleteAsync(SessionRow row)
+    {
+        var (next, wasArchived) = (Main.Beside(row), row.IsArchived);
+        await Main.CompleteCommand.ExecuteAsync(row);
+        if (row.IsArchived == wasArchived && Main.AllRows.Contains(row)) return; // The user kept it.
+        if (next is not null) FocusRow(next);
+        else if (Main.Archived.Count > 0) ArchiveToggle.Focus(NavigationMethod.Directional);
+    }
+
     private void OnRowKey(object? sender, KeyEventArgs e)
     {
         var row = Row(sender);
         // The key above Return on a Mac is Back.
         var delete = e.Key == Key.Delete || OperatingSystem.IsMacOS() && e.Key == Key.Back;
         if (e.KeyModifiers == KeyModifiers.None && e.Key == Key.F2) Main.RenameCommand.Execute(row);
+        else if (CompleteKey.Matches(e) && row is SessionRow session) _ = CompleteAsync(session);
         else if (e.KeyModifiers == KeyModifiers.None && delete) Main.DeleteCommand.Execute(row);
         else if (e.KeyModifiers == KeyModifiers.Alt && e.Key is Key.Up or Key.Down)
         {
@@ -116,7 +130,7 @@ public sealed partial class SidebarView : UserControl
         if (e.Pointer.Type == PointerType.Touch || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || e.Source is not Visual at) return;
         var path = at.GetSelfAndVisualAncestors().TakeWhile(v => v != this).ToList();
         if (path.OfType<Panel>().FirstOrDefault(p => p.Classes.Contains("entry")) is not { DataContext: SidebarRow { IsRenaming: false } row } entry) return;
-        if (path.OfType<Button>().Any(b => b.Classes.Contains("more")) || !Main.CanMove(row)) return;
+        if (path.OfType<Button>().Any(b => !b.Classes.Contains("row")) || !Main.CanMove(row)) return;
         _pressed = (entry, row, e.GetPosition(this));
     }
 

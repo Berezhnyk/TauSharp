@@ -63,6 +63,7 @@
   <StreamGeometry x:Key="i-wrench">M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z</StreamGeometry>
   <StreamGeometry x:Key="i-star">M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z</StreamGeometry>
   <StreamGeometry x:Key="i-archive">M3 3H21A1 1 0 0 1 22 4V7A1 1 0 0 1 21 8H3A1 1 0 0 1 2 7V4A1 1 0 0 1 3 3Z M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8 M10 12h4</StreamGeometry>
+  <StreamGeometry x:Key="i-archive-restore">M3 3H21A1 1 0 0 1 22 4V7A1 1 0 0 1 21 8H3A1 1 0 0 1 2 7V4A1 1 0 0 1 3 3Z M4 8v11a2 2 0 0 0 2 2h2 M20 8v11a2 2 0 0 1-2 2h-2 M9 15l3-3 3 3 M12 12v9</StreamGeometry>
   <StreamGeometry x:Key="i-scissors">M3 6A3 3 0 1 0 9 6A3 3 0 1 0 3 6Z M8.12 8.12 12 12 M20 4 8.12 15.88 M3 18A3 3 0 1 0 9 18A3 3 0 1 0 3 18Z M14.8 14.8 20 20</StreamGeometry>
   <StreamGeometry x:Key="i-download">M12 15V3 M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5</StreamGeometry>
   <StreamGeometry x:Key="i-calendar-clock">M16 2v3 M17 15.5v1.7l1 .625 M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935 M3 9h9.873 M8 2v3 M12 17A5 5 0 1 0 22 17A5 5 0 1 0 12 17Z</StreamGeometry>

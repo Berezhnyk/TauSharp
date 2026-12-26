@@ -82,6 +82,8 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
     /// <summary>A message for it is on its way, so another new session must not use this one.</summary>
     internal bool IsTaken { get; set; }
 
+    /// <summary>The user completed it. The next message brings it back.</summary>
+    [ObservableProperty] public partial bool IsArchived { get; set; }
     [ObservableProperty] public partial string Title { get; set; }
     public ObservableCollection<TranscriptItem> Items { get; } = [];
     public ObservableCollection<ChangedFile> Changes { get; } = [];
@@ -424,7 +426,9 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
         {
             var space = text.IndexOf(' ');
             var (name, rest) = space < 0 ? (text[1..], "") : (text[1..space], text[(space + 1)..].Trim());
-            if (AppCommand?.Invoke(this, name, rest) == true) { Draft = ""; return; }
+            // The command must not take itself for a message that is not sent yet.
+            Draft = "";
+            if (AppCommand?.Invoke(this, name, rest) == true) return;
         }
         else if (!HasModel && !text.StartsWith('!')) { AppCommand?.Invoke(this, "login", ""); return; }
         Draft = "";
