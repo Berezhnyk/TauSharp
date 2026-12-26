@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.5
 
+- Desktop app: **Settings > MCP servers**, or `/mcp`, adds, changes and removes MCP servers: programs, web addresses, and configuration pasted from a server's instructions. It shows which servers work and why others don't, signs you in, and turns servers and single tools on and off, for all folders or one
 - Desktop app: export a whole conversation with the button above it, `/export` or the sidebar menu, as a web page, Markdown or session file. A dialog asks where to save. Before, `/export` wrote a web page into the project folder without asking
 - `/export talk.md` and `tausharp --export session.jsonl talk.md` write Markdown
 - Desktop app: all drop-downs and menus look the same. A fill shows where you are, and a check mark shows the current choice

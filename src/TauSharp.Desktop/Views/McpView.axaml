@@ -1,0 +1,160 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:TauSharp.Desktop.ViewModels" xmlns:c="using:TauSharp.Desktop.Controls"
+             x:Class="TauSharp.Desktop.Views.McpView" x:DataType="vm:McpViewModel">
+  <Panel>
+    <!-- List -->
+    <StackPanel Spacing="6" IsVisible="{Binding Form, Converter={x:Static ObjectConverters.IsNull}}">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" x:Name="AddServer" Classes="primary" Command="{Binding AddCommand}" VerticalAlignment="Top"><StackPanel Orientation="Horizontal" Spacing="8"><c:Icon NameKey="plus" /><TextBlock Text="Add server" VerticalAlignment="Center" /></StackPanel></Button>
+        <TextBlock Classes="heading" Text="MCP servers" />
+      </DockPanel>
+      <TextBlock Classes="soft" TextWrapping="Wrap" LineHeight="20" Margin="0,0,0,10" Text="They give the agent more tools, for example for your issue tracker, a database or a browser. The terminal version uses the same ones." />
+      <Border Classes="settingRow"><DockPanel>
+        <ToggleSwitch DockPanel.Dock="Right" x:Name="UseMcp" IsChecked="{Binding IsOn}" OnContent="" OffContent="" AutomationProperties.Name="Use MCP servers" />
+        <StackPanel VerticalAlignment="Center" Margin="0,0,16,0"><TextBlock Text="Use MCP servers" FontWeight="Medium" /><TextBlock Classes="small muted" TextWrapping="Wrap" Text="Servers are programs or services of others. Add only those that you trust." /></StackPanel>
+      </DockPanel></Border>
+      <Panel Margin="0,10,0,0">
+      <Button x:Name="CheckAll" HorizontalAlignment="Right" VerticalAlignment="Top" Command="{Binding CheckAllCommand}" Content="Check again" ToolTip.Tip="Read the files again and try every server" />
+      <ItemsControl ItemsSource="{Binding Groups}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="24" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:McpGroup">
+            <StackPanel>
+              <TextBlock Classes="small muted strong" Text="{Binding Title}" ToolTip.Tip="{Binding Path}" HorizontalAlignment="Left" Margin="0,12,0,4" />
+              <ItemsControl ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:McpServerRow">
+                    <Border Classes="settingRow" Padding="0,6"><StackPanel>
+                      <DockPanel>
+                        <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding IsEnabled}" OnContent="" OffContent="" AutomationProperties.Name="{Binding Name}" />
+                        <Button DockPanel.Dock="Right" Classes="outline" Command="{Binding SignInCommand}" Content="Sign in" IsVisible="{Binding CanSignIn}" Margin="8,0" />
+                        <Button DockPanel.Dock="Right" Command="{Binding CancelCommand}" Content="Cancel" IsVisible="{Binding IsSigningIn}" Margin="8,0" />
+                        <Button Classes="row" MinHeight="44" Padding="8,2" Margin="0,0,8,0" Command="{Binding ToggleCommand}" AutomationProperties.Name="{Binding Name, StringFormat='Details of {0}'}" AutomationProperties.HelpText="{Binding Status}">
+                          <DockPanel>
+                            <Panel DockPanel.Dock="Left" Margin="0,0,10,0"><c:Icon Classes="muted" NameKey="chevron-right" Size="14" IsVisible="{Binding !IsOpen}" /><c:Icon Classes="muted" NameKey="chevron-down" Size="14" IsVisible="{Binding IsOpen}" /></Panel>
+                            <StackPanel VerticalAlignment="Center">
+                              <TextBlock Text="{Binding Name}" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+                              <TextBlock Classes="small muted" Classes.remove="{Binding IsFailed}" Text="{Binding Status}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                          </DockPanel>
+                        </Button>
+                      </DockPanel>
+                      <!-- Details -->
+                      <StackPanel IsVisible="{Binding IsOpen}" Margin="32,6,0,10" Spacing="10">
+                        <TextBlock Classes="soft" Text="{Binding About}" TextWrapping="Wrap" IsVisible="{Binding About, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <Border Classes="codeBlock" Padding="14,10"><SelectableTextBlock Classes="mono" Text="{Binding Transport}" TextWrapping="Wrap" /></Border>
+                        <SelectableTextBlock Classes="remove" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <DockPanel>
+                          <ComboBox DockPanel.Dock="Right" ItemsSource="{x:Static vm:McpViewModel.ExposureChoices}" SelectedItem="{Binding Exposure}" AutomationProperties.Name="{Binding Name, StringFormat='When the agent uses the tools of {0}'}" />
+                          <StackPanel VerticalAlignment="Center" Margin="0,0,16,0"><TextBlock Text="The agent uses the tools" FontWeight="Medium" /><TextBlock Classes="small muted" Text="{Binding ExposureNote}" TextWrapping="Wrap" /></StackPanel>
+                        </DockPanel>
+                        <StackPanel IsVisible="{Binding HasTools}">
+                          <TextBlock Classes="small muted strong" Text="Tools" Margin="0,4,0,2" />
+                          <ItemsControl ItemsSource="{Binding Tools}">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="vm:McpToolRow">
+                                <DockPanel MinHeight="40">
+                                  <ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding IsOn}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="{Binding Name}" />
+                                  <StackPanel VerticalAlignment="Center" Margin="0,2,16,2" ToolTip.Tip="{Binding Description}"><TextBlock Classes="mono" Text="{Binding Name}" TextTrimming="CharacterEllipsis" /><TextBlock Classes="small muted" Text="{Binding Description}" TextTrimming="CharacterEllipsis" IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" /></StackPanel>
+                                </DockPanel>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="6" XYFocus.NavigationModes="Keyboard">
+                          <Button Classes="outline" Command="{Binding $parent[UserControl].((vm:McpViewModel)DataContext).EditCommand}" CommandParameter="{Binding}" Content="Edit" IsVisible="{Binding CanEdit}" />
+                          <Button Command="{Binding CheckNowCommand}" Content="Check again" IsEnabled="{Binding CanCheck}" />
+                          <Button Command="{Binding OpenSignInCommand}" Content="Open the page again" IsVisible="{Binding SignInUrl, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                          <Button Command="{Binding SignOutCommand}" Content="Sign out" IsVisible="{Binding CanSignOut}" />
+                          <Button Command="{Binding $parent[UserControl].((vm:McpViewModel)DataContext).RemoveCommand}" CommandParameter="{Binding}" Content="{Binding RemoveLabel}" />
+                        </StackPanel>
+                      </StackPanel>
+                    </StackPanel></Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="muted" Text="No servers yet." Margin="0,14" IsVisible="{Binding IsEmpty}" />
+              <TextBlock Classes="small muted" TextWrapping="Wrap" Margin="0,8,0,0" IsVisible="{Binding IsUntrusted}" Text="TauSharp does not trust this folder yet. It asks when you open a session there." />
+              <SelectableTextBlock Classes="remove" Text="{Binding Errors}" TextWrapping="Wrap" Margin="0,8,0,0" IsVisible="{Binding Errors, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      </Panel>
+    </StackPanel>
+
+    <!-- Add or edit -->
+    <ContentControl x:Name="FormArea" Content="{Binding Form}" IsVisible="{Binding Form, Converter={x:Static ObjectConverters.IsNotNull}}" HorizontalContentAlignment="Stretch">
+      <ContentControl.ContentTemplate>
+        <DataTemplate x:DataType="vm:McpForm">
+          <StackPanel Spacing="16">
+            <StackPanel.KeyBindings><KeyBinding Gesture="Ctrl+Enter" Command="{Binding SaveCommand}" /></StackPanel.KeyBindings>
+            <StackPanel.Styles>
+              <Style Selector="TextBlock.label"><Setter Property="FontWeight" Value="Medium" /><Setter Property="Margin" Value="0,0,0,6" /></Style>
+              <Style Selector="TextBlock.hint"><Setter Property="Margin" Value="0,5,0,0" /><Setter Property="TextWrapping" Value="Wrap" /></Style>
+            </StackPanel.Styles>
+            <TextBlock Classes="heading" Text="{Binding Title}" />
+            <StackPanel Orientation="Horizontal" Spacing="6" XYFocus.NavigationModes="Keyboard">
+              <Button Classes="segment" Classes.on="{Binding IsProgram}" Command="{Binding UseCommand}" CommandParameter="{x:Static vm:McpKind.Program}" Content="Program" ToolTip.Tip="Runs on this computer" />
+              <Button Classes="segment" Classes.on="{Binding IsWeb}" Command="{Binding UseCommand}" CommandParameter="{x:Static vm:McpKind.Web}" Content="Web address" ToolTip.Tip="Runs somewhere else" />
+              <Button Classes="segment" Classes.on="{Binding IsPaste}" Command="{Binding UseCommand}" CommandParameter="{x:Static vm:McpKind.Paste}" Content="Paste JSON" ToolTip.Tip="From the server's instructions" IsVisible="{Binding IsNew}" />
+            </StackPanel>
+
+            <StackPanel IsVisible="{Binding IsPaste}">
+              <TextBlock Classes="label" Text="Configuration" />
+              <TextBox x:Name="JsonBox" Classes="code" Text="{Binding Json}" AcceptsReturn="True" AcceptsTab="False" Height="200" AutomationProperties.Name="Configuration" PlaceholderText="{}{ &quot;mcpServers&quot;: { … } }" />
+              <TextBlock Classes="small muted hint" Text="Most servers show this in their instructions, for Claude Desktop, VS Code and others." />
+            </StackPanel>
+            <StackPanel>
+              <TextBlock Classes="label" Text="Name" />
+              <TextBox x:Name="NameBox" Text="{Binding Name}" AutomationProperties.Name="Name" Width="320" HorizontalAlignment="Left" />
+              <TextBlock Classes="small muted hint" Text="{Binding NameHint}" />
+            </StackPanel>
+            <StackPanel IsVisible="{Binding IsProgram}" Spacing="16">
+              <StackPanel>
+                <TextBlock Classes="label" Text="Command" />
+                <TextBox x:Name="CommandBox" Classes="code" Text="{Binding Command}" AutomationProperties.Name="Command" PlaceholderText="npx -y @modelcontextprotocol/server-filesystem ." />
+                <TextBlock Classes="small muted hint" Text="Put a part with spaces in quotes." />
+              </StackPanel>
+              <StackPanel>
+                <TextBlock Classes="label" Text="Environment variables" />
+                <TextBox x:Name="EnvBox" Classes="code" Text="{Binding Env}" AcceptsReturn="True" AcceptsTab="False" MinHeight="64" MaxHeight="160" AutomationProperties.Name="Environment variables" PlaceholderText="API_KEY=…" />
+                <TextBlock Classes="small muted hint" Text="Optional, one per line. ${NAME} takes the value of a variable of your system, so that a key is not in the file." />
+              </StackPanel>
+              <StackPanel>
+                <TextBlock Classes="label" Text="Start in" />
+                <TextBox Classes="code" Text="{Binding Directory}" AutomationProperties.Name="Start in" PlaceholderText="The folder of the session" />
+              </StackPanel>
+            </StackPanel>
+            <StackPanel IsVisible="{Binding IsWeb}" Spacing="16">
+              <StackPanel>
+                <TextBlock Classes="label" Text="Address" />
+                <TextBox x:Name="UrlBox" Classes="code" Text="{Binding Url}" AutomationProperties.Name="Address" PlaceholderText="https://example.com/mcp" />
+                <TextBlock Classes="small muted hint" Text="If the server wants you to sign in, a button for it appears in the list." />
+              </StackPanel>
+              <StackPanel>
+                <TextBlock Classes="label" Text="Headers" />
+                <TextBox x:Name="HeadersBox" Classes="code" Text="{Binding Headers}" AcceptsReturn="True" AcceptsTab="False" MinHeight="64" MaxHeight="160" AutomationProperties.Name="Headers" PlaceholderText="Authorization: Bearer …" />
+                <TextBlock Classes="small muted hint" Text="Optional, one per line. ${NAME} takes the value of a variable of your system, so that a key is not in the file." />
+              </StackPanel>
+            </StackPanel>
+            <StackPanel IsVisible="{Binding !IsPaste}">
+              <TextBlock Classes="label" Text="Description" />
+              <TextBox Text="{Binding Description}" AutomationProperties.Name="Description" PlaceholderText="Optional. Tells the agent what the server is for" />
+            </StackPanel>
+            <StackPanel IsVisible="{Binding IsNew}">
+              <TextBlock Classes="label" Text="Use it in" />
+              <ComboBox ItemsSource="{Binding Places}" SelectedItem="{Binding Place}" AutomationProperties.Name="Use it in" Width="320" />
+              <TextBlock Classes="small muted hint" Text="A server for one folder is saved in that folder, so others who use it get the server too." IsVisible="{Binding Place.Folder, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+            </StackPanel>
+            <SelectableTextBlock x:Name="FormError" Classes="remove" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <StackPanel Orientation="Horizontal" Spacing="8" XYFocus.NavigationModes="Keyboard">
+              <Button x:Name="SaveServer" Classes="primary" Command="{Binding SaveCommand}" Content="{Binding SaveLabel}" />
+              <Button Command="{Binding CancelCommand}" Content="Cancel" />
+            </StackPanel>
+          </StackPanel>
+        </DataTemplate>
+      </ContentControl.ContentTemplate>
+    </ContentControl>
+  </Panel>
+</UserControl>

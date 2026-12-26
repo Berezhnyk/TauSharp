@@ -113,6 +113,7 @@
   <Style Selector="TextBox /template/ Border#PART_BorderElement"><Setter Property="Background" Value="{Binding $parent[TextBox].Background}" /></Style>
   <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement"><Setter Property="Background" Value="{DynamicResource Raised}" /><Setter Property="BorderBrush" Value="{DynamicResource Ink2}" /></Style>
   <Style Selector="TextBox:focus /template/ Border#PART_BorderElement"><Setter Property="Background" Value="{DynamicResource Raised}" /><Setter Property="BorderBrush" Value="{DynamicResource Ink}" /><Setter Property="BorderThickness" Value="1" /></Style>
+  <Style Selector="TextBox.code"><Setter Property="FontFamily" Value="{DynamicResource Mono}" /><Setter Property="FontSize" Value="{DynamicResource TextCode}" /></Style>
   <Style Selector="TextBox.bare"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /></Style>
   <Style Selector="TextBox.bare:pointerover /template/ Border#PART_BorderElement, TextBox.bare:focus /template/ Border#PART_BorderElement"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /></Style>
   <Style Selector="ComboBox"><Setter Property="Width" Value="240" /><Setter Property="MinHeight" Value="34" /><Setter Property="Background" Value="{DynamicResource Raised}" /><Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" /><Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" /></Style>

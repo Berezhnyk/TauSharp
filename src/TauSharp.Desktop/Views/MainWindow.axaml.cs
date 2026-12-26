@@ -169,6 +169,7 @@ public sealed partial class MainWindow : Window
         else if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.Tab) main.ShowNext(1);
         else if (e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift) && e.Key == Key.Tab) main.ShowNext(-1);
         else if (e.Key == Key.F11) ToggleFullScreen();
+        else if (e.Key == Key.Escape && main is { IsSettings: true, Settings: { IsMcp: true, Mcp.Form: { } form } }) form.CancelCommand.Execute(null);
         else if (e.Key == Key.Escape && main.IsSettings) main.CloseSettingsCommand.Execute(null);
         else if (e.Key == Key.Escape && main.Session is { IsRunning: true, NeedsYou: false, Completions.Count: 0 } running && !main.IsSettings) running.StopCommand.Execute(null);
         else handled = false;

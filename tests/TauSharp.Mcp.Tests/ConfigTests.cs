@@ -97,7 +97,16 @@ public sealed class ConfigTests : IDisposable
         McpConfigFile.Update(project, "a", new McpServerPatch(Enabled: true), asOverride: true);
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{ "mcpServers": { "a": { "enabled": true } } }"""), JsonNode.Parse(File.ReadAllText(project))));
 
+        McpConfigFile.Update(path, "a", new McpServerPatch(ToolExposure: [new("x", McpExposure.Hidden), new("y*", McpExposure.Direct)]));
+        Assert.Equal((McpExposure.Hidden, McpExposure.Direct), (workspace.Load(trusted: false).Servers[0].Config.ExposureOf("x"), workspace.Load(trusted: false).Servers[0].Config.ExposureOf("yes")));
+        McpConfigFile.Update(path, "a", new McpServerPatch(ToolExposure: []));
+        Assert.DoesNotContain("toolExposure", File.ReadAllText(path));
+
         Assert.False(McpConfigFile.Add(path, "b", McpServerConfig.Parse("b", JsonNode.Parse("""{ "url": "https://x.dev" }"""))));
+        McpConfigFile.Replace(path, "a", "c", McpServerConfig.Parse("c", JsonNode.Parse("""{ "command": "y" }""")));
+        Assert.Equal(["c", "b"], workspace.Load(trusted: false).Servers.Select(server => server.Name));
+        Assert.Throws<McpConfigException>(() => McpConfigFile.Replace(path, "c", "b", McpServerConfig.Parse("b", JsonNode.Parse("""{ "command": "y" }"""))));
+        Assert.Throws<McpConfigException>(() => McpConfigFile.Replace(path, "a", "d", McpServerConfig.Parse("d", JsonNode.Parse("""{ "command": "y" }"""))));
         Assert.True(McpConfigFile.Remove(path, "b"));
         Assert.False(McpConfigFile.Remove(path, "b"));
     }

@@ -8,8 +8,8 @@
     <!-- In the empty title bar, so that the page stays where it is when this comes and goes. -->
     <Grid ColumnDefinitions="200,*" MaxWidth="944" DataContext="{Binding Settings}" x:DataType="vm:SettingsViewModel">
       <!-- The right margin leaves room for the window buttons. -->
-      <Panel Grid.Column="1" Margin="24,0,148,0" IsVisible="{Binding IsExtensions}">
-        <Border x:Name="ReloadNote" Classes="note" Padding="14,0,4,0" Height="36" HorizontalAlignment="Left" VerticalAlignment="Center" WindowDecorationProperties.ElementRole="TitleBar" IsVisible="{Binding ResourcesChanged}">
+      <Panel Grid.Column="1" Margin="24,0,148,0">
+        <Border x:Name="ReloadNote" Classes="note" Padding="14,0,4,0" Height="36" HorizontalAlignment="Left" VerticalAlignment="Center" WindowDecorationProperties.ElementRole="TitleBar" IsVisible="{Binding NeedsReload}">
           <DockPanel><Button DockPanel.Dock="Right" Classes="outline" MinHeight="28" VerticalAlignment="Center" Command="{Binding ReloadSessionsCommand}" Content="Reload sessions" WindowDecorationProperties.ElementRole="User" /><TextBlock Text="Open sessions keep the earlier selection until they reload." VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" /></DockPanel>
         </Border>
       </Panel>
@@ -21,6 +21,7 @@
         <Button Classes="row nav" Classes.on="{Binding IsModel}" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:SettingsSection.Model}" Content="Model and behavior" />
         <Button Classes="row nav" Classes.on="{Binding IsAppearance}" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:SettingsSection.Appearance}" Content="Appearance" />
         <Button Classes="row nav" Classes.on="{Binding IsExtensions}" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:SettingsSection.Extensions}" Content="Extensions" />
+        <Button Classes="row nav" Classes.on="{Binding IsMcp}" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:SettingsSection.Mcp}" Content="MCP servers" />
         <Button Classes="row nav" Classes.on="{Binding IsComputer}" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:SettingsSection.Computer}" Content="Computer use" IsVisible="{x:Static vm:SettingsViewModel.CanUseComputer}" />
         <Button Classes="row nav" Classes.on="{Binding IsShortcuts}" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:SettingsSection.Shortcuts}" Content="Shortcuts" />
         <Button Classes="row nav" Classes.on="{Binding IsUpdates}" Command="{Binding ShowCommand}" CommandParameter="{x:Static vm:SettingsSection.Updates}" Content="Updates" />
@@ -184,6 +185,8 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </StackPanel>
+
+          <v:McpView DataContext="{Binding Mcp}" IsVisible="{Binding $parent[ScrollViewer].((vm:SettingsViewModel)DataContext).IsMcp}" />
 
           <!-- Computer use -->
           <StackPanel IsVisible="{Binding IsComputer}" Spacing="6">
