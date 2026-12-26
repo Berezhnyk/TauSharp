@@ -182,8 +182,8 @@
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
 
-  <FontFamily x:Key="Sans">avares://tausharp-desktop/Assets/Fonts#Hanken Grotesk, Segoe UI, Inter, sans-serif</FontFamily>
-  <FontFamily x:Key="Mono">avares://tausharp-desktop/Assets/Fonts#JetBrains Mono, Cascadia Mono, Consolas, monospace</FontFamily>
+  <FontFamily x:Key="Sans">avares://TauSharp.Ui/Assets/Fonts#Hanken Grotesk, Segoe UI, Inter, sans-serif</FontFamily>
+  <FontFamily x:Key="Mono">avares://TauSharp.Ui/Assets/Fonts#JetBrains Mono, Cascadia Mono, Consolas, monospace</FontFamily>
 
   <!-- Type scale. The app's text size setting replaces these at run time. -->
   <x:Double x:Key="TextSmall">12.5</x:Double>

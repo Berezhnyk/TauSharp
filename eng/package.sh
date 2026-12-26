@@ -48,7 +48,7 @@ for rid in "${rids[@]}"; do
 done
 
 for project in src/*/*.csproj; do
-  if [[ "$project" == src/TauSharp.Cli/* || "$project" == src/TauSharp.Desktop/* ]]; then continue; fi
+  if [[ "$project" == src/TauSharp.Cli/* || "$project" == src/TauSharp.Desktop/* || "$project" == src/TauSharp.Ui/* || "$project" == src/TauSharp.Remote/* || "$project" == src/TauSharp.Mobile*/* ]]; then continue; fi
   dotnet pack "$project" --configuration Release --output "$out" -p:Version="$version" -p:DebugType=embedded
 done
 

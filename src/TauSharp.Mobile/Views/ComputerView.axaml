@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:TauSharp.Mobile.ViewModels" xmlns:c="using:TauSharp.Ui"
+             x:Class="TauSharp.Mobile.Views.ComputerView" x:DataType="vm:AppViewModel">
+  <Grid RowDefinitions="Auto,*">
+    <Border Classes="bar"><DockPanel Height="54" Margin="4,0"><Button DockPanel.Dock="Left" Classes="icon" Command="{Binding BackCommand}" AutomationProperties.Name="Back"><c:Icon NameKey="chevron-left" Size="22" /></Button><TextBlock Classes="strong" Text="{Binding ComputerName}" VerticalAlignment="Center" Margin="4,0" /></DockPanel></Border>
+    <StackPanel Grid.Row="1" Margin="20,20" Spacing="14">
+      <StackPanel Orientation="Horizontal" Spacing="10"><c:Icon NameKey="check" IsVisible="{Binding IsOnline}" /><c:WorkingMark IsVisible="{Binding !IsOnline}" /><Panel><TextBlock Text="Connected" IsVisible="{Binding IsOnline}" /><TextBlock Text="Not connected" IsVisible="{Binding !IsOnline}" /></Panel></StackPanel>
+      <TextBlock Classes="soft" LineHeight="24" TextWrapping="Wrap" Text="Your phone talks to this computer directly. At home that works over Wi-Fi. Elsewhere, both need Tailscale. The computer must be on and TauSharp open." />
+      <TextBlock Classes="soft" LineHeight="24" TextWrapping="Wrap" Text="To use another computer, scan its code with the Camera app." />
+      <StackPanel Margin="0,12,0,0" Spacing="8">
+        <Button Classes="outline wide" Click="OnForget" Content="Disconnect this phone" IsVisible="{Binding !#Sure.IsVisible}" />
+        <StackPanel x:Name="Sure" Spacing="8" IsVisible="False">
+          <TextBlock Text="You need a new code from the computer to come back." TextWrapping="Wrap" />
+          <Button Classes="outline wide" Click="OnReallyForget" Content="Disconnect" />
+          <Button Classes="wide" Click="OnKeep" Content="Cancel" />
+        </StackPanel>
+      </StackPanel>
+    </StackPanel>
+  </Grid>
+</UserControl>

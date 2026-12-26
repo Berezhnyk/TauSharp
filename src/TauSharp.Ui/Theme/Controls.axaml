@@ -1,4 +1,4 @@
-<Styles xmlns="https://github.com/avaloniaui" xmlns:v="using:TauSharp.Desktop.Views" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="using:TauSharp.Desktop.Controls">
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="using:TauSharp.Ui">
   <!-- Base -->
   <Style Selector="Window">
     <Setter Property="FontFamily" Value="{DynamicResource Sans}" />
@@ -102,7 +102,6 @@
       <FocusAdornerTemplate><Border BorderThickness="2" BorderBrush="{DynamicResource Ink}" CornerRadius="14" Width="48" Height="28" Margin="-4" HorizontalAlignment="Left" VerticalAlignment="Center" /></FocusAdornerTemplate>
     </Setter>
   </Style>
-  <Style Selector="v|SettingsView ItemsControl"><Setter Property="ClipToBounds" Value="False" /></Style>
 
   <!-- Inputs -->
   <Style Selector="TextBox">
@@ -162,11 +161,6 @@
   <!-- The choices of a question. Only one that has the keyboard shows which choice Enter picks. -->
   <Style Selector="ListBox.choices ListBoxItem"><Setter Property="Padding" Value="12,6" /><Setter Property="MinHeight" Value="36" /><Setter Property="Margin" Value="0,0,0,6" /><Setter Property="BorderThickness" Value="1" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="FontWeight" Value="Medium" /><Setter Property="FocusAdorner" Value="{x:Null}" /></Style>
   <Style Selector="ListBox.choices ListBoxItem:nth-last-child(1)"><Setter Property="Margin" Value="0" /></Style>
-  <Style Selector="v|DialogView:not(:focus-within) ListBox.choices ListBoxItem:selected:not(:pointerover) /template/ ContentPresenter"><Setter Property="Background" Value="Transparent" /></Style>
-  <Style Selector="v|DialogView:focus-within ListBox.choices ListBoxItem:selected"><Setter Property="BorderBrush" Value="{DynamicResource Ink}" /></Style>
-  <Style Selector="v|DialogView StackPanel.keysHere"><Setter Property="IsVisible" Value="False" /></Style>
-  <Style Selector="v|DialogView:focus-within StackPanel.keysHere"><Setter Property="IsVisible" Value="True" /></Style>
-  <Style Selector="v|DialogView:focus-within TextBlock.keysElsewhere, v|DialogView.nested TextBlock.keysElsewhere, v|DialogView.nested TextBlock.escape"><Setter Property="IsVisible" Value="False" /></Style>
   <Style Selector="TabItem"><Setter Property="FontSize" Value="{DynamicResource TextUi}" /><Setter Property="FontWeight" Value="Medium" /><Setter Property="MinHeight" Value="36" /><Setter Property="Padding" Value="0" /><Setter Property="Margin" Value="0,0,18,0" /><Setter Property="Foreground" Value="{DynamicResource Ink3}" /></Style>
   <Style Selector="TabItem:selected"><Setter Property="Foreground" Value="{DynamicResource Ink}" /></Style>
   <Style Selector="TabItem:selected /template/ Border#PART_SelectedPipe"><Setter Property="Background" Value="{DynamicResource Ink}" /></Style>
@@ -183,14 +177,9 @@
   <!-- While a question waits, it has the strong outline and the message box steps back. -->
   <Style Selector="Border.composer.waiting:focus-within"><Setter Property="BorderBrush" Value="{DynamicResource Line}" /></Style>
   <Style Selector="Border.ask"><Setter Property="BorderBrush" Value="{DynamicResource Ink}" /></Style>
-  <Style Selector="v|DialogView.nested Border.ask"><Setter Property="BorderThickness" Value="0" /><Setter Property="Padding" Value="0" /></Style>
-  <Style Selector="v|DialogView.nested Border.tag, v|DialogView.nested Button.icon"><Setter Property="IsVisible" Value="False" /></Style>
   <Style Selector="Border.settingRow"><Setter Property="Padding" Value="0,10" /><Setter Property="MinHeight" Value="56" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="BorderThickness" Value="0,0,0,1" /></Style>
   <!-- Something to know, without a question. It stays quieter than .ask. -->
   <Style Selector="Border.note"><Setter Property="Background" Value="{DynamicResource Sunken}" /><Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" /><Setter Property="Padding" Value="14,8,8,8" /></Style>
-  <!-- What only the sidebar's update card has. -->
-  <Style Selector="v|UpdateCard:not(.aside) Panel.aside"><Setter Property="IsVisible" Value="False" /></Style>
-  <Style Selector="v|UpdateCard.aside Border.note"><Setter Property="Background" Value="{DynamicResource Canvas}" /></Style>
   <Style Selector="Border.settingRow ToggleSwitch"><Setter Property="MinWidth" Value="0" /></Style>
   <Style Selector="Button.nav.on"><Setter Property="Background" Value="{DynamicResource Pressed}" /><Setter Property="FontWeight" Value="Medium" /></Style>
   <Style Selector="Border.stepMark"><Setter Property="Width" Value="9" /><Setter Property="Height" Value="9" /><Setter Property="BorderThickness" Value="1" /><Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" /><Setter Property="HorizontalAlignment" Value="Left" /><Setter Property="Margin" Value="2,6,0,0" /></Style>

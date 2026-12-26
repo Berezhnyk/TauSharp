@@ -1,0 +1,15 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:TauSharp.Mobile.ViewModels" xmlns:c="using:TauSharp.Ui"
+             x:Class="TauSharp.Mobile.Views.ConfirmView" x:DataType="vm:AppViewModel">
+  <StackPanel Margin="24,56,24,32" Spacing="16">
+    <c:Icon NameKey="monitor" Size="44" HorizontalAlignment="Left" />
+    <TextBlock Classes="title" Text="{Binding LinkName, StringFormat='Connect to {0}?'}" TextWrapping="Wrap" />
+    <TextBlock Classes="soft" LineHeight="24" TextWrapping="Wrap" Text="Only connect to a computer that you use yourself. What you write here goes to it." />
+    <TextBlock Classes="soft" LineHeight="24" TextWrapping="Wrap" Text="If your phone asks whether TauSharp may find devices on your local network, allow it." />
+    <TextBlock Classes="remove" Text="{Binding Problem}" TextWrapping="Wrap" LineHeight="22" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <StackPanel Orientation="Horizontal" Spacing="10" Height="50" IsVisible="{Binding IsPairing}"><c:WorkingMark /><TextBlock Text="Connecting" VerticalAlignment="Center" /></StackPanel>
+    <StackPanel Spacing="8" Margin="0,8,0,0" IsVisible="{Binding !IsPairing}">
+      <Button x:Name="ConnectButton" Classes="primary wide" Command="{Binding PairCommand}" Content="Connect" />
+      <Button Classes="wide" Command="{Binding CancelPairingCommand}" Content="Cancel" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

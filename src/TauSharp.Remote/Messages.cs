@@ -1,0 +1,96 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace TauSharp.Remote;
+
+/// <summary>What the phone says to the computer.</summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "t")]
+[JsonDerivedType(typeof(Hello), "hello"), JsonDerivedType(typeof(Ping), "ping"), JsonDerivedType(typeof(Open), "open"), JsonDerivedType(typeof(StartNew), "new"), JsonDerivedType(typeof(Leave), "leave")]
+[JsonDerivedType(typeof(ShowEarlier), "earlier"), JsonDerivedType(typeof(Say), "say"), JsonDerivedType(typeof(StopWork), "stop"), JsonDerivedType(typeof(Answer), "answer"), JsonDerivedType(typeof(GetDetails), "details")]
+[JsonDerivedType(typeof(OpenThread), "thread"), JsonDerivedType(typeof(ThreadAction), "threadDo")]
+public abstract record ToComputer;
+
+/// <summary>The first message. It has the code of a QR code the first time, and the key that the computer gave afterwards.</summary>
+public sealed record Hello(int Version, string Phone, string Name, string? Code = null, string? Key = null) : ToComputer;
+public sealed record Ping : ToComputer;
+/// <param name="View">A number that the phone picks. What the computer sends about this conversation repeats it, so that late answers about an earlier one are dropped.</param>
+public sealed record Open(int View, string Id) : ToComputer;
+/// <param name="Folder">Id of a folder. Null starts a conversation without one.</param>
+public sealed record StartNew(int View, string? Folder) : ToComputer;
+public sealed record Leave : ToComputer;
+public sealed record ShowEarlier : ToComputer;
+/// <param name="Number">The computer answers with it, so that the phone gives the text back when the connection ends before that.</param>
+/// <param name="Later">Waits until the agent is done, instead of reaching it before its next step.</param>
+public sealed record Say(int Number, string Text, bool Later) : ToComputer;
+public sealed record StopWork : ToComputer;
+/// <param name="Choice">Position of the choice, for a question that has choices.</param>
+/// <param name="Text">The text, for a question without choices. Neither of both dismisses the question.</param>
+public sealed record Answer(int Question, int? Choice, string? Text) : ToComputer;
+/// <summary>Asks for the output or the changes of a step, which are too large to send with each one.</summary>
+public sealed record GetDetails(int Item) : ToComputer;
+/// <param name="Id">Null when the phone closes the thread.</param>
+public sealed record OpenThread(int? Id) : ToComputer;
+public enum ThreadVerb { Send, Choose, Accept, Continue, Stop, Resolve, Reopen }
+/// <param name="Decision">The question that is answered, so that an answer never reaches a newer one.</param>
+/// <param name="Number">For a text, as in <see cref="Say"/>.</param>
+public sealed record ThreadAction(int Id, ThreadVerb Verb, string? Text = null, int? Choice = null, string? Decision = null, int Number = 0) : ToComputer;
+
+/// <summary>What the computer says to the phone.</summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "t")]
+[JsonDerivedType(typeof(Welcome), "welcome"), JsonDerivedType(typeof(Refused), "refused"), JsonDerivedType(typeof(Pong), "pong"), JsonDerivedType(typeof(Overview), "overview"), JsonDerivedType(typeof(ConversationState), "state")]
+[JsonDerivedType(typeof(Items), "items"), JsonDerivedType(typeof(MoreText), "more"), JsonDerivedType(typeof(Details), "details"), JsonDerivedType(typeof(ThreadView), "thread"), JsonDerivedType(typeof(Heard), "heard"), JsonDerivedType(typeof(Returned), "returned"), JsonDerivedType(typeof(Closed), "closed")]
+public abstract record ToPhone;
+
+/// <param name="Key">The key for later connections. Only sent when the phone used a code.</param>
+/// <param name="Hosts">Where the computer can be reached now. Addresses change, so the phone keeps the latest.</param>
+public sealed record Welcome(int Version, string Computer, string App, IReadOnlyList<string> Hosts, string? Key = null) : ToPhone;
+public enum RefusalReason { Unknown, CodeExpired, Removed, OldPhone, OldComputer }
+public sealed record Refused(RefusalReason Reason) : ToPhone;
+public sealed record Pong : ToPhone;
+
+public enum RowKind { Project, Conversation, Session }
+public sealed record Row(string Id, RowKind Kind, string Title, string When, bool IsWorking, bool NeedsYou, bool IsUnread, int Waiting);
+/// <param name="Id">Null for conversations without a folder.</param>
+public sealed record RowGroup(string? Id, string Name, IReadOnlyList<Row> Rows);
+/// <param name="CanStart">False while no provider is connected.</param>
+public sealed record Overview(IReadOnlyList<Row> Projects, RowGroup Conversations, IReadOnlyList<RowGroup> Folders, bool CanStart) : ToPhone;
+
+public enum QuestionKind { Select, Confirm, Input, Editor }
+public sealed record Question(int Id, QuestionKind Kind, string Title, string? Message, IReadOnlyList<string> Choices, string? Placeholder, string? Text, bool IsSecret);
+public sealed record ThreadLine(int Id, string Title, string State, string? Detail, bool IsWorking, bool NeedsYou);
+public sealed record ThreadSection(string Title, IReadOnlyList<ThreadLine> Threads);
+
+/// <summary>Everything about the open conversation except its transcript.</summary>
+/// <param name="Id">Changes once, when a new session is saved.</param>
+/// <param name="Computer">What the agent may do with the screen, mouse and keyboard. Null when nothing.</param>
+/// <param name="Threads">Null when the conversation belongs to no project.</param>
+public sealed record ConversationState(int View, string Id, string Title, string Place, string Model, bool IsOpening, bool IsWorking, string? Doing, bool HasEarlier,
+    IReadOnlyList<string> Queue, Question? Question, string? Error, string? Computer, IReadOnlyList<ThreadSection>? Threads) : ToPhone;
+
+public enum ItemKind { You, Text, Thought, Step, Notice }
+public enum StepState { None, Running, Done, Failed }
+/// <param name="Text">The message, or what a step works on.</param>
+/// <param name="Images">How many pictures the message has. The phone does not get them.</param>
+public sealed record Item(int Id, ItemKind Kind, string Text, string? Icon = null, string? Verb = null, StepState State = StepState.None, string? Summary = null, int Added = 0, int Removed = 0, bool HasDetails = false, int Images = 0);
+
+/// <summary>New and changed items. New ones follow the last one that the phone has.</summary>
+/// <param name="IsAll">These are all items, and the phone forgets what it had.</param>
+public sealed record Items(int View, bool IsAll, IReadOnlyList<Item> List) : ToPhone;
+/// <summary>Text that streams in, at the end of what an item has.</summary>
+public sealed record MoreText(int View, int Item, string Text) : ToPhone;
+public sealed record Details(int View, int Item, string? Output, string? Patch) : ToPhone;
+public sealed record ThreadMessage(string From, string When, string Text, bool IsYou);
+public sealed record ThreadStep(string Text, bool IsDone, bool IsCurrent);
+public sealed record ThreadView(int View, int Id, string Title, string State, string? Detail, string Task, string? Decision, string? Question, IReadOnlyList<string> Choices, int? Recommended,
+    IReadOnlyList<ThreadStep> Steps, IReadOnlyList<ThreadMessage> Messages, IReadOnlyList<ThreadVerb> Can) : ToPhone;
+/// <summary>A text arrived.</summary>
+public sealed record Heard(int Number) : ToPhone;
+/// <summary>Messages that waited when the user stopped the agent. They go back to the message box.</summary>
+public sealed record Returned(int View, string Text) : ToPhone;
+/// <summary>The conversation was closed or deleted on the computer.</summary>
+public sealed record Closed(int View) : ToPhone;
+
+/// <summary>Generated, because an iPhone app cannot make serializers at run time.</summary>
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault, UseStringEnumConverter = true)]
+[JsonSerializable(typeof(ToComputer)), JsonSerializable(typeof(ToPhone)), JsonSerializable(typeof(SavedComputer)), JsonSerializable(typeof(PhoneFile))]
+public sealed partial class RemoteJson : JsonSerializerContext;

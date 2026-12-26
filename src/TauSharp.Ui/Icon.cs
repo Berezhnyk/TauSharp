@@ -2,7 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 
-namespace TauSharp.Desktop.Controls;
+namespace TauSharp.Ui;
 
 /// <summary>A stroked 24 x 24 icon from <c>Theme/Icons.axaml</c>, by name. It takes the inherited text color.</summary>
 public sealed class Icon : Control

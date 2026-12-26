@@ -1,5 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:TauSharp.Desktop.ViewModels" xmlns:v="using:TauSharp.Desktop.Views" xmlns:c="using:TauSharp.Desktop.Controls" xmlns:h="using:TauSharp.Desktop.Hosting" xmlns:ai="using:TauSharp.Ai"
+             xmlns:vm="using:TauSharp.Desktop.ViewModels" xmlns:v="using:TauSharp.Desktop.Views" xmlns:c="using:TauSharp.Ui" xmlns:h="using:TauSharp.Desktop.Hosting" xmlns:ai="using:TauSharp.Ai"
              x:Class="TauSharp.Desktop.Views.SessionView" x:DataType="vm:SessionViewModel" DragDrop.AllowDrop="True">
   <UserControl.DataTemplates>
     <DataTemplate x:DataType="vm:UserItem">

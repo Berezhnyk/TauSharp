@@ -1,5 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="using:TauSharp.Desktop.ViewModels" xmlns:c="using:TauSharp.Desktop.Controls"
+             xmlns:vm="using:TauSharp.Desktop.ViewModels" xmlns:c="using:TauSharp.Ui"
              x:Class="TauSharp.Desktop.Views.UpdateCard" x:DataType="vm:UpdateViewModel">
   <StackPanel Spacing="8">
     <Border x:Name="Card" Classes="note" Padding="12,10" IsVisible="{Binding HasUpdate}">

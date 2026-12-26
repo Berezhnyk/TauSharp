@@ -126,6 +126,14 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  iphone:
+    needs: package
+    uses: ./.github/workflows/iphone.yml # zizmor: ignore[self-repository]
+    permissions:
+      contents: read
+    with:
+      version: ${{ needs.package.outputs.version }}
+
   # The archives are all built on Linux, so each one is started on the system it is for.
   smoke-test:
     name: smoke-test (${{ matrix.rid }})
@@ -180,7 +188,7 @@ jobs:
 
   # Off until the repository variable NUGET_USER holds a nuget.org user name and nuget.org trusts this workflow.
   nuget:
-    needs: [package, smoke-test]
+    needs: [package, smoke-test, iphone]
     if: needs.package.outputs.publish == 'true' && vars.NUGET_USER != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -213,9 +221,9 @@ jobs:
 
   # Last, so a release only becomes public once everything before it has worked.
   github-release:
-    needs: [package, smoke-test, nuget]
+    needs: [package, smoke-test, iphone, nuget]
     if: >-
-      !cancelled() && needs.package.outputs.publish == 'true' && needs.smoke-test.result == 'success' &&
+      !cancelled() && needs.package.outputs.publish == 'true' && needs.smoke-test.result == 'success' && needs.iphone.result == 'success' &&
       (needs.nuget.result == 'success' || needs.nuget.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -241,11 +249,18 @@ jobs:
           name: installers
           path: release
 
+      - name: Download the iPhone app
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: iphone
+          path: release
+
       - name: Check the archives and installers
         working-directory: release
         run: |
           cat SHA256SUMS-installers >> SHA256SUMS
           rm SHA256SUMS-installers
+          sha256sum -- *-iphone.ipa >> SHA256SUMS
           sha256sum --check --strict SHA256SUMS
 
       # GitHub offers attestations for private repositories only on Enterprise Cloud.

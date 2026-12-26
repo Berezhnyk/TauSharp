@@ -5,6 +5,7 @@ Start with the [quickstart](quickstart.md).
 | Use it | |
 |---|---|
 | [Desktop app](desktop.md) | The window, projects, shortcuts |
+| [iPhone app](phone.md) | Follow and answer your agents from the phone |
 | [Command line](cli.md) | Commands, options, environment variables |
 | [Settings](settings.md) | Every setting and where it is stored |
 | [Models](models.md) | Providers, sign-in, `models.json`, local servers |

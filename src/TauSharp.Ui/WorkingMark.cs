@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
 
-namespace TauSharp.Desktop.Controls;
+namespace TauSharp.Ui;
 
 /// <summary>Three cells with one lit in turn: something is running. It stops drawing frames while it is not visible.</summary>
 public sealed class WorkingMark : Control

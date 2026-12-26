@@ -69,6 +69,10 @@ Settings has providers and sign-in, the default provider and model for new sessi
 
 **Computer use** sets what new conversations may do with your screen, mouse and keyboard, and which model reads the screen. While a conversation may use them, a line above its message box says so, with a button that turns it off. See [Computer use](computer-use.md).
 
+### Phone
+
+**Phone** lets the [iPhone app](phone.md) connect to this computer and lists the phones that may.
+
 ## Updates
 
 When a newer [release](https://github.com/Berezhnyk/TauSharp/releases) exists, a card appears above **Settings**. **Update and restart** downloads it, closes the app, replaces the files and opens the app again. You can keep working during the download. If an agent still works or a message is not sent yet, the update waits, or restarts at once when you say so. Your sessions are saved and stay in the sidebar.

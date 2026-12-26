@@ -1,5 +1,5 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="using:TauSharp.Desktop.ViewModels" xmlns:v="using:TauSharp.Desktop.Views" xmlns:c="using:TauSharp.Desktop.Controls"
+        xmlns:vm="using:TauSharp.Desktop.ViewModels" xmlns:v="using:TauSharp.Desktop.Views" xmlns:c="using:TauSharp.Ui"
         x:Class="TauSharp.Desktop.Views.MainWindow" x:DataType="vm:MainViewModel"
         Title="{Binding WindowTitle}" Icon="/Assets/tausharp.ico" Width="1280" Height="820" MinWidth="760" MinHeight="480"
         ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="44"

@@ -4,7 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Input.Platform;
 
-namespace TauSharp.Desktop.Controls;
+namespace TauSharp.Ui;
 
 /// <summary>The threads that a text can mention.</summary>
 public interface IThreadLinks

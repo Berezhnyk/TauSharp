@@ -3,7 +3,7 @@ using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using TauSharp.Desktop.Controls;
+using TauSharp.Ui;
 using TauSharp.Projects;
 
 namespace TauSharp.Desktop.ViewModels;
@@ -66,6 +66,7 @@ public sealed partial class ProjectViewModel : ObservableObject, IThreadLinks, I
     }
 
     public string Id => _store.Id;
+    internal ProjectStore Store => _store;
     [ObservableProperty] public partial string Name { get; private set; } = "";
     /// <summary>The goal, or how to begin while there is nothing yet.</summary>
     [ObservableProperty] public partial string? Goal { get; private set; }
@@ -256,19 +257,33 @@ public sealed partial class ProjectViewModel : ObservableObject, IThreadLinks, I
         // Rows that stay the same are kept: new ones would take the keyboard away from an answer at each refresh.
         if (_answersOf != (t.Id, decision?.Id)) Replace(Answers, (decision?.Options ?? []).Select((o, i) => new AnswerRow(o, decision!.Recommended == i, new AsyncRelayCommand(() => RunAsync($"/thread answer {t.Id} {i + 1}")))));
         _answersOf = (t.Id, decision?.Id);
-        var transcript = _store.ReadTranscript(t.Id, 40);
-        // The first message repeats the task, with the person's own words when some were attached.
-        var brief = transcript.FirstOrDefault(m => m.From != Author.Thread && Prompts.Readable(m.Text).StartsWith(t.Task.Trim(), StringComparison.Ordinal));
-        Brief = brief is null ? t.Task : Prompts.Readable(brief.Text);
-        Replace(Messages, transcript.Where(m => m != brief).Select(m => new MessageRow(m.From switch { Author.Person => "You", Author.Thread => m.FromName ?? "This thread", Author.Outside => m.FromName ?? "Another conversation", Author.Coordinator => "Coordinator", _ => "TauSharp" }, When(m.At), Prompts.Readable(m.Text), m.From == Author.Person)));
+        (Brief, var messages) = Read(_store, t);
+        Replace(Messages, messages);
         Place = t.Branch is { } b ? $"Branch {b}" : t.Directory;
         PullRequestUrl = t.PullRequest?.Url;
-        CanAccept = t.State == ThreadState.Suggested;
-        CanStop = t.State is ThreadState.Working or ThreadState.Queued;
-        CanContinue = t.State is ThreadState.Interrupted or ThreadState.Failed || t is { State: ThreadState.Idle, Stopped: true };
-        CanReopen = t.State == ThreadState.Resolved;
-        CanResolve = t.State is ThreadState.Idle or ThreadState.ReadyForReview or ThreadState.WaitingOnYou or ThreadState.Failed or ThreadState.Interrupted;
+        var verbs = Verbs(t);
+        (CanAccept, CanStop, CanContinue, CanReopen, CanResolve) = (verbs.Contains("accept"), verbs.Contains("stop"), verbs.Contains("continue"), verbs.Contains("reopen"), verbs.Contains("resolve"));
     }
+
+    /// <summary>What a thread was asked to do, and what was said since.</summary>
+    internal static (string Brief, IReadOnlyList<MessageRow> Messages) Read(ProjectStore store, ProjectThread t)
+    {
+        var transcript = store.ReadTranscript(t.Id, 40);
+        // The first message repeats the task, with the person's own words when some were attached.
+        var brief = transcript.FirstOrDefault(m => m.From != Author.Thread && Prompts.Readable(m.Text).StartsWith(t.Task.Trim(), StringComparison.Ordinal));
+        return (brief is null ? t.Task : Prompts.Readable(brief.Text),
+            [.. transcript.Where(m => m != brief).Select(m => new MessageRow(m.From switch { Author.Person => "You", Author.Thread => m.FromName ?? "This thread", Author.Outside => m.FromName ?? "Another conversation", Author.Coordinator => "Coordinator", _ => "TauSharp" }, When(m.At), Prompts.Readable(m.Text), m.From == Author.Person))]);
+    }
+
+    /// <summary>The <c>/thread</c> commands that make sense for a thread now.</summary>
+    internal static IReadOnlyList<string> Verbs(ProjectThread t) =>
+    [
+        .. t.State == ThreadState.Suggested ? ["accept"] : (string[])[],
+        .. t.State is ThreadState.Working or ThreadState.Queued ? ["stop"] : (string[])[],
+        .. t.State is ThreadState.Interrupted or ThreadState.Failed || t is { State: ThreadState.Idle, Stopped: true } ? ["continue"] : (string[])[],
+        .. t.State is ThreadState.Idle or ThreadState.ReadyForReview or ThreadState.WaitingOnYou or ThreadState.Failed or ThreadState.Interrupted ? ["resolve"] : (string[])[],
+        .. t.State == ThreadState.Resolved ? ["reopen"] : (string[])[],
+    ];
 
     [RelayCommand]
     private async Task SendReply()
@@ -286,7 +301,7 @@ public sealed partial class ProjectViewModel : ObservableObject, IThreadLinks, I
         catch (ProjectException e) { _coordinator.UI.Notify(e.Message, Extensibility.NotifyLevel.Error); }
     }
 
-    private async Task RunAsync(string command)
+    internal async Task RunAsync(string command)
     {
         if (_coordinator.Conversation is not { } c) return;
         await _coordinator.RunAsync(() => c.SubmitAsync(command, [], Extensibility.MessageDelivery.Steer));

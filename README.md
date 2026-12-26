@@ -39,8 +39,11 @@ The [documentation](docs/README.md) starts with a [quickstart](docs/quickstart.m
 | `TauSharp.Hosting` | Puts agent and extensions together for applications |
 | `TauSharp.Cli` | The `tausharp` command |
 | `TauSharp.Desktop` | The `tausharp-desktop` app |
+| `TauSharp.Mobile`, `TauSharp.Mobile.iOS` | The [iPhone app](docs/phone.md) |
+| `TauSharp.Remote` | The encrypted connection between the phone and the desktop app |
+| `TauSharp.Ui` | The look that both apps share |
 
-The desktop app is built with [Avalonia](https://avaloniaui.net), all in C# and XAML. `Hosting/` adapts the agent core, `ViewModels/` and `Views/` are the window, and `Theme/Tokens.axaml` holds the design tokens. Its tests drive the real window with a scripted model; set `TAUSHARP_SHOTS` to a folder and they save screenshots there.
+The desktop app is built with [Avalonia](https://avaloniaui.net), all in C# and XAML. `Hosting/` adapts the agent core, `ViewModels/` and `Views/` are the window, and `Theme/Tokens.axaml` in `TauSharp.Ui` holds the design tokens. Its tests drive the real window with a scripted model; set `TAUSHARP_SHOTS` to a folder and they save screenshots there.
 
 ## Extensions
 

@@ -1,0 +1,25 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:TauSharp.Mobile.ViewModels" xmlns:v="using:TauSharp.Mobile.Views" xmlns:c="using:TauSharp.Ui"
+             x:Class="TauSharp.Mobile.Views.MainView" x:DataType="vm:AppViewModel">
+  <Panel>
+    <DockPanel x:Name="Safe">
+      <!-- Without a connection, everything stays readable. -->
+      <Border DockPanel.Dock="Top" Background="{DynamicResource Sunken}" Padding="20,12" IsVisible="{Binding ShowOffline}">
+        <StackPanel Spacing="2">
+          <StackPanel Orientation="Horizontal" Spacing="10"><c:WorkingMark /><TextBlock Classes="strong" Text="{Binding ComputerName, StringFormat='Looking for {0}'}" /></StackPanel>
+          <TextBlock Classes="small soft" Text="{Binding Problem}" TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+      <Panel>
+        <v:ConnectView IsVisible="{Binding IsConnect}" />
+        <v:ConfirmView IsVisible="{Binding IsConfirm}" />
+        <v:HomeView IsVisible="{Binding IsHome}" />
+        <v:ConversationView DataContext="{Binding Conversation}" IsVisible="{Binding $parent[v:MainView].((vm:AppViewModel)DataContext).IsConversation}" />
+        <v:ThreadsView DataContext="{Binding Conversation}" IsVisible="{Binding $parent[v:MainView].((vm:AppViewModel)DataContext).IsThreads}" />
+        <v:ThreadPage DataContext="{Binding Conversation.Thread}" IsVisible="{Binding $parent[v:MainView].((vm:AppViewModel)DataContext).IsThread}" />
+        <v:ComputerView IsVisible="{Binding IsComputer}" />
+      </Panel>
+    </DockPanel>
+    <Border x:Name="NoteSheet" Classes="sheet floating" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="18,12" Margin="32"><TextBlock Text="{Binding Note}" TextWrapping="Wrap" /></Border>
+  </Panel>
+</UserControl>
