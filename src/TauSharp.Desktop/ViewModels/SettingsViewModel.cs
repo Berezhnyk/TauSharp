@@ -487,6 +487,12 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
     public TextSize TextSize { get => _state.TextSize; set { _state.TextSize = value; Appearance(); } }
     [RelayCommand] private void SetTheme(AppTheme theme) => Theme = theme;
     [RelayCommand] private void SetTextSize(TextSize size) => TextSize = size;
+    public event Action? HideStepsChanged;
+    public bool HideSteps
+    {
+        get => _state.HideSteps;
+        set { if (value == _state.HideSteps) return; _state.HideSteps = value; _state.Save(); OnPropertyChanged(); HideStepsChanged?.Invoke(); }
+    }
     private void Appearance()
     {
         _state.Save();

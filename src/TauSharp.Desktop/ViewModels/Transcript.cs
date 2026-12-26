@@ -10,7 +10,54 @@ using TauSharp.Extensibility;
 
 namespace TauSharp.Desktop.ViewModels;
 
-public abstract class TranscriptItem : ObservableObject;
+public abstract class TranscriptItem : ObservableObject
+{
+    /// <summary>The row that stands for this step while single steps are hidden.</summary>
+    internal WorkItem? Work { get; set; }
+    /// <summary>A step on the way to an answer, which the noise-free view hides.</summary>
+    public bool IsStep => this is ThinkingItem or ToolItem { ByUser: false };
+    /// <summary>The user, or a message from another conversation, asks for something new here.</summary>
+    public bool StartsTurn => this is UserItem or NoticeItem { FromOutside: true };
+}
+
+/// <summary>All steps of one turn in one row: how many tools were called and how many threads started.</summary>
+public sealed partial class WorkItem(Action changed) : TranscriptItem
+{
+    private readonly List<TranscriptItem> _steps = [];
+    public IReadOnlyList<TranscriptItem> Steps => _steps;
+    [ObservableProperty] public partial bool IsExpanded { get; set; }
+    /// <summary>The agent is still at it. The line at the end of the conversation shows this row's content meanwhile.</summary>
+    [ObservableProperty] public partial bool IsLive { get; set; }
+
+    public string Label
+    {
+        get
+        {
+            var tools = _steps.OfType<ToolItem>().ToList();
+            var (started, failed) = (tools.Count(t => t.HasStartedThread), tools.Count(t => t.IsFailed));
+            if (tools.Count == 0) return "Thought";
+            var label = Count(tools.Count, "tool call");
+            if (started > 0) label += $", {Count(started, "thread")} started";
+            return failed > 0 ? $"{label}, {failed} failed" : label;
+        }
+    }
+
+    /// <summary>What happens now, or null between two steps.</summary>
+    public string? Doing => _steps is [.., ThinkingItem { IsRunning: true }] ? "Thinking"
+        : _steps.AsEnumerable().Reverse().TakeWhile(s => s is ToolItem).Any(s => ((ToolItem)s).IsRunning) ? "Calling tools" : null;
+
+    /// <summary>The steps as text, one per line, for a phone.</summary>
+    public string Listing => string.Join('\n', _steps.Select(s => s switch
+    {
+        ToolItem t => $"{t.Verb} {t.ThreadText} {t.Target}".Replace("  ", " ").TrimEnd() + (t.IsRunning ? " (running)" : t.Summary is { } summary ? $" ({summary})" : ""),
+        ThinkingItem t => t.Gist.Length > 0 ? $"{t.Label}: {t.Gist}" : t.Label,
+        _ => "",
+    }));
+
+    internal void Add(TranscriptItem step) { step.Work = this; _steps.Add(step); Refresh(); }
+    internal void Refresh() { OnPropertyChanged(nameof(Label)); changed(); }
+    internal static string Count(int n, string one) => $"{n:N0} {one}{(n == 1 ? "" : "s")}";
+}
 
 public sealed class UserItem(string text, IReadOnlyList<Bitmap> images, bool isCommand = false) : TranscriptItem
 {
@@ -32,6 +79,7 @@ public sealed partial class ThinkingItem(string text, bool isRunning) : Transcri
     public string Label => IsRunning ? "Thinking" : "Thought";
     /// <summary>The first sentence, so that several of these rows can be told apart.</summary>
     public string Gist => IsRunning ? "" : ToolText.FirstSentence(Text);
+    partial void OnIsRunningChanged(bool value) => Work?.Refresh();
 }
 
 public sealed class NoticeItem(NotifyLevel level, string text, string? detail = null) : TranscriptItem
@@ -59,6 +107,8 @@ public sealed partial class ToolItem : TranscriptItem
 
     public string Id { get; }
     public string Name { get; }
+    /// <summary>A command that the user typed, so its output is an answer and not a step.</summary>
+    public bool ByUser { get; init; }
     [ObservableProperty] public partial string Icon { get; private set; } = "wrench";
     [ObservableProperty] public partial string Verb { get; private set; } = "";
     [ObservableProperty] public partial string Target { get; private set; } = "";
@@ -75,6 +125,9 @@ public sealed partial class ToolItem : TranscriptItem
     [ObservableProperty] public partial bool IsExpanded { get; set; }
     public bool IsRunning => State is ToolState.Running or ToolState.Waiting;
     public bool IsFailed => State == ToolState.Failed;
+    partial void OnStateChanged(ToolState value) => Work?.Refresh();
+    /// <summary>A thread that is only suggested has not started.</summary>
+    public bool HasStartedThread => Name == "project_start_thread" && State == ToolState.Done && Output.StartsWith("Started ", StringComparison.Ordinal);
     public bool HasPatch => Patch is not null;
     public bool HasOutput => Output.Length > 0 && Patch is null;
     public bool CanExpand => HasPatch || HasOutput;
@@ -94,8 +147,8 @@ public sealed partial class ToolItem : TranscriptItem
 
     public void SetResult(IReadOnlyList<ContentBlock> content, JsonNode? details, bool isError, long? ms)
     {
-        State = isError ? ToolState.Failed : ToolState.Done;
         Output = Clean(content.PlainText());
+        State = isError ? ToolState.Failed : ToolState.Done;
         // A new thread gets its number from the result, so its title becomes the link.
         if (!isError && Name == "project_start_thread" && ToolText.StartedThread(Output) is { } id && Target.Length > 0) (Thread, ThreadText, Target) = (id, Target, "");
         var patch = isError ? null : details.Get("patch").Str() ?? (Name == "write" ? ToolText.NewFilePatch(_args) : null);

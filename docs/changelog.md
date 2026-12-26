@@ -5,6 +5,7 @@
 - Faster and lighter. Long answers take a fraction of the processor time, because their text is no longer copied for every new piece. Long conversations open faster and need less memory: in full screen the terminal shows the end first and adds the rest when you scroll up or search. The start is faster too, because model lists are read when they are needed
 - Extensions can call `ctx.Session.LastEntryOf("my-type")` to find their newest entry without reading the whole conversation
 - Desktop app: complete a conversation or session with the check mark on its sidebar row, the one above it, Ctrl+E or `/complete`. It moves to **Archived** at the end of the sidebar and comes back when it goes on
+- Desktop app: conversations are quieter. One line counts tool calls and threads instead of listing every thought and tool call, and **More** shows them all. **Settings > Appearance > Noise-free conversations** turns this off. The iPhone app shows the same
 - The command is also available as `tau`. `tausharp` stays
 - `tau --update` updates TauSharp, as `tau update` does. The options of `update` work as in pi: `--self`, `--extension <source>`, and `--force` to install the current version again. `--all` no longer refreshes the model lists, which `--models` does
 - `tau update --extensions` says which packages changed, from which version to which

@@ -32,9 +32,6 @@ public sealed partial class ChangedFile(string path, string shown) : ObservableO
 /// <summary>One conversation: the transcript, the message box and what the session changed.</summary>
 public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposable
 {
-    /// <summary>Items shown at first. Text controls are costly, so older ones load on request.</summary>
-    private const int PageSize = 80;
-
     private readonly IHarness _harness;
     private readonly ConcurrentQueue<Action> _incoming = new();
     private int _scheduled;
@@ -68,6 +65,8 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
         UI.Dialogs.CollectionChanged += (_, _) => { OnPropertyChanged(nameof(NeedsYou)); OnPropertyChanged(nameof(CurrentDialog)); };
         UI.Notified += (level, text) => { if (level != NotifyLevel.Info || !_quiet) Items.Add(new NoticeItem(level, text)); };
         Items.CollectionChanged += (_, _) => { if (IsNew != _wasNew) { _wasNew = IsNew; OnPropertyChanged(nameof(IsNew)); } };
+        Items.CollectionChanged += OnItemsChanged;
+        UI.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(UI.WorkingMessage)) OnPropertyChanged(nameof(Doing)); };
         UI.EditorTextSet += text => Draft = text;
         UI.UrlRequested += url => UrlRequested?.Invoke(url);
     }
@@ -172,16 +171,13 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
         if (Conversation is not { } c) return;
         // What is still queued belongs to the session as it was before.
         while (_incoming.TryDequeue(out _)) { }
-        Items.Clear(); Changes.Clear(); _older.Clear(); _tools.Clear(); _blocks.Clear(); _growing.Clear();
+        Changes.Clear(); _tools.Clear(); _blocks.Clear(); _growing.Clear();
         var all = new List<TranscriptItem>();
         foreach (var e in c.Transcript)
             if (e.Message is { } m) AddMessage(m, all);
             else all.Add(new NoticeItem(NotifyLevel.Info, e.Note!));
         if (ProjectName is not null) all.RemoveRange(0, all.FindIndex(i => i is not NoticeItem { FromOutside: false }) is >= 0 and var n ? n : all.Count);
-        var from = Math.Max(0, all.Count - PageSize);
-        _older.AddRange(all[..from]);
-        foreach (var i in all[from..]) Items.Add(i);
-        OlderCount = _older.Count;
+        ShowLatest(all);
         IsRunning = c.Session.IsStreaming;
         File = c.Session.SessionFile;
         if (ProjectName is { } project) Title = project;
@@ -210,15 +206,6 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
         string? text = null;
         await RunAsync(async () => text = fork ? await Conversation!.ForkAsync(entryId) : await Conversation!.GoToAsync(entryId, false));
         if (text is not null) Draft = text;
-    }
-
-    [RelayCommand]
-    internal void ShowOlder()
-    {
-        var from = Math.Max(0, _older.Count - PageSize);
-        for (var i = _older.Count - 1; i >= from; i--) Items.Insert(0, _older[i]);
-        _older.RemoveRange(from, _older.Count - from);
-        OlderCount = _older.Count;
     }
 
     private void AddMessage(Message message, ICollection<TranscriptItem> target)
@@ -252,7 +239,7 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
         var json = Json.ToNode(message);
         if (json.Get("command").Str() is { } command)
         {
-            var shell = new ToolItem("", "bash", new() { ["command"] = command }, Environment.CurrentDirectory);
+            var shell = new ToolItem("", "bash", new() { ["command"] = command }, Environment.CurrentDirectory) { ByUser = true };
             shell.SetResult([new TextContent(json.Get("output").Str() ?? "")], null, json.Get("exitCode").Int() is not (null or 0), null);
             return shell;
         }

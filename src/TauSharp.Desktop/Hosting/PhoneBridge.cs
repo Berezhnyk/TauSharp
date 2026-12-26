@@ -204,7 +204,7 @@ internal sealed class PhoneSession : IPhoneSession
     {
         if (_session is not { } s) return;
         _show += PageSize;
-        if (_show > s.Items.Count && s.OlderCount > 0) s.ShowOlder();
+        if (_show > s.ForPhone.Count && s.OlderCount > 0) s.ShowOlder();
         _sent.Clear();
         _all = true;
     }
@@ -216,6 +216,7 @@ internal sealed class PhoneSession : IPhoneSession
         {
             ToolItem t => new Details(_view, id, t.HasPatch ? null : Cut(t.Output), t.Patch is { } patch ? Cut(patch) : null),
             ThinkingItem t => new Details(_view, id, Cut(t.Text), null),
+            WorkItem w => new Details(_view, id, Cut(w.Listing), null),
             NoticeItem n => new Details(_view, id, Cut(n.Detail ?? ""), null),
             _ => new Details(_view, id, null, null),
         });
@@ -297,24 +298,25 @@ internal sealed class PhoneSession : IPhoneSession
         var threads = _main.ProjectOf(s) is { } project
             ? project.Groups.Select(g => new ThreadSection(g.Title, [.. g.Threads.Select(t => new ThreadLine(t.Id, t.Title, t.State, t.Detail, t.IsWorking, t.NeedsYou))])).ToList() : null;
         SendIfNew(ref _state, new ConversationState(_view, _main.RowOf(s) is { } row ? IdOf(row) : "", ToolText.OneLine(s.Title), s.ProjectName is null ? s.FolderName : "Project", s.ModelName, s.IsOpening, s.IsRunning, s.UI.WorkingMessage,
-            s.OlderCount > 0 || s.Items.Count > _show, [.. s.Queue.Select(q => q.Text)], question, s.OpenError, s.UI.ComputerAccess, threads, s.Conversation?.Session.Model?.Key, s.Conversation?.Session.ThinkingLevel.Wire()));
+            s.OlderCount > 0 || s.ForPhone.Count > _show, [.. s.Queue.Select(q => q.Text)], question, s.OpenError, s.UI.ComputerAccess, threads, s.Conversation?.Session.Model?.Key, s.Conversation?.Session.ThinkingLevel.Wire()));
     }
 
     private void SendItems(SessionViewModel s)
     {
+        var items = s.ForPhone;
         // The first item that the phone has stays the first while new ones arrive. Anything else than new items at the end starts over.
-        var from = _sent.Count > 0 ? s.Items.IndexOf(_sent[0].Source) : Math.Max(0, s.Items.Count - _show);
-        var isSame = from >= 0 && s.Items.Count - from >= _sent.Count;
-        for (var i = 0; isSame && i < _sent.Count; i++) isSame = ReferenceEquals(s.Items[from + i], _sent[i].Source);
-        if (!isSame) { _sent.Clear(); _all = true; from = Math.Max(0, s.Items.Count - _show); }
+        var from = _sent.Count > 0 ? items.IndexOf(_sent[0].Source) : Math.Max(0, items.Count - _show);
+        var isSame = from >= 0 && items.Count - from >= _sent.Count;
+        for (var i = 0; isSame && i < _sent.Count; i++) isSame = ReferenceEquals(items[from + i], _sent[i].Source);
+        if (!isSame) { _sent.Clear(); _all = true; from = Math.Max(0, items.Count - _show); }
         var changed = new List<Item>();
-        for (var i = from; i < s.Items.Count; i++)
+        for (var i = from; i < items.Count; i++)
         {
-            var next = Describe(s.Items[i]);
-            if (i - from >= _sent.Count) { _sent.Add((s.Items[i], next)); changed.Add(next); continue; }
+            var next = Describe(items[i]);
+            if (i - from >= _sent.Count) { _sent.Add((items[i], next)); changed.Add(next); continue; }
             var before = _sent[i - from].Sent;
             if (next == before) continue;
-            _sent[i - from] = (s.Items[i], next);
+            _sent[i - from] = (items[i], next);
             if (next.Kind == ItemKind.Text && before.Text.Length > 0 && next.Text.StartsWith(before.Text, StringComparison.Ordinal)) _phone.Send(new MoreText(_view, next.Id, next.Text[before.Text.Length..]));
             else changed.Add(next);
         }
@@ -328,6 +330,7 @@ internal sealed class PhoneSession : IPhoneSession
         TextItem t => new(Number(t), ItemKind.Text, Cut(t.Text)),
         ThinkingItem t => new(Number(t), ItemKind.Thought, t.Gist, "brain", t.Label, t.IsRunning ? StepState.Running : StepState.Done, HasDetails: true),
         ToolItem t => new(Number(t), ItemKind.Step, $"{t.ThreadText} {t.Target}".Trim(), t.Icon, t.Verb, t.IsFailed ? StepState.Failed : t.IsRunning ? StepState.Running : StepState.Done, t.Summary, t.Added, t.Removed, t.CanExpand),
+        WorkItem w => new(Number(w), ItemKind.Step, "", "list-checks", w.Label, w.IsLive ? StepState.Running : StepState.Done, HasDetails: true),
         NoticeItem n => new(Number(n), ItemKind.Notice, Cut(n.Text), n.Icon, State: n.IsError ? StepState.Failed : StepState.None, HasDetails: n.Detail is not null),
         _ => new(Number(item), ItemKind.Notice, ""),
     };

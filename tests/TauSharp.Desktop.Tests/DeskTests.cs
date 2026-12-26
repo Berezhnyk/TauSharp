@@ -85,7 +85,10 @@ public sealed class DeskTests
         Assert.Contains("AwayFromZero", File.ReadAllText(Path.Combine(d.Cwd, "Cart.cs")));
         Assert.Single(d.Session.Changes);
         Assert.Single(d.Session.Items.OfType<UserItem>());
+        Assert.DoesNotContain(d.Session.Shown, i => i.IsStep);
         await d.ShotAsync($"chat-{theme}");
+        d.Session.ToggleStepsCommand.Execute(d.Session.Work);
+        await d.ShotAsync($"steps-{theme}");
         edit.ToggleCommand.Execute(null);
         d.Session.Changes[0].ToggleCommand.Execute(null);
         await d.ShotAsync($"diff-{theme}");
@@ -624,6 +627,7 @@ public sealed class DeskTests
         List<(string Text, Button Button)> Links() => [.. d.Window.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("inlineLink") && b.IsEffectivelyVisible && b.Content is TextBlock)
             .Select(b => (((TextBlock)b.Content!).Text ?? "", b))];
         void Click(string text) { var b = Links().First(l => l.Text == text).Button; b.Command?.Execute(b.CommandParameter); b.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); }
+        d.Session.ToggleStepsCommand.Execute(d.Session.Work);
         d.Session.UI.Notify("#1 Package the desktop app: finished", Extensibility.NotifyLevel.Info);
         await d.Until(() => d.Session.Items.Last() is NoticeItem, "the notice");
         await d.ShotAsync($"mentions-{theme}");
