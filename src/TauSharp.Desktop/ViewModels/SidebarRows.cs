@@ -25,6 +25,8 @@ public sealed partial class SessionRow : SidebarRow
     [ObservableProperty] public partial bool IsRunning { get; set; }
     /// <summary>The agent finished while another session was in front.</summary>
     [ObservableProperty] public partial bool IsUnread { get; set; }
+    /// <summary>The user completed it.</summary>
+    [ObservableProperty] public partial bool IsArchived { get; set; }
     public bool IsOpen => Open is not null;
     public override string Label => Title;
 }
@@ -47,6 +49,8 @@ public sealed partial class FolderGroup(string path) : ObservableObject
     public List<SessionRow> All { get; } = [];
     [ObservableProperty] public partial bool ShowAll { get; set; }
     [ObservableProperty] public partial int HiddenCount { get; set; }
+    /// <summary>All sessions, hidden ones included.</summary>
+    [ObservableProperty] public partial int Count { get; private set; }
     [RelayCommand] private void More() { ShowAll = true; Apply(); }
 
     /// <param name="rows">Latest first.</param>
@@ -64,6 +68,7 @@ public sealed partial class FolderGroup(string path) : ObservableObject
         // Open sessions always show, so that a running one cannot hide.
         var shown = All.Where((r, i) => ShowAll || i < Short || r.IsOpen).ToList();
         Rows.Become(shown);
+        Count = All.Count;
         HiddenCount = All.Count - shown.Count;
     }
 }

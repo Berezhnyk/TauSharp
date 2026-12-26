@@ -120,7 +120,7 @@ public sealed partial class MainViewModel
 
     private async Task DeleteFileAsync(SavedSession saved)
     {
-        try { await Task.Run(() => _harness.DeleteSession(saved)); }
+        try { await Task.Run(() => _harness.DeleteSession(saved)); if (State.Archived.Remove(saved.File)) State.Save(); if (Completed?.File == saved.File) Completed = null; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _harness.Log.Write(LogKind.Notice, e, "Deleting a session"); Problem = $"The session could not be deleted: {e.Message}"; }
     }
 
@@ -160,10 +160,10 @@ public sealed partial class MainViewModel
     private FolderGroup? GroupOf(SidebarRow row) => row is SessionRow s ? Folders.Prepend(Conversations).FirstOrDefault(g => g.All.Contains(s)) : null;
 
     /// <summary>The rows that this one can change places with, as the sidebar shows them.</summary>
-    private IReadOnlyList<SidebarRow> Siblings(SidebarRow row) => row is ProjectRow ? Projects : GroupOf(row)?.Rows ?? (IReadOnlyList<SidebarRow>)[];
+    private IReadOnlyList<SidebarRow> Siblings(SidebarRow row) => row is ProjectRow ? Projects : row is SessionRow { IsArchived: true } ? Archived.Rows : GroupOf(row)?.Rows ?? (IReadOnlyList<SidebarRow>)[];
 
-    /// <summary>A session has no place to remember until its first message is saved. Until then it stays on top.</summary>
-    public bool CanMove(SidebarRow row) => row is not SessionRow { Saved: null };
+    /// <summary>A session has no place to remember until its first message is saved. Until then it stays on top. The archive keeps its own order.</summary>
+    public bool CanMove(SidebarRow row) => row is not (SessionRow { Saved: null } or SessionRow { IsArchived: true });
 
     public bool CanMove(SidebarRow row, int step) => Neighbor(row, step) is not null;
 

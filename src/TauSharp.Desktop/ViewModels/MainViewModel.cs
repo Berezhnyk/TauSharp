@@ -59,7 +59,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     /// <summary>Sessions that were started without a folder.</summary>
     public FolderGroup Conversations { get; }
     /// <summary>All sessions in the sidebar.</summary>
-    public IEnumerable<SessionRow> AllRows => Conversations.All.Concat(Folders.SelectMany(f => f.All));
+    public IEnumerable<SessionRow> AllRows => Conversations.All.Concat(Folders.SelectMany(f => f.All)).Concat(Archived.All);
     public ObservableCollection<ProjectRow> Projects { get; } = [];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSession), nameof(IsStart), nameof(WindowTitle))] public partial SessionViewModel? Session { get; private set; }
     [ObservableProperty] public partial ProjectViewModel? Project { get; private set; }
@@ -166,12 +166,29 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         finally { _reloading = false; IsLoading = false; }
     }
 
+    /// <summary>What was read last.</summary>
+    private IReadOnlyList<SavedSession> _saved = [];
+
     private void Arrange(IReadOnlyList<SavedSession> saved)
     {
+        _saved = saved;
         var rows = AllRows.ToList();
         var coordinators = State.Coordinators.Values.ToHashSet();
         var folders = saved.Select(s => s.Cwd).Concat(_open.Select(s => s.Cwd)).Concat(State.Folders).Append(Conversations.Path).Distinct().ToList();
         var next = new List<(FolderGroup Group, DateTimeOffset Latest)>();
+        SessionRow RowFor(SavedSession s, bool archived)
+        {
+            var open = _open.FirstOrDefault(o => o.File == s.File);
+            var row = rows.FirstOrDefault(r => open is not null && r.Open == open || r.Saved?.File == s.File) ?? new SessionRow { Cwd = s.Cwd };
+            row.Saved = s;
+            if (open is not null && row.Open != open) { row.Open = open; Track(row); }
+            row.Title = ToolText.OneLine(open?.Title ?? s.Title);
+            row.When = ProjectViewModel.When(s.UpdatedAt);
+            row.IsArchived = archived;
+            if (open is not null) open.IsArchived = archived;
+            return row;
+        }
+        var archived = saved.Where(s => IsArchived(s) && !coordinators.Contains(s.File)).OrderByDescending(s => State.Archived[s.File]).ToList();
         foreach (var folder in folders)
         {
             var outside = folder == Conversations.Path;
@@ -179,16 +196,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
             var all = new List<SessionRow>();
             foreach (var s in _open.Where(o => o.Cwd == folder && !_coordinators.ContainsValue(o) && !saved.Any(x => x.File == o.File)).Reverse())
                 all.Add(rows.FirstOrDefault(r => r.Open == s) ?? Track(new SessionRow { Cwd = folder, Title = s.Title, When = "", Open = s }));
-            foreach (var s in saved.Where(s => s.Cwd == folder && !coordinators.Contains(s.File)))
-            {
-                var open = _open.FirstOrDefault(o => o.File == s.File);
-                var row = rows.FirstOrDefault(r => open is not null && r.Open == open || r.Saved?.File == s.File) ?? new SessionRow { Cwd = folder };
-                row.Saved = s;
-                if (open is not null && row.Open != open) { row.Open = open; Track(row); }
-                row.Title = ToolText.OneLine(open?.Title ?? s.Title);
-                row.When = ProjectViewModel.When(s.UpdatedAt);
-                all.Add(row);
-            }
+            all.AddRange(saved.Where(s => s.Cwd == folder && !coordinators.Contains(s.File) && !archived.Contains(s)).Select(s => RowFor(s, false)));
             // A folder whose sessions are gone stays only while the user has it open or picked it.
             if (all.Count == 0 && !outside && !State.Folders.Contains(folder)) continue;
             group.Show(all, State.SessionOrder.GetValueOrDefault(folder));
@@ -197,6 +205,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         }
         var sorted = next.OrderByDescending(n => n.Latest).Select(n => n.Group).ToList();
         if (!Folders.SequenceEqual(sorted)) { Folders.Clear(); foreach (var f in sorted) Folders.Add(f); }
+        Archived.Show(archived.Select(s => RowFor(s, true)), null);
         MarkSelected();
     }
 
@@ -445,6 +454,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         new("fork", "git-fork", "Copy the conversation up to an earlier point", (m, _, _) => m.OpenHistory(true)),
         new("name", "pencil", "Rename this session", (m, s, a) => _ = m.RenameAsync(s, a)),
         new("reload", "refresh-cw", "Load extensions, skills and settings again", (_, s, _) => _ = s.RunAsync(() => s.Conversation!.ReloadAsync())),
+        new("complete", "check", "Complete this conversation and move it to Archived", (m, s, a) => { if (!s.IsArchived) _ = m.CompleteSession(); }),
         new("export", "download", "Save the whole conversation as a file", (m, s, a) => _ = m.ExportAsync(s)),
         new("mcp", "plug", "Add and manage MCP servers", (m, _, _) => _ = m.ShowMcp()),
         new("extensions", "puzzle", "Find and install extensions", (m, _, _) => _ = m.ShowExtensions()),
@@ -486,6 +496,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         .. Projects.Select(p => new PaletteItem(p.Name, "Project", "layers", "Projects", () => OpenProject(p))),
         .. Conversations.All.Select(r => new PaletteItem(r.Title, "Conversation", "message-square", "Sessions", () => Open(r))),
         .. Folders.SelectMany(f => f.All.Select(r => new PaletteItem(r.Title, f.Name, "message-square", "Sessions", () => Open(r)))),
+        .. Archived.All.Select(r => new PaletteItem(r.Title, "Archived", "archive", "Sessions", () => Open(r))),
     ]);
 
     [RelayCommand]

@@ -34,6 +34,17 @@ Where a message mentions a thread, such as "Thread #8", the mention is a link th
 
 Threads are grouped by state, so working, failed, interrupted, stopped and finished ones are easy to tell apart. Open a thread to see how long it has worked, the command or tool that runs now, and its latest steps. After two minutes without anything new, the thread says so: the command may just take long, or it may wait for something, such as a window to be closed. **Stop** ends it and keeps the work, and **Continue** starts it again.
 
+## Complete and archive
+
+When a conversation or session is done, point at it in the sidebar and press the check mark, or press Ctrl+E while it is open. It closes and moves to **Archived**, at the end of the sidebar. **Undo** shows for a few seconds.
+
+- Nothing is deleted. Open **Archived** to read a conversation, or find it with Ctrl+K.
+- Write in an archived conversation and it returns to its list. The same happens when a message arrives for it or when you continue it in the terminal. The arrow button on its row, or Ctrl+E, moves it back without a message.
+- If the agent still works, or a message is not sent yet, the app asks first.
+- In the sidebar, Ctrl+E completes the focused row and goes to the next one.
+
+The archive belongs to the desktop app: the terminal still lists these sessions. A project is archived with [`/project archive`](projects.md).
+
 ## Rename, delete and reorder
 
 Point at a project, a conversation or a session in the sidebar and press **…**, or right-click it.
@@ -56,7 +67,7 @@ For a project, that is the conversation with the coordinator, without the thread
 
 ## Settings
 
-Settings has providers and sign-in, the default provider and model for new sessions, appearance, extensions and shortcuts. Everything except the look of the app is stored in the [shared settings](settings.md). Theme, text size, noise-free conversations, window size, panel widths, open folders and the order of the sidebar are in `desktop.json` in the agent directory.
+Settings has providers and sign-in, the default provider and model for new sessions, appearance, extensions and shortcuts. Everything except the look of the app is stored in the [shared settings](settings.md). Theme, text size, noise-free conversations, window size, panel widths, open folders, the order of the sidebar and what is archived are in `desktop.json` in the agent directory.
 
 ### Local models
 
@@ -105,6 +116,7 @@ The log is in `logs/` in the agent directory, 6 MB at most. Your messages, the m
 | Ctrl+Shift+N | New conversation without a folder |
 | Ctrl+O | Open a folder |
 | Ctrl+Tab | Next open session |
+| Ctrl+E | Complete the conversation, or move it back from **Archived** |
 | Ctrl+B | Show or hide the sidebar |
 | Ctrl+J | Show or hide the side panel |
 | Ctrl+M | Choose a model |

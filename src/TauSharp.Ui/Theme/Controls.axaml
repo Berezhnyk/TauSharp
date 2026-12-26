@@ -75,6 +75,10 @@
   <!-- A sidebar entry: its menu button takes the place of the time and the marks while the pointer is on it. -->
   <Style Selector="Panel.entry > Button.more"><Setter Property="Opacity" Value="0" /></Style>
   <Style Selector="Panel.entry:pointerover > Button.more, Panel.entry.menu > Button.more"><Setter Property="Opacity" Value="1" /></Style>
+  <Style Selector="Panel.entry > Button.done"><Setter Property="Opacity" Value="0" /><Setter Property="IsHitTestVisible" Value="False" /></Style>
+  <Style Selector="Panel.entry:pointerover > Button.done, Panel.entry.menu > Button.done"><Setter Property="Opacity" Value="1" /><Setter Property="IsHitTestVisible" Value="True" /></Style>
+  <!-- With two buttons, the title makes room for them. -->
+  <Style Selector="Panel.entry.two:pointerover StackPanel.state, Panel.entry.two.menu StackPanel.state"><Setter Property="MinWidth" Value="54" /></Style>
   <Style Selector="Panel.entry:pointerover StackPanel.state, Panel.entry.menu StackPanel.state"><Setter Property="Opacity" Value="0" /></Style>
   <Style Selector="Panel.entry.dragged"><Setter Property="Opacity" Value="0.45" /></Style>
   <Style Selector="Button.outline"><Setter Property="BorderThickness" Value="1" /><Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" /></Style>

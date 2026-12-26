@@ -3,7 +3,7 @@
              x:Class="TauSharp.Desktop.Views.SidebarView" x:DataType="vm:MainViewModel" Background="{DynamicResource Rail}">
   <UserControl.DataTemplates>
     <DataTemplate x:DataType="vm:SessionRow">
-      <Panel Classes="entry">
+      <Panel Classes="entry two">
         <Button Classes="row" Classes.selected="{Binding IsSelected}" IsVisible="{Binding !IsRenaming}" ToolTip.Tip="{Binding Title}" ToolTip.ShowDelay="900" KeyDown="OnRowKey" ContextRequested="OnMenu"
                 Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}">
           <DockPanel>
@@ -18,7 +18,17 @@
             <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="2,0,0,0" />
           </DockPanel>
         </Button>
-        <Button Classes="icon more" Width="28" Height="28" MinHeight="28" HorizontalAlignment="Right" Margin="0,0,2,0" IsVisible="{Binding !IsRenaming}" Focusable="False" Click="OnMore" ToolTip.Tip="Rename, move, export or delete" AutomationProperties.Name="Rename, move, export or delete"><c:Icon NameKey="ellipsis" /></Button>
+        <Button Classes="icon done" Width="28" Height="28" MinHeight="28" HorizontalAlignment="Right" Margin="0,0,30,0" Focusable="False" ToolTip.Tip="Complete and move to Archived (Ctrl E)" AutomationProperties.Name="Complete and move to Archived"
+                Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).CompleteCommand}" CommandParameter="{Binding}">
+          <Button.IsVisible><MultiBinding Converter="{x:Static BoolConverters.And}"><Binding Path="!IsRenaming" /><Binding Path="!IsArchived" /></MultiBinding></Button.IsVisible>
+          <c:Icon NameKey="check" />
+        </Button>
+        <Button Classes="icon done" Width="28" Height="28" MinHeight="28" HorizontalAlignment="Right" Margin="0,0,30,0" Focusable="False" ToolTip.Tip="Move back from Archived (Ctrl E)" AutomationProperties.Name="Move back from Archived"
+                Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).CompleteCommand}" CommandParameter="{Binding}">
+          <Button.IsVisible><MultiBinding Converter="{x:Static BoolConverters.And}"><Binding Path="!IsRenaming" /><Binding Path="IsArchived" /></MultiBinding></Button.IsVisible>
+          <c:Icon NameKey="archive-restore" />
+        </Button>
+        <Button Classes="icon more" Width="28" Height="28" MinHeight="28" HorizontalAlignment="Right" Margin="0,0,2,0" IsVisible="{Binding !IsRenaming}" Focusable="False" Click="OnMore" ToolTip.Tip="More actions" AutomationProperties.Name="More actions"><c:Icon NameKey="ellipsis" /></Button>
         <TextBox Text="{Binding Label, Mode=OneTime}" IsVisible="{Binding IsRenaming}" KeyDown="OnRenameKey" LostFocus="OnRenameLeft" PropertyChanged="OnRenameShown" AutomationProperties.Name="New name" />
       </Panel>
     </DataTemplate>
@@ -116,6 +126,21 @@
         </ItemsControl>
 
         <Button Classes="row" Command="{Binding PickFolderCommand}"><StackPanel Orientation="Horizontal" Spacing="10"><c:Icon Classes="muted" NameKey="folder-open" Margin="2,0,0,0" /><TextBlock Classes="soft" Text="Open a folder" VerticalAlignment="Center" /></StackPanel></Button>
+
+        <!-- Completed conversations and sessions of all folders -->
+        <StackPanel Spacing="1" IsVisible="{Binding Archived.Count}">
+          <Button x:Name="ArchiveToggle" Classes="row" Command="{Binding ToggleArchiveCommand}" AutomationProperties.Name="Archived">
+            <DockPanel>
+              <Panel DockPanel.Dock="Right" Width="14" VerticalAlignment="Center"><c:Icon Classes="muted" NameKey="chevron-right" Size="13" IsVisible="{Binding !IsArchiveOpen}" /><c:Icon Classes="muted" NameKey="chevron-down" Size="13" IsVisible="{Binding IsArchiveOpen}" /></Panel>
+              <TextBlock DockPanel.Dock="Right" Classes="small muted" Text="{Binding Archived.Count}" Margin="8,0" VerticalAlignment="Center" />
+              <c:Icon Classes="muted" NameKey="archive" Margin="2,0,10,0" /><TextBlock Classes="soft" Text="Archived" VerticalAlignment="Center" />
+            </DockPanel>
+          </Button>
+          <StackPanel Spacing="1" IsVisible="{Binding IsArchiveOpen}">
+            <ItemsControl ItemsSource="{Binding Archived.Rows}" />
+            <Button Classes="row" Command="{Binding Archived.MoreCommand}" IsVisible="{Binding Archived.HiddenCount}"><TextBlock Classes="small muted" Text="{Binding Archived.HiddenCount, StringFormat='Show {0} more'}" Margin="2,0" VerticalAlignment="Center" /></Button>
+          </StackPanel>
+        </StackPanel>
       </StackPanel>
     </ScrollViewer>
     <!-- Where a dragged row lands -->
