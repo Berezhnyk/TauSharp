@@ -1,7 +1,10 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using TauSharp.Desktop.Controls;
 using TauSharp.Desktop.Hosting;
 using TauSharp.Desktop.ViewModels;
 using TauSharp.Desktop.Views;
@@ -178,6 +181,8 @@ public sealed class KeyboardTests
         Press(d, PhysicalKey.Enter);
         Control? InList() => (TopLevel.GetTopLevel(((Flyout)button.Flyout!).Content as Control)?.FocusManager?.GetFocusedElement() ?? Focused(d)) as Control;
         await d.Until(() => Equals(InList()?.DataContext, levels[now]), "the current level to have the keyboard");
+        Assert.Equal([levels[now]], InList()!.FindAncestorOfType<ItemsControl>()!.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("current")).Select(b => (Ai.ThinkingLevel)b.DataContext!));
+        await Desk.ShotAsync("menu-thinking", TopLevel.GetTopLevel(InList())!);
         var up = now > 0;
         var top = TopLevel.GetTopLevel(InList()!)!;
         top.KeyPressQwerty(up ? PhysicalKey.ArrowUp : PhysicalKey.ArrowDown, RawInputModifiers.None);
@@ -185,5 +190,55 @@ public sealed class KeyboardTests
         Assert.Equal(next, InList()?.DataContext);
         top.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         await d.Until(() => d.Session.Conversation!.Session.ThinkingLevel == next, "the new level");
+    });
+
+    [Theory]
+    [InlineData(AppTheme.Light)]
+    [InlineData(AppTheme.Dark)]
+    public Task A_drop_down_marks_the_current_choice_and_fills_the_one_with_the_keyboard(AppTheme theme) => TestApp.Run(async () =>
+    {
+        await using var d = await OpenAsync(theme);
+        d.Main.ShowSettingsCommand.Execute(null);
+        await d.Main.Settings.ShowCommand.ExecuteAsync(SettingsSection.Model);
+        ComboBox? Find() => d.Window.GetVisualDescendants().OfType<ComboBox>().FirstOrDefault(c => c.IsEffectivelyVisible && c.ItemsSource == SettingsViewModel.TrustChoices);
+        await d.Until(() => Find() is not null, "the drop-down");
+        var box = Find()!;
+        box.Focus(NavigationMethod.Tab);
+        await d.ShotAsync($"select-closed-{theme}".ToLowerInvariant());
+        Press(d, PhysicalKey.Enter);
+        await d.Until(() => box.ContainerFromIndex(box.SelectedIndex) is ComboBoxItem { IsFocused: true }, "the current choice to have the keyboard");
+        var items = Enumerable.Range(0, box.ItemCount).Select(i => (ComboBoxItem)box.ContainerFromIndex(i)!).ToList();
+        var now = box.SelectedIndex;
+        var next = now == 0 ? 1 : now - 1;
+        TopLevel.GetTopLevel(items[0])!.KeyPressQwerty(now == 0 ? PhysicalKey.ArrowDown : PhysicalKey.ArrowUp, RawInputModifiers.None);
+        await d.Until(() => items[next].IsFocused, "the next choice");
+        await Desk.ShotAsync($"select-open-{theme}".ToLowerInvariant(), TopLevel.GetTopLevel(items[0])!);
+        Assert.Equal([now], Indexes(i => i.GetVisualDescendants().OfType<Icon>().Single().IsVisible));
+        Assert.True(d.Window.TryFindResource("Pressed", d.Window.ActualThemeVariant, out var fill));
+        Assert.Equal([next], Indexes(i => i.GetVisualDescendants().OfType<ContentPresenter>().First().Background == fill));
+        IEnumerable<int> Indexes(Func<ComboBoxItem, bool> which) => Enumerable.Range(0, items.Count).Where(i => which(items[i]));
+    });
+
+    [Fact]
+    public Task Switching_an_extension_does_not_move_the_page() => TestApp.Run(async () =>
+    {
+        await using var d = await OpenAsync(AppTheme.Dark);
+        d.Main.ShowSettingsCommand.Execute(null);
+        var settings = d.Main.Settings;
+        await settings.ShowCommand.ExecuteAsync(SettingsSection.Extensions);
+        ToggleSwitch? Find() => d.Window.GetVisualDescendants().OfType<ToggleSwitch>().FirstOrDefault(t => t.IsEffectivelyVisible && t.DataContext is ResourceRow { Name: "mcp" });
+        await d.Until(() => Find() is { Bounds.Height: > 0 }, "the switch");
+        var toggle = Find()!;
+        toggle.Focus(NavigationMethod.Tab);
+        await d.ShotAsync("extensions-before");
+        var before = toggle.TranslatePoint(default, d.Window);
+        toggle.IsChecked = false;
+        var note = await d.FindAsync<Border>("ReloadNote");
+        await d.Until(() => note is { IsEffectivelyVisible: true, Bounds.Width: > 0 }, "the note");
+        await d.ShotAsync("extensions-after");
+        Assert.Equal(before, Find()!.TranslatePoint(default, d.Window));
+        settings.ReloadSessionsCommand.Execute(null);
+        await d.Until(() => !note.IsEffectivelyVisible, "the note to go");
+        Assert.Equal(before, Find()!.TranslatePoint(default, d.Window));
     });
 }

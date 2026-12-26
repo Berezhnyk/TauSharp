@@ -86,10 +86,13 @@ public sealed class Desk : IAsyncDisposable
     }
 
     /// <summary>Saves the window as a picture when <c>TAUSHARP_SHOTS</c> names a folder.</summary>
-    public async Task ShotAsync(string name)
+    public Task ShotAsync(string name) => ShotAsync(name, Window);
+
+    /// <summary>Saves another top level, such as the list that a drop-down opens.</summary>
+    public static async Task ShotAsync(string name, TopLevel top)
     {
         for (var i = 0; i < 12; i++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); await Task.Delay(25); }
-        var frame = Window.CaptureRenderedFrame();
+        var frame = top.CaptureRenderedFrame();
         Assert.NotNull(frame);
         if (Environment.GetEnvironmentVariable("TAUSHARP_SHOTS") is not { Length: > 0 } dir) return;
         Directory.CreateDirectory(dir);

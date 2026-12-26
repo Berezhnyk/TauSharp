@@ -5,6 +5,15 @@
     <Border Background="Transparent" WindowDecorationProperties.ElementRole="TitleBar">
       <Button Classes="icon" Margin="8,0" HorizontalAlignment="Left" Command="{Binding CloseSettingsCommand}" WindowDecorationProperties.ElementRole="User" ToolTip.Tip="Back (Esc)" AutomationProperties.Name="Back"><c:Icon NameKey="chevron-left" /></Button>
     </Border>
+    <!-- In the empty title bar, so that the page stays where it is when this comes and goes. -->
+    <Grid ColumnDefinitions="200,*" MaxWidth="944" DataContext="{Binding Settings}" x:DataType="vm:SettingsViewModel">
+      <!-- The right margin leaves room for the window buttons. -->
+      <Panel Grid.Column="1" Margin="24,0,148,0" IsVisible="{Binding IsExtensions}">
+        <Border x:Name="ReloadNote" Classes="note" Padding="14,0,4,0" Height="36" HorizontalAlignment="Left" VerticalAlignment="Center" WindowDecorationProperties.ElementRole="TitleBar" IsVisible="{Binding ResourcesChanged}">
+          <DockPanel><Button DockPanel.Dock="Right" Classes="outline" MinHeight="28" VerticalAlignment="Center" Command="{Binding ReloadSessionsCommand}" Content="Reload sessions" WindowDecorationProperties.ElementRole="User" /><TextBlock Text="Open sessions keep the earlier selection until they reload." VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" /></DockPanel>
+        </Border>
+      </Panel>
+    </Grid>
     <Grid Grid.Row="1" ColumnDefinitions="200,*" MaxWidth="944" DataContext="{Binding Settings}" x:DataType="vm:SettingsViewModel">
       <StackPanel Margin="12,4" Spacing="1" XYFocus.NavigationModes="Keyboard">
         <TextBlock Classes="heading" Text="Settings" Margin="8,0,0,12" />
@@ -153,9 +162,6 @@
             <TextBlock Classes="heading" Text="Extensions" />
             <TextBlock Classes="soft" TextWrapping="Wrap" LineHeight="20" Text="Extensions add tools, commands and providers. Put your own in the extensions folder." />
             <Button Classes="outline" Click="OnOpenFolder" Content="Open the TauSharp folder" Margin="0,4,0,12" />
-            <Border Classes="note" Margin="0,0,0,12" IsVisible="{Binding ResourcesChanged}">
-              <DockPanel><Button DockPanel.Dock="Right" Classes="outline" Command="{Binding ReloadSessionsCommand}" Content="Reload sessions" /><TextBlock Text="Sessions that are open keep the earlier selection until they reload." VerticalAlignment="Center" TextWrapping="Wrap" /></DockPanel>
-            </Border>
             <SelectableTextBlock Classes="remove" Text="{Binding ResourceError}" TextWrapping="Wrap" IsVisible="{Binding ResourceError, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <ItemsControl ItemsSource="{Binding Resources}">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="22" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
