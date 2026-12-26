@@ -68,12 +68,32 @@ sealed class Computer(Func<IDesktop> open) : IDisposable
     public async Task<IReadOnlyList<ControlInfo>> ControlsAsync(CancellationToken ct)
     {
         if (_reading is { IsCompleted: false }) return []; // A program that hangs. One waiting thread is enough.
+        // The first time takes longer, because Windows and the program get ready for it. That can be more than two seconds.
         _reading = Task.Run(() =>
         {
             // The program is not ours, so its answers can fail in any way, for example because the window has just closed.
-            try { return Desktop.GetControls(); } catch (Exception e) when (e is not OutOfMemoryException) { return []; }
+            try { return WithoutFrames(Desktop.GetControls()); } catch (Exception e) when (e is not OutOfMemoryException) { return []; }
         }, CancellationToken.None);
-        try { return await _reading.WaitAsync(TimeSpan.FromSeconds(2), ct); } catch (TimeoutException) { return []; }
+        try { return await _reading.WaitAsync(TimeSpan.FromSeconds(5), ct); } catch (TimeoutException) { return []; }
+    }
+
+    /// <summary>
+    /// Leaves out what is there twice: an item of a list often holds one button with the same name. A target would then not be clear, and
+    /// the list for the model twice as long. The state of the outer one, such as "selected", is kept.
+    /// </summary>
+    static IReadOnlyList<ControlInfo> WithoutFrames(IReadOnlyList<ControlInfo> controls)
+    {
+        var kept = new List<ControlInfo>();
+        foreach (var control in controls.Distinct())
+        {
+            // The outer one comes first.
+            var frame = control.Kind is "text" or ControlInfo.Area || control.Name.Length == 0 ? -1 : kept.FindLastIndex(k => k.Kind == "item" && k.Name == control.Name && Contains(k.Bounds, control.Bounds));
+            if (frame < 0) { kept.Add(control); continue; }
+            kept[frame] = control with { State = string.Join(", ", new[] { kept[frame].State, control.State }.SelectMany(s => s.Split(", ", StringSplitOptions.RemoveEmptyEntries)).Distinct()) };
+        }
+        return kept;
+
+        static bool Contains(Area outer, Area inner) => inner.X >= outer.X && inner.Y >= outer.Y && inner.X + inner.Width <= outer.X + outer.Width && inner.Y + inner.Height <= outer.Y + outer.Height;
     }
 
     /// <summary>The part of the desktop that is watched.</summary>

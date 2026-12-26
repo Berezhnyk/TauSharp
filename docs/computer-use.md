@@ -30,6 +30,10 @@ The frame, label and ring are not in the screenshots that the model gets, and cl
 
 The agent can put many steps into one call: open a program, click, type, press keys, and draw lines along a list of points. It can look at the result in the same call. That is much faster than one step at a time, because each call waits for the model.
 
+## Skill for Paint
+
+On Windows, TauSharp brings the [skill](resources.md#skills) `ms-paint`. The agent reads it before it draws in Paint. It knows, for example, which of the two colors fills a shape, and that a shape must be finished before the next one. To change it, copy the folder `skills/computer-use/ms-paint` from the program's folder to `~/.tausharp/agent/skills/`: a skill of yours with the same name is used instead.
+
 ## The model that reads the screen
 
 The model of the conversation does not have to see the screen itself. Choose a vision model with `/computer model`, for example one on your own computer in [LM Studio or Ollama](local-models.md). It then gets each screenshot with a question and answers in words, with the positions of buttons and fields. The model of the conversation gets only this text and decides what to do.
@@ -38,7 +42,7 @@ The model of the conversation does not have to see the screen itself. Choose a v
 - What the vision model writes about the screen does go to the model of the conversation. If that one runs in the cloud, so does the text that was read from your screen.
 - Without a choice, the model of the conversation gets the screenshots, if it takes pictures.
 
-On Windows the agent also gets the buttons, fields, menus and texts of the active window from the system, through the interface for screen readers: their names, exact places, which one is selected, and what a field contains. That takes no vision model. Contents of password fields are left out. The rest goes to the model of the conversation, like everything that is read from the screen. Programs that do not tell the system about their controls, such as many games, leave only the picture.
+On Windows the agent also gets the buttons, fields, menus and texts of the active window from the system, through the interface for screen readers: their names, exact places, which one is selected, and what a field contains. Of large areas without controls, such as the canvas of a drawing program, it gets the edges. That takes no vision model. Contents of password fields are left out. The rest goes to the model of the conversation, like everything that is read from the screen. Programs that do not tell the system about their controls, such as many games, leave only the picture.
 
 Large pictures cost a local model a lot of time, so it gets as little as it needs:
 

@@ -18,13 +18,15 @@ public sealed class ComputerUseExtension : IExtension
     IExtensionApi _tau = null!;
     Computer? _computer;
     ComputerUseMode _mode;
-    readonly bool _mayWork;
+    readonly bool _mayWork, _isWindows;
+    /// <summary>Skills for programs that need more knowledge than their controls show. They come with this extension.</summary>
+    internal static string SkillsPath => Path.Combine(AppContext.BaseDirectory, "skills", "computer-use");
     bool _isOffered;
     /// <summary>The conversation that this session works for, when the user allowed computer use there.</summary>
     ComputerUseExtension? _giver;
 
     public ComputerUseExtension() : this(Desktops.Open) => _mayWork = Desktops.MayWork;
-    internal ComputerUseExtension(Func<IDesktop> open) => (_open, _mayWork) = (open, true);
+    internal ComputerUseExtension(Func<IDesktop> open, bool? isWindows = null) => (_open, _mayWork, _isWindows) = (open, true, isWindows ?? OperatingSystem.IsWindows());
 
     public Task InitializeAsync(IExtensionApi tau)
     {
@@ -39,6 +41,8 @@ public sealed class ComputerUseExtension : IExtension
                 new("model", Description: "Choose the model that reads the screen"), new("test", Description: "Check that the model finds things on the screen"),
             }.Where(c => c.Value.StartsWith(typed, StringComparison.OrdinalIgnoreCase))]),
         });
+        // They are listed while computer use is off, too: the agent reads one after it has asked for permission.
+        tau.On<ResourcesDiscoverEvent>((e, _) => { if (_mayWork && _isWindows) e.SkillPaths.Add(SkillsPath); return Task.CompletedTask; });
         tau.On<SessionStartEvent>((_, context) =>
         {
             _giver = tau.GetFlag("computer") as ComputerUseExtension;
@@ -240,13 +244,16 @@ public sealed class ComputerUseExtension : IExtension
         const int most = 90, small = 40;
         // The texts of a dialog say what it asks. Those of a large window are left to the vision model.
         var texts = controls.Count(c => c.Kind != "text") <= small;
-        var lines = controls.Where(c => texts || c.Kind != "text")
+        var lines = controls.Where(c => texts || c.Kind != "text").OrderBy(c => c.Kind != ControlInfo.Area) // There are few areas, and a long list must not cut them off.
             .Select(c => (Control: c, X: c.Bounds.X + c.Bounds.Width / 2, Y: c.Bounds.Y + c.Bounds.Height / 2))
             .Where(c => c.X >= area.X && c.X < area.X + area.Width && c.Y >= area.Y && c.Y < area.Y + area.Height)
             .Select(c =>
             {
                 var (x, y) = machine.FromCapture(area, new((double)(c.X - area.X) / area.Width, (double)(c.Y - area.Y) / area.Height));
-                return $"{x}, {y}  {c.Control.Kind} \"{c.Control.Name}\"{(c.Control.Value is { } value ? $" contains \"{value}\"" : "")}{(c.Control.State.Length > 0 ? $" ({c.Control.State})" : "")}";
+                var (left, top) = machine.FromCapture(area, new((double)(c.Control.Bounds.X - area.X) / area.Width, (double)(c.Control.Bounds.Y - area.Y) / area.Height));
+                var (right, bottom) = machine.FromCapture(area, new((double)(c.Control.Bounds.X + c.Control.Bounds.Width - area.X) / area.Width, (double)(c.Control.Bounds.Y + c.Control.Bounds.Height - area.Y) / area.Height));
+                var edges = c.Control.Kind == ControlInfo.Area ? $" (from {left}, {top} to {right}, {bottom})" : "";
+                return $"{x}, {y}  {c.Control.Kind} \"{c.Control.Name}\"{(c.Control.Value is { } value ? $" contains \"{value}\"" : "")}{(c.Control.State.Length > 0 ? $" ({c.Control.State})" : "")}{edges}";
             }).Distinct().ToList();
         return lines.Count == 0 ? "" : $"\n\nControls of the active window, from the system (x, y):\n{string.Join('\n', lines.Take(most))}{(lines.Count > most ? $"\n{lines.Count - most} more. Look at a part of the screen to see those in it." : "")}";
     }
@@ -443,7 +450,8 @@ public sealed class ComputerUseExtension : IExtension
         {
             if (arguments[prefix + "x"].Num() is { } x && arguments[prefix + "y"].Num() is { } y) { var (px, py) = machine.ToDesktop(x, y); return (px, py, FormattableString.Invariant($"{x}, {y}")); }
             if (arguments[prefix + "target"].Str() is not { Length: > 0 } target) throw new ArgumentException($"{action} needs {prefix}x and {prefix}y, or {prefix}target.");
-            var named = (await machine.ControlsAsync(ct)).Where(c => c.Kind != "text" && c.Name.Equals(target.Trim(), StringComparison.OrdinalIgnoreCase)).Select(c => c.Bounds).Distinct().ToList();
+            var named = (await machine.ControlsAsync(ct)).Where(c => c.Kind != "text" && c.Name.Equals(target.Trim(), StringComparison.OrdinalIgnoreCase))
+                .GroupBy(c => c.Kind == ControlInfo.Area).OrderBy(g => g.Key).FirstOrDefault()?.Select(c => c.Bounds).Distinct().ToList(); // A button or link rather than the picture with the same name
             if (named is [var only])
             {
                 var (cx, cy) = (only.X + only.Width / 2, only.Y + only.Height / 2);

@@ -114,7 +114,10 @@ public class DesktopTests
             $box = New-Object Windows.Forms.TextBox; $box.Text = 'puppy.png'; $box.AccessibleName = 'File name'; $box.Location = '20,60'; $box.Width = 200
             $secret = New-Object Windows.Forms.TextBox; $secret.Text = 'hidden words'; $secret.AccessibleName = 'Password'; $secret.UseSystemPasswordChar = $true; $secret.Location = '20,100'
             $save = New-Object Windows.Forms.Button; $save.Text = 'Save'; $save.Location = '20,140'; $save.Enabled = $false
-            $form.Controls.AddRange(@($check, $box, $secret, $save))
+            $canvas = New-Object Windows.Forms.Panel; $canvas.AccessibleName = 'Canvas'; $canvas.Location = '240,20'; $canvas.Size = '240,260'
+            $frame = New-Object Windows.Forms.Panel; $frame.AccessibleName = 'Frame'; $frame.Location = '20,170'; $frame.Size = '200,120'
+            $inner = New-Object Windows.Forms.Button; $inner.Text = 'Inside'; $frame.Controls.Add($inner)
+            $form.Controls.AddRange(@($check, $box, $secret, $save, $canvas, $frame))
             [Windows.Forms.Application]::Run($form)
             """);
         using var program = Process.Start("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-STA", "-File", script]);
@@ -131,6 +134,10 @@ public class DesktopTests
             Assert.Null(Named("Password").Value);
             Assert.DoesNotContain(controls, c => (c.Name + c.Value).Contains("hidden"));
             Assert.Contains("disabled", Named("Save").State);
+            // A large empty place is an area. A frame around other controls is not.
+            var canvas = Named("Canvas");
+            Assert.Equal((ControlInfo.Area, 240, 260), (canvas.Kind, canvas.Bounds.Width, canvas.Bounds.Height));
+            Assert.Contains(controls, c => c.Name == "Inside"); Assert.DoesNotContain(controls, c => c.Name == "Frame");
             var at = Named("Eraser").Bounds;
             Assert.InRange(at.X, window.Bounds.X + 10, window.Bounds.X + 60); Assert.InRange(at.Y, window.Bounds.Y + 20, window.Bounds.Y + 100);
         }
