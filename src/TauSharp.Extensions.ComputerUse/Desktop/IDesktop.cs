@@ -11,7 +11,11 @@ public sealed record WindowInfo(nint Id, string Title, Area Bounds);
 /// <summary>Something in a window that a person can use or read, as the system knows it.</summary>
 /// <param name="State">Such as "selected" or "disabled", or empty.</param>
 /// <param name="Value">What a field contains.</param>
-public sealed record ControlInfo(string Kind, string Name, Area Bounds, string State = "", string? Value = null);
+public sealed record ControlInfo(string Kind, string Name, Area Bounds, string State = "", string? Value = null)
+{
+    /// <summary>The kind of a large place without controls in it, such as the canvas of a drawing program.</summary>
+    public const string Area = "area";
+}
 
 public enum MouseButton { Left, Right, Middle }
 

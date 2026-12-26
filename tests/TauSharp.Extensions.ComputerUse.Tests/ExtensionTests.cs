@@ -229,6 +229,43 @@ public class ExtensionTests
     }
 
     [Fact]
+    public async Task Areas_come_first_with_their_edges()
+    {
+        var desktop = new FakeDesktop();
+        for (var i = 0; i < 95; i++) desktop.Controls.Add(new("button", $"Color {i}", new(10 + i * 20, 100, 16, 16)));
+        desktop.Controls.Add(new(ControlInfo.Area, "Using Brush on Canvas", new(400, 300, 1000, 600)));
+        await using var h = await Start(desktop, new() { Mode = ComputerUseMode.Look, VisionModel = LocalModel, OverviewSize = 0 });
+        h.Model.Call("screen", new() { ["question"] = "Where is the canvas?" }).Reply("There.").Reply("ok");
+        await h.AskAsync("go");
+        Assert.Contains("from the system (x, y):\n450, 300  area \"Using Brush on Canvas\" (from 200, 150 to 700, 450)\n", Last(h));
+        Assert.EndsWith("6 more. Look at a part of the screen to see those in it.", Last(h));
+    }
+
+    [Fact]
+    public async Task A_button_in_a_list_item_of_the_same_name_counts_once()
+    {
+        // As in the shapes of Paint
+        var desktop = new FakeDesktop { Controls = { new("item", "Oval", new(200, 100, 22, 22), "selected"), new("button", "Oval", new(202, 102, 20, 20), "on"), new("item", "Line", new(240, 100, 22, 22)), new("button", "Other", new(242, 102, 18, 18)) } };
+        await using var h = await Start(desktop, new() { Mode = ComputerUseMode.Control, VisionModel = LocalModel, OverviewSize = 0 });
+        h.Model.Call("screen", new() { ["question"] = "Which shape?" }).Reply("None.")
+            .Call("computer", new() { ["steps"] = new JsonArray(new JsonObject { ["action"] = "click", ["target"] = "Oval" }) }).Reply("ok");
+        await h.AskAsync("go");
+        Assert.EndsWith("(x, y):\n106, 56  button \"Oval\" (selected, on)\n125, 55  item \"Line\"\n125, 55  button \"Other\"", Results(h)[0].Content.PlainText());
+        Assert.Contains("move 212,112", desktop.Log); // Without asking the vision model
+    }
+
+    [Theory]
+    [InlineData(true)] [InlineData(false)]
+    public async Task Brings_a_skill_for_Paint_on_Windows(bool isWindows)
+    {
+        await using var h = await Harness.StartAsync(extensions: [new("computer-use", () => new ComputerUseExtension(() => new FakeDesktop(), isWindows))], model: Blind, mode: RunMode.Interactive);
+        var skill = h.Session.Resources.Skills.SingleOrDefault(s => s.Name == "ms-paint");
+        Assert.Equal(isWindows, skill is not null);
+        if (skill is not null) Assert.Contains("canvas", File.ReadAllText(skill.FilePath));
+        Assert.DoesNotContain(h.Session.Resources.Diagnostics, d => d.Path?.Contains("ms-paint") == true);
+    }
+
+    [Fact]
     public async Task A_vision_model_that_repeats_itself_is_stopped()
     {
         await using var h = await Start(new FakeDesktop(), new() { Mode = ComputerUseMode.Look, VisionModel = LocalModel, OverviewSize = 0 });

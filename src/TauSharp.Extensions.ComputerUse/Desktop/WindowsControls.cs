@@ -11,12 +11,13 @@ namespace TauSharp.Extensions.ComputerUse;
 static class WindowsControls
 {
     const int BoundsId = 30001, TypeId = 30003, NameId = 30005, FocusId = 30008, EnabledId = 30010, IdId = 30011, HelpId = 30013, PasswordId = 30019, OffscreenId = 30022, ValueId = 30045, SelectedId = 30079, ToggleId = 30086, OldStateId = 30096;
-    const int Descendants = 4;
+    const int Children = 2, Descendants = 4, SmallestArea = 100;
 
     static readonly Dictionary<int, string> Kinds = new()
     {
         [50000] = "button", [50002] = "checkbox", [50003] = "combo box", [50004] = "field", [50005] = "link", [50007] = "item", [50011] = "menu item", [50013] = "radio button", [50015] = "slider",
         [50016] = "number field", [50019] = "tab", [50020] = "text", [50024] = "item", [50029] = "item", [50030] = "document", [50031] = "button",
+        [50006] = ControlInfo.Area, [50025] = ControlInfo.Area, [50026] = ControlInfo.Area, [50033] = ControlInfo.Area,
     };
 
     /// <summary>What a person can use in the window, and the texts of a small one. Can take long when the program is busy or the window is large.</summary>
@@ -40,6 +41,13 @@ static class WindowsControls
             if (Get(TypeId) is not int type || !Kinds.TryGetValue(type, out var kind) || Get(OffscreenId) is true) continue;
             if (Get(BoundsId) is not double[] { Length: 4 } b || !(b[2] >= 1 && b[3] >= 1) || b.Any(double.IsInfinity)) continue;
             var value = Get(PasswordId) is true ? null : Text(Get(ValueId));
+            if (kind == ControlInfo.Area)
+            {
+                // Pictures, groups and panes are mostly icons and frames around other controls. A large one with a name and nothing in it is a place to work in, such as the canvas of a drawing program.
+                if (b[2] < SmallestArea || b[3] < SmallestArea || Text(Get(NameId)) is null) continue;
+                element.FindFirst(Children, condition, out var inner);
+                if (inner is not null) continue;
+            }
             var name = Text(Get(NameId)) ?? Text(Get(HelpId)) ?? (kind is "text" ? null : Text(Get(IdId)));
             if (name is null && value is null) continue;
             List<string> state = [];
@@ -82,7 +90,9 @@ static class WindowsControls
     [ComImport, Guid("d22108aa-8ac5-49a5-837b-37bbb3d7591e"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface IUIAutomationElement
     {
-        void SetFocus(); void GetRuntimeId(); void FindFirst(); void FindAll(); void FindFirstBuildCache();
+        void SetFocus(); void GetRuntimeId();
+        void FindFirst(int scope, [MarshalAs(UnmanagedType.IUnknown)] object condition, out IUIAutomationElement? found);
+        void FindAll(); void FindFirstBuildCache();
         void FindAllBuildCache(int scope, [MarshalAs(UnmanagedType.IUnknown)] object condition, IUIAutomationCacheRequest request, out IUIAutomationElementArray? found);
         void BuildUpdatedCache(); void GetCurrentPropertyValue(); void GetCurrentPropertyValueEx();
         void GetCachedPropertyValue(int id, [MarshalAs(UnmanagedType.Struct)] out object? value);

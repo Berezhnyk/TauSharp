@@ -4,6 +4,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <Content Include="skills/**/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="skills/computer-use/%(RecursiveDir)%(Filename)%(Extension)" PackagePath="content/skills/computer-use/;contentFiles/any/net11.0/skills/computer-use/" />
     <ProjectReference Include="../TauSharp.Extensibility/TauSharp.Extensibility.csproj" />
     <InternalsVisibleTo Include="TauSharp.Extensions.ComputerUse.Tests" />
   </ItemGroup>
