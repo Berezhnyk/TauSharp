@@ -22,6 +22,9 @@ internal sealed class InProcessSessions(ProjectStore store) : IAgentSessionFacto
         ThinkingLevel? thinking = null;
         if (request.Thinking is { } level) thinking = Enum.TryParse<ThinkingLevel>(level, ignoreCase: true, out var parsed) ? parsed : throw new ProjectException($"There is no thinking level \"{level}\".");
         var ui = new ThreadUI(context.UI.Theme, onEvent);
+        // What the user has allowed in the conversation counts for its threads too, for example computer use.
+        var flags = new Dictionary<string, object?>();
+        await tau.Events.EmitAsync(EventChannels.SessionFlags, flags);
         var session = await tau.CreateAgentSessionAsync(new AgentSessionOptions
         {
             Cwd = request.WorkingDirectory,
@@ -32,6 +35,7 @@ internal sealed class InProcessSessions(ProjectStore store) : IAgentSessionFacto
             CustomTools = [.. ProjectTools.ForThread(store, request.ThreadId).Select(ToolAdapter.ToDefinition)],
             AppendSystemPrompt = request.SystemPrompt,
             UI = ui,
+            Flags = flags,
         }, ct);
         return new InProcessSession(session, ui, onEvent);
     }

@@ -1053,6 +1053,7 @@ public sealed partial class AgentSession : IAgentSession
         {
             Services = Services, Store = store, Settings = settings, Resources = resources, Model = o.Model ?? (o.SessionFile is null ? Model : null), ThinkingLevel = o.ThinkingLevel ?? (o.SessionFile is null ? ThinkingLevel : null),
             Tools = o.Tools is null ? new() : new(o.Tools.Concat(o.CustomTools.Select(t => t.Name)).ToList(), None: o.Tools.Count + o.CustomTools.Count == 0), CustomTools = o.CustomTools, IncludeExtension = o.IncludeExtension ?? (n => n != creator),
+            Flags = o.Flags?.ToDictionary() ?? [],
         });
         s.UI = o.UI;
         if (o.Name is not null) s.Name = o.Name;

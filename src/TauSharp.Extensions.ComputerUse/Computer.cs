@@ -8,7 +8,7 @@ namespace TauSharp.Extensions.ComputerUse;
 /// </summary>
 sealed class Computer(Func<IDesktop> open) : IDisposable
 {
-    const int LongestSide = 1280;
+    const int LongestSide = 1280, WideSide = 1568, WideHeight = 720;
 
     // Two conversations that move the same mouse would get in each other's way, so one has it until its run ends.
     static readonly Lock Gate = new();
@@ -23,12 +23,17 @@ sealed class Computer(Func<IDesktop> open) : IDisposable
     public IDesktop Desktop => _desktop.Value;
     /// <summary>The display that positions refer to.</summary>
     public DisplayInfo Display { get { var displays = Desktop.GetDisplays(); return displays[_display < displays.Count ? _display : 0]; } }
-    /// <summary>Size of the display as the model knows it.</summary>
-    public (int Width, int Height) Size => SizeOf(Display.Bounds);
+    /// <summary>What positions refer to when the model has seen a picture of only a part of the display.</summary>
+    public Area? View { get; set; }
+    Area Seen => View ?? Display.Bounds;
+    /// <summary>Size of the display, or of the seen part, as the model knows it.</summary>
+    public (int Width, int Height) Size => SizeOf(Seen);
 
     static (int, int) SizeOf(Area area)
     {
-        var factor = Math.Min(1, (double)LongestSide / Math.Max(area.Width, area.Height));
+        int longer = Math.Max(area.Width, area.Height), shorter = Math.Min(area.Width, area.Height);
+        // Text on a very wide screen would be too small to read at the usual width.
+        var factor = Math.Min(1, Math.Max((double)LongestSide / longer, Math.Min((double)WideSide / longer, (double)WideHeight / shorter)));
         return ((int)Math.Round(area.Width * factor), (int)Math.Round(area.Height * factor));
     }
 
@@ -36,7 +41,7 @@ sealed class Computer(Func<IDesktop> open) : IDisposable
     {
         var displays = Desktop.GetDisplays();
         if (number < 1 || number > displays.Count) throw new ArgumentException(displays.Count == 1 ? "There is only display 1." : $"There are displays 1 to {displays.Count}.");
-        (_display, _window) = (number - 1, 0);
+        (_display, _window, View) = (number - 1, 0, null);
     }
 
     /// <summary>Watches one window from now on. An empty title goes back to the display.</summary>
@@ -57,6 +62,20 @@ sealed class Computer(Func<IDesktop> open) : IDisposable
     /// <summary>The watched window, or null while the whole display is watched or when the window is gone.</summary>
     public WindowInfo? Window => _window == 0 ? null : Desktop.GetWindows().FirstOrDefault(w => w.Id == _window);
 
+    Task<IReadOnlyList<ControlInfo>>? _reading;
+
+    /// <summary>The controls of the active window, or none when its program takes too long to tell.</summary>
+    public async Task<IReadOnlyList<ControlInfo>> ControlsAsync(CancellationToken ct)
+    {
+        if (_reading is { IsCompleted: false }) return []; // A program that hangs. One waiting thread is enough.
+        _reading = Task.Run(() =>
+        {
+            // The program is not ours, so its answers can fail in any way, for example because the window has just closed.
+            try { return Desktop.GetControls(); } catch (Exception e) when (e is not OutOfMemoryException) { return []; }
+        }, CancellationToken.None);
+        try { return await _reading.WaitAsync(TimeSpan.FromSeconds(2), ct); } catch (TimeoutException) { return []; }
+    }
+
     /// <summary>The part of the desktop that is watched.</summary>
     public Area Watched
     {
@@ -69,10 +88,45 @@ sealed class Computer(Func<IDesktop> open) : IDisposable
         }
     }
 
-    /// <summary>Shows the user what is watched, until <see cref="Release"/>.</summary>
-    public void Highlight()
+    /// <summary>Brings the first window with this title to the front.</summary>
+    public WindowInfo Activate(string title)
+    {
+        var before = _window;
+        var window = SelectWindow(title) ?? throw new ArgumentException("activate needs a part of the window's title.");
+        if (Desktop.Activate(window.Id)) return window;
+        _window = before;
+        throw new InvalidOperationException($"Windows did not bring \"{window.Title}\" to the front. Click it instead.");
+    }
+
+    /// <summary>Opens a program and waits for its window. Null when none has appeared.</summary>
+    public async Task<WindowInfo?> OpenAsync(string what, CancellationToken ct)
+    {
+        var known = Desktop.GetWindows().Select(w => w.Id).ToHashSet();
+        var front = Desktop.GetWindows().FirstOrDefault()?.Id;
+        Desktop.Launch(what);
+        for (var i = 0; i < 80; i++)
+        {
+            await Task.Delay(100, ct);
+            var windows = Desktop.GetWindows();
+            if (windows.Count == 0 && i > 15) return null; // Not known on this system
+            // Some programs show their open window again instead of a new one.
+            if ((windows.FirstOrDefault(w => !known.Contains(w.Id)) ?? (i > 15 && windows.FirstOrDefault() is { } first && first.Id != front ? first : null)) is not { } window) continue;
+            await Task.Delay(700, ct); // It still builds up its content.
+            Desktop.Activate(window.Id);
+            _window = window.Id;
+            return Window;
+        }
+        return null;
+    }
+
+    /// <summary>Shows the user what is watched or used, until <see cref="Release"/>.</summary>
+    /// <param name="at">Where the mouse goes. The frame is then around the window there, if no other is watched.</param>
+    /// <param name="use">Something happens in the front window, so the frame is around that one, if no other is watched.</param>
+    public void Highlight((int X, int Y)? at = null, bool use = false)
     {
         var window = Window;
+        if (window is null && (use || at is not null))
+            window = Desktop.GetWindows().FirstOrDefault(w => at is not { } p || p.X >= w.Bounds.X && p.Y >= w.Bounds.Y && p.X < w.Bounds.X + w.Bounds.Width && p.Y < w.Bounds.Y + w.Bounds.Height);
         var what = window is null ? "screen" : "window";
         (_highlight ??= Desktop.CreateHighlight())?.Show(Display.Bounds, window, IsActive ? $"TauSharp is using this {what}{(_stopKey is null ? "" : "  ·  Ctrl+Alt+Esc stops")}" : $"TauSharp is looking at this {what}", IsActive);
     }
@@ -81,7 +135,7 @@ sealed class Computer(Func<IDesktop> open) : IDisposable
     public Area ToDesktop(Area part)
     {
         var (width, height) = Size;
-        var bounds = Display.Bounds;
+        var bounds = Seen;
         int left = Math.Clamp(part.X, 0, width - 1), top = Math.Clamp(part.Y, 0, height - 1);
         int right = Math.Clamp(part.X + part.Width, left + 1, width), bottom = Math.Clamp(part.Y + part.Height, top + 1, height);
         int X(int x) => bounds.X + (int)((long)x * bounds.Width / width);
@@ -92,8 +146,8 @@ sealed class Computer(Func<IDesktop> open) : IDisposable
     public (int X, int Y) ToDesktop(double x, double y)
     {
         var (width, height) = Size;
-        if (x < 0 || y < 0 || x > width || y > height) throw new ArgumentException(FormattableString.Invariant($"{x}, {y} is outside of the screen, which is {width} x {height}."));
-        var bounds = Display.Bounds;
+        if (x < 0 || y < 0 || x > width || y > height) throw new ArgumentException(FormattableString.Invariant($"{x}, {y} is outside of {(View is null ? "the screen" : "the last picture")}, which is {width} x {height}."));
+        var bounds = Seen;
         // The middle of the area that the scaled pixel covers.
         return (bounds.X + Math.Min(bounds.Width - 1, (int)((x + 0.5) * bounds.Width / width)), bounds.Y + Math.Min(bounds.Height - 1, (int)((y + 0.5) * bounds.Height / height)));
     }
@@ -102,9 +156,13 @@ sealed class Computer(Func<IDesktop> open) : IDisposable
     public (int X, int Y) FromCapture(Area captured, Place place)
     {
         var (width, height) = Size;
-        var bounds = Display.Bounds;
-        return (Math.Clamp((int)((captured.X - bounds.X + place.X * captured.Width) * width / bounds.Width), 0, width - 1), Math.Clamp((int)((captured.Y - bounds.Y + place.Y * captured.Height) * height / bounds.Height), 0, height - 1));
+        var bounds = Seen;
+        return ((int)((captured.X - bounds.X + place.X * captured.Width) * width / bounds.Width), (int)((captured.Y - bounds.Y + place.Y * captured.Height) * height / bounds.Height));
     }
+
+    /// <summary>A place in a captured area as a pixel of the desktop.</summary>
+    public static (int X, int Y) PixelOf(Area captured, Place place) =>
+        (captured.X + Math.Clamp((int)(place.X * captured.Width), 0, captured.Width - 1), captured.Y + Math.Clamp((int)(place.Y * captured.Height), 0, captured.Height - 1));
 
     /// <summary>A picture for a model that uses the positions itself, no larger than the model's screen.</summary>
     public static Frame Shrink(Frame frame) { var (width, height) = SizeOf(new(0, 0, frame.Width, frame.Height)); return frame.Resize(width, height); }
@@ -134,16 +192,20 @@ sealed class Computer(Func<IDesktop> open) : IDisposable
     /// <summary>Lets the mouse glide, so that the user can follow it.</summary>
     public async Task MoveAsync(int x, int y, CancellationToken ct)
     {
-        const int steps = 14;
         if (_highlight is not null && Desktop.Mouse is { } from)
+        {
+            var steps = Math.Clamp((int)(Distance(from, (x, y)) / 60), 1, 14);
             for (var i = 1; i < steps; i++)
             {
                 var way = 1 - Math.Pow(1 - (double)i / steps, 3); // Slows down at the end
                 Desktop.Move((int)(from.X + (x - from.X) * way), (int)(from.Y + (y - from.Y) * way));
                 await Task.Delay(12, ct);
             }
+        }
         Desktop.Move(x, y);
     }
+
+    static double Distance((int X, int Y) a, (int X, int Y) b) => Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2));
 
     public async Task ClickAsync(int x, int y, MouseButton button, int count, IReadOnlyList<int> held, CancellationToken ct)
     {
@@ -160,19 +222,26 @@ sealed class Computer(Func<IDesktop> open) : IDisposable
         });
     }
 
-    public async Task DragAsync((int X, int Y) from, (int X, int Y) to, IReadOnlyList<int> held, CancellationToken ct)
+    /// <summary>Holds the left button from the first point to the last.</summary>
+    /// <param name="careful">Waits at both ends, which programs need to notice that something is dragged and where it is dropped. Not for lines in a drawing.</param>
+    public async Task DragAsync(IReadOnlyList<(int X, int Y)> points, IReadOnlyList<int> held, bool careful, CancellationToken ct)
     {
-        await MoveAsync(from.X, from.Y, ct);
-        await Task.Delay(50, ct);
+        const int stride = 25;
+        await MoveAsync(points[0].X, points[0].Y, ct);
+        await Task.Delay(careful ? 50 : 20, ct);
         await HoldAsync(held, async () =>
         {
             Desktop.Button(MouseButton.Left, true);
             try
             {
-                await Task.Delay(100, ct);
-                const int steps = 20;
-                for (var i = 1; i <= steps; i++) { Desktop.Move(from.X + (to.X - from.X) * i / steps, from.Y + (to.Y - from.Y) * i / steps); await Task.Delay(15, ct); }
-                await Task.Delay(100, ct);
+                await Task.Delay(careful ? 100 : 20, ct);
+                for (var p = 1; p < points.Count; p++)
+                {
+                    var (from, to) = (points[p - 1], points[p]);
+                    var steps = Math.Max(careful ? 10 : 1, (int)Math.Ceiling(Distance(from, to) / stride));
+                    for (var i = 1; i <= steps; i++) { Desktop.Move(from.X + (to.X - from.X) * i / steps, from.Y + (to.Y - from.Y) * i / steps); await Task.Delay(8, ct); }
+                }
+                await Task.Delay(careful ? 100 : 20, ct);
             }
             finally { Desktop.Button(MouseButton.Left, false); }
         });
