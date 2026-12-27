@@ -61,10 +61,8 @@ server=$!
 
 # Waits for a file that the computer's side writes when it has seen something.
 seen() { wait_for "the computer sees: $1" test -f "$work/$1"; }
-# Prints the middle of what has this text on the screen.
-place() {
-  phone shell uiautomator dump /sdcard/screen.xml > /dev/null
-  phone exec-out cat /sdcard/screen.xml > "$work/screen.xml"
+# Prints the middle of what has this text in the last look at the screen.
+middle() {
   python3 - "$work/screen.xml" "$1" <<'PYTHON'
 import re, sys, xml.etree.ElementTree as xml
 for node in xml.parse(sys.argv[1]).iter("node"):
@@ -75,16 +73,33 @@ for node in xml.parse(sys.argv[1]).iter("node"):
 sys.exit(1)
 PYTHON
 }
+# A finger on the screen of the emulator. What "input tap" sends is no finger for Avalonia on older versions of Android.
+press() {
+  phone emu event mouse "$1" "$2" 0 1
+  sleep 0.1
+  phone emu event mouse "$1" "$2" 0 0
+}
+# Looks at the screen and prints the middle of what has this text.
+place() {
+  local at
+  phone shell uiautomator dump /sdcard/screen.xml > /dev/null
+  phone exec-out cat /sdcard/screen.xml > "$work/screen.xml"
+  # On a slow computer, Android's own status bar can be late, and the question about it covers the app. The same question about
+  # TauSharp stays, so that the check fails.
+  if middle "System UI isn.t responding" > /dev/null; then
+    at="$(middle Wait)"
+    # shellcheck disable=SC2086 # Two numbers.
+    press $at > /dev/null
+    return 1
+  fi
+  middle "$1"
+}
 tap() {
   local at
   wait_for "the screen shows: $1" place "$1"
   at="$(place "$1")"
-  # A finger on the screen of the emulator. What "input tap" sends is no finger for Avalonia on older versions of Android.
   # shellcheck disable=SC2086 # Two numbers.
-  phone emu event mouse $at 0 1
-  sleep 0.1
-  # shellcheck disable=SC2086
-  phone emu event mouse $at 0 0
+  press $at
 }
 open() { phone shell am start -W -n "$(phone shell cmd package resolve-activity --brief "$id" | tail -n 1 | tr -d '\r')"; }
 in_front() { [[ "$(phone shell dumpsys activity activities | grep -i 'ResumedActivity' || true)" == *"$id"* ]]; }
