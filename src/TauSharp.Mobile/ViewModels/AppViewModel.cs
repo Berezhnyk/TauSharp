@@ -89,7 +89,7 @@ public sealed partial class AppViewModel : ObservableObject
         _ = KeepConnectedAsync(_running.Token);
     }
 
-    /// <summary>iOS stops the app soon after it leaves the screen, so it says goodbye first.</summary>
+    /// <summary>The system stops the app soon after it leaves the screen, so it says goodbye first.</summary>
     public void Pause()
     {
         // A made-up computer stays connected.
@@ -139,12 +139,13 @@ public sealed partial class AppViewModel : ObservableObject
         }
     }
 
-    private static string Explain(Exception e) => (e as RefusedException)?.Reason switch
+    private string Explain(Exception e) => (e as RefusedException)?.Reason switch
     {
         RefusalReason.CodeExpired => "This code no longer works. Show a new one on the computer.",
         RefusalReason.OldPhone => "TauSharp on the computer is newer than this app. Update the app.",
         RefusalReason.OldComputer => "This app is newer than TauSharp on the computer. Update TauSharp there.",
         RefusalReason.Removed => "The computer does not know this phone.",
+        _ when !_platform.MayUseNetwork => "This phone does not let TauSharp use the local network. In the phone's settings, allow TauSharp to use nearby devices.",
         _ => "Check that it is on, TauSharp is open there, and this phone is in the same Wi-Fi or connected to Tailscale.",
     };
 
@@ -228,6 +229,7 @@ public sealed partial class AppViewModel : ObservableObject
         (IsPairing, Problem) = (true, null);
         try
         {
+            await _platform.AskForNetworkAsync();
             // The first connection makes iOS ask for the local network, and fails while the question is open.
             for (var attempt = 0; ; attempt++)
                 try
@@ -334,8 +336,8 @@ public sealed partial class AppViewModel : ObservableObject
         _platform.Show(path);
     }
 
-    /// <summary>The system's own view of the text file, from where it can be saved, sent or printed.</summary>
-    [RelayCommand] private void ShareFile() { if (TextFile is { } f) _platform.Show(f.Path); }
+    /// <summary>The system saves, sends or prints the text file.</summary>
+    [RelayCommand] private void ShareFile() { if (TextFile is { } f) _platform.Share(f.Path); }
 
     /// <summary>Returns false on the first page, where the system decides what going back means.</summary>
     public bool GoBack()

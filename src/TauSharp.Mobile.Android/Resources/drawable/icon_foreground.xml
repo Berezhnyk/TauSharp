@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The tau of the iPhone icon, in its coordinates of 1024 x 1024. Android shows the middle 72 of 108. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+  <group android:translateX="18" android:translateY="16.9" android:scaleX="0.0703125" android:scaleY="0.0703125">
+    <path android:fillColor="#161615" android:pathData="M224,276 H800 V410 H580 V646 H696 V778 H580 A134,132 0 0 1 446,646 V410 H224 Z" />
+  </group>
+</vector>

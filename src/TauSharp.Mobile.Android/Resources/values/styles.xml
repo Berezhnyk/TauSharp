@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- What shows until the first page is drawn. -->
+  <style name="App" parent="Theme.AppCompat.DayNight.NoActionBar">
+    <item name="android:windowBackground">@color/canvas</item>
+  </style>
+</resources>

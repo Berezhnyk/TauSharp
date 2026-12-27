@@ -8,7 +8,7 @@ using System.Text;
 namespace TauSharp.Remote;
 
 /// <summary>
-/// What the QR code says: where the computer is, how to recognize it, and a code that lets one phone in. The iPhone's camera opens
+/// What the QR code says: where the computer is, how to recognize it, and a code that lets one phone in. The phone's camera opens
 /// it in the app, because the app claims <c>tausharp:</c> links.
 /// </summary>
 /// <param name="Fingerprint">SHA-256 of the computer's certificate. A connection to anything else ends before the phone says a word.</param>

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>The TauSharp phone app: its views and what is behind them. TauSharp.Mobile.iOS puts it on an iPhone.</Description>
+    <Description>The TauSharp phone app: its views and what is behind them. TauSharp.Mobile.iOS puts it on an iPhone, TauSharp.Mobile.Android on an Android phone.</Description>
     <IsPackable>false</IsPackable>
     <IsTrimmable>true</IsTrimmable>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>

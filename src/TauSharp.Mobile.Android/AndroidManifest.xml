@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:installLocation="auto">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <!-- Since Android 17, an app has to ask before it may talk to a computer in the same network. -->
+  <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+  <!-- The key of the computer works only on this phone, so there is nothing to back up. -->
+  <application android:label="TauSharp" android:icon="@mipmap/icon" android:theme="@style/App" android:allowBackup="false" android:dataExtractionRules="@xml/no_backup" android:supportsRtl="true">
+    <!-- Lets the app that shows a file read this one file. -->
+    <provider android:name="androidx.core.content.FileProvider" android:authorities="com.berezhnyk.tausharp.files" android:exported="false" android:grantUriPermissions="true">
+      <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/files" />
+    </provider>
+  </application>
+</manifest>

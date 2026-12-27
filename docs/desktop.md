@@ -105,7 +105,7 @@ Settings has providers and sign-in, the default provider and model for new sessi
 
 ### Phone
 
-**Phone** lets the [iPhone app](phone.md) connect to this computer and lists the phones that may.
+**Phone** lets the [app for iPhone and Android](phone.md) connect to this computer and lists the phones that may.
 
 ## Updates
 
