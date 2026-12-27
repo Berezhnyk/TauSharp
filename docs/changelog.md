@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- iPhone app: **Try the demo without a computer** shows what the app does, with made-up conversations
+- iPhone app: links to help and to the [privacy policy](https://github.com/Berezhnyk/TauSharp/blob/main/docs/privacy.md), and before you connect it says where your messages go
+- iPad: pages are no longer stretched over the whole width
 - Desktop app: a selection can go through several paragraphs, lists, tables, code blocks and messages, and Ctrl+C or the right-click menu copies all of it. Shift and a click extends it, and holding the pointer above or below the conversation scrolls on
 - Selecting inline code no longer changes its size, and selected text keeps its colors
 

@@ -12,6 +12,10 @@ The app is not in the App Store. Each [release](https://github.com/Berezhnyk/Tau
 
 With a free Apple account, the app works for 7 days and then has to be signed again. Sideloadly can do that by itself while the phone is in the same Wi-Fi. A paid Apple developer account makes it a year. The connection to your computer survives a new signature.
 
+## Try it without a computer
+
+**Try the demo without a computer** on the first page opens a computer that exists only in the app, with made-up conversations. Everything can be tapped, no agent works there, and nothing leaves the phone. To leave, tap **Demo computer** and then **End the demo**.
+
 ## Connect
 
 1. On the computer, open **Settings > Phone** and turn on **Let phones connect**. If the firewall asks, allow private networks.
@@ -61,8 +65,19 @@ Whoever has a connected phone can use your agents, which can run commands on the
 - Each phone gets its own key, which it keeps in the iPhone's keychain. The computer keeps only a hash of it, in `phone.json` in the agent directory.
 - **Remove** in **Settings > Phone** ends a phone's connection and its key at once. Do that when you lose a phone.
 
+The [privacy policy](privacy.md) says what is kept where.
+
+## Help
+
+- **You need TauSharp on a computer first.** It is free, for Windows, macOS and Linux. Get it from the [releases](https://github.com/Berezhnyk/TauSharp/releases); the [quickstart](quickstart.md) goes on from there.
+- **The phone does not find the computer.** The computer has to be on, with the desktop app open. Both have to be in the same Wi-Fi, or signed in to Tailscale. Guest networks often keep devices apart.
+- **It worked before and now it does not.** On the iPhone, look under **Settings > Privacy & Security > Local Network** whether TauSharp is allowed.
+- **The code does not work.** It works once and for 5 minutes. Show a new one under **Settings > Phone** on the computer.
+
+For anything else, [open an issue](https://github.com/Berezhnyk/TauSharp/issues). You get an answer there. Issues are public, so leave out anything private.
+
 ## Build it
 
 The app is C# and [Avalonia](https://avaloniaui.net), like the desktop app. `src/TauSharp.Mobile` has its views, and its tests connect it to the real desktop app on any system. `src/TauSharp.Mobile.iOS` puts it on an iPhone and needs a Mac with Xcode and `dotnet workload install ios`. `eng/iphone.sh` builds the `.ipa` file, and `eng/iphone-test.sh` tries the app in a simulator.
 
-`eng/testflight.sh` signs the `.ipa` file and uploads it to TestFlight. On GitHub, each release does that when the repository has the variable `APPLE_TEAM_ID` and the secrets `APPLE_KEY_ID`, `APPLE_ISSUER_ID` and `APPLE_KEY`, which is the text of an App Store Connect API key with the role Admin. The workflow **iPhone app** does it without a release.
+`eng/testflight.sh` signs the `.ipa` file and uploads it to TestFlight. On GitHub, each release does that when the repository has the variable `APPLE_TEAM_ID` and the secrets `APPLE_KEY_ID`, `APPLE_ISSUER_ID` and `APPLE_KEY`, which is the text of an App Store Connect API key with the role Admin. The workflow **iPhone app** does it without a release. [eng/app-store](../eng/app-store/README.md) has the text and the pictures for the App Store.

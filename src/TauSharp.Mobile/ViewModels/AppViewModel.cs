@@ -53,7 +53,10 @@ public sealed partial class AppViewModel : ObservableObject
     private bool IsInConversation => Page is Page.Conversation or Page.Threads or Page.Thread or Page.File;
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ComputerName))] public partial SavedComputer? Computer { get; private set; }
-    public string ComputerName => Computer?.Name ?? "";
+    public string ComputerName => IsDemo ? Demo.Name : Computer?.Name ?? "";
+    /// <summary>The computer is made up. It is never saved, so the app starts without it.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ComputerName))] public partial bool IsDemo { get; private set; }
+    private Demo? _demo;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowOffline))] public partial bool IsOnline { get; private set; }
     /// <summary>Set after the first try failed, so that a connection that takes a second does not flash a warning.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowOffline))] public partial bool HasFailed { get; private set; }
@@ -89,6 +92,8 @@ public sealed partial class AppViewModel : ObservableObject
     /// <summary>iOS stops the app soon after it leaves the screen, so it says goodbye first.</summary>
     public void Pause()
     {
+        // A made-up computer stays connected.
+        if (IsDemo) return;
         _running?.Cancel();
         _running = null;
         Drop();
@@ -165,6 +170,7 @@ public sealed partial class AppViewModel : ObservableObject
     /// <summary>Sends in the order of the calls. Without a connection, nothing is sent, and the caller keeps what the user wrote.</summary>
     public bool Send(ToComputer message)
     {
+        if (_demo is { } demo) { demo.Receive(message); return true; }
         if (_client is not { } client) return false;
         _sending = SendAsync(_sending, client, message);
         return true;
@@ -207,13 +213,13 @@ public sealed partial class AppViewModel : ObservableObject
         if (PairingLink.Parse(text) is not { } link)
         {
             Problem = "This is not a link from TauSharp. Copy it on the computer, under Settings > Phone.";
-            if (Computer is null) Page = Page.Connect;
+            if (Computer is null && !IsDemo) Page = Page.Connect;
             return;
         }
         (_link, LinkName, Problem, Page) = (link, link.Name, null, Page.Confirm);
     }
 
-    [RelayCommand] private void CancelPairing() { (_link, Problem) = (null, null); Page = Computer is null ? Page.Connect : Page.Home; }
+    [RelayCommand] private void CancelPairing() { (_link, Problem) = (null, null); Page = Computer is null && !IsDemo ? Page.Connect : Page.Home; }
 
     [RelayCommand]
     private async Task Pair()
@@ -227,6 +233,7 @@ public sealed partial class AppViewModel : ObservableObject
                 try
                 {
                     var (client, computer) = await Task.Run(() => RemoteClient.PairAsync(link, _platform.Name));
+                    EndDemo();
                     Pause();
                     Keep(computer);
                     _link = null;
@@ -247,11 +254,30 @@ public sealed partial class AppViewModel : ObservableObject
     [RelayCommand]
     private void Forget()
     {
+        EndDemo();
         Pause();
         Keep(null);
         ForgetWhatShows();
         Problem = null;
         Page = Page.Connect;
+    }
+
+    [RelayCommand]
+    private void StartDemo()
+    {
+        if (IsDemo || Computer is not null) return;
+        ForgetWhatShows();
+        Demo? demo = null;
+        demo = new(m => Dispatcher.UIThread.Post(() => { if (_demo == demo) Receive(m); }));
+        (_demo, IsDemo, IsOnline, Problem, _isFirstOverview, Page) = (demo, true, true, null, true, Page.Home);
+        demo.Start();
+    }
+
+    private void EndDemo()
+    {
+        if (_demo is null) return;
+        _demo.Dispose();
+        (_demo, IsDemo, IsOnline) = (null, false, false);
     }
 
     private void ForgetWhatShows()

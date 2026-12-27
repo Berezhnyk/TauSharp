@@ -11,6 +11,7 @@ Start with the [quickstart](quickstart.md).
 | [Models](models.md) | Providers, sign-in, `models.json`, local servers |
 | [Sessions](sessions.md) | Resume, branch, compact, export; the file format |
 | [Key bindings](keybindings.md) | All shortcuts and how to change them |
+| [Privacy](privacy.md) | What is kept where, and who gets it |
 | [Security](security.md) | What the agent can do, project trust |
 | [Windows](windows.md) | Installer, shells and terminals |
 

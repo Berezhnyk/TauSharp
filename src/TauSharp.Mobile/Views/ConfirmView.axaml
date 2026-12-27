@@ -3,7 +3,7 @@
   <StackPanel Margin="24,56,24,32" Spacing="16">
     <c:Icon NameKey="monitor" Size="44" HorizontalAlignment="Left" />
     <TextBlock Classes="title" Text="{Binding LinkName, StringFormat='Connect to {0}?'}" TextWrapping="Wrap" />
-    <TextBlock Classes="soft" LineHeight="24" TextWrapping="Wrap" Text="Only connect to a computer that you use yourself. What you write here goes to it." />
+    <TextBlock Classes="soft" LineHeight="24" TextWrapping="Wrap" Text="Only connect to a computer that you use yourself. What you write here goes to it, and TauSharp there sends it to the AI models that you set up on that computer." />
     <TextBlock Classes="soft" LineHeight="24" TextWrapping="Wrap" Text="If your phone asks whether TauSharp may find devices on your local network, allow it." />
     <TextBlock Classes="remove" Text="{Binding Problem}" TextWrapping="Wrap" LineHeight="22" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
     <StackPanel Orientation="Horizontal" Spacing="10" Height="50" IsVisible="{Binding IsPairing}"><c:WorkingMark /><TextBlock Text="Connecting" VerticalAlignment="Center" /></StackPanel>

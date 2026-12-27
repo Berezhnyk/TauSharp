@@ -1,0 +1,8 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="TauSharp.Mobile.Views.LinksView">
+  <!-- Apple wants the privacy policy and a way to ask for help within easy reach. -->
+  <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+    <Button Click="OnOpen" Tag="https://github.com/Berezhnyk/TauSharp/blob/main/docs/phone.md#help"><TextBlock Classes="small soft" Text="Help" /></Button>
+    <Button Click="OnOpen" Tag="https://github.com/Berezhnyk/TauSharp/blob/main/docs/privacy.md"><TextBlock Classes="small soft" Text="Privacy policy" /></Button>
+  </StackPanel>
+</UserControl>
