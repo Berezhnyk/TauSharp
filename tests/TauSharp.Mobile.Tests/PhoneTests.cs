@@ -29,15 +29,18 @@ public static class TestApp
 /// <summary>The phone app in a window of an iPhone's size, connected over a real connection to the real desktop app without its window.</summary>
 public sealed class Pair : IAsyncDisposable
 {
-    private sealed class Platform : IPhonePlatform
+    private sealed class Platform(string folder) : IPhonePlatform
     {
+        public string FileFolder => folder;
+        public List<string> Shown { get; } = [];
+        public void Show(string path) => Shown.Add(path);
         public string? Secret { get; set; }
         public string Name => "Test phone";
         public string? Load() => Secret;
         public void Save(string? secret) => Secret = secret;
     }
 
-    private readonly Platform _platform = new();
+    private readonly Platform _platform;
     public string Root { get; } = Directory.CreateTempSubdirectory("tausharp-phone-").FullName;
     public string Cwd { get; }
     public FauxApi Model { get; } = new();
@@ -46,6 +49,9 @@ public sealed class Pair : IAsyncDisposable
     public AppViewModel Phone { get; private set; }
     public Window Window { get; }
     public ConversationViewModel Open => Phone.Conversation;
+    /// <summary>Files that the phone gave to the system to show.</summary>
+    public IReadOnlyList<string> Shown => _platform.Shown;
+    public string Copies => _platform.FileFolder;
     public string? Saved => _platform.Secret;
 
     /// <summary>What the model was asked with.</summary>
@@ -53,6 +59,7 @@ public sealed class Pair : IAsyncDisposable
 
     public Pair(bool dark = false, Action<Pair>? prepare = null)
     {
+        _platform = new(Path.Combine(Root, "phone"));
         Cwd = Directory.CreateDirectory(Path.Combine(Root, "shop")).FullName;
         // Other test programs run at the same time and use the usual port. One of them could take it while a test has turned the phones off.
         var agent = Directory.CreateDirectory(Path.Combine(Root, "agent")).FullName;

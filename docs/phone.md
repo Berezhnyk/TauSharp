@@ -29,13 +29,26 @@ The computer has to be on, and the desktop app has to be open. A computer that s
 - See what needs you, what works and what is recent on the first page. **See all** lists every project, conversation and folder.
 - Read projects, conversations and sessions while the agent works. The steps of an answer are one line, as on the computer; tap it for the list. With **Settings > Appearance > Noise-free conversations** turned off on the computer, tap a step to see its output or changes.
 - Write messages and stop the agent. While it works, a message reaches it before its next step.
+- Open the images, videos and documents of an answer. See [Files](#files).
 - Answer questions. **Asks you** marks what waits for you.
 - Read the threads of a project, answer them, and start, stop, continue or finish them.
 - Hold a message to copy it. Swipe from the left edge to go back.
 
 Without a connection, what you opened stays readable, and what you write stays in the message box.
 
-Not in the app: notifications while it is closed, pictures and settings. The choice of a model and its effort needs a TauSharp on the computer that is newer than 0.1.6. `/compact`, `/reload` and the commands of extensions work, others only on the computer.
+Not in the app: notifications while it is closed, sending pictures and settings. The choice of a model and its effort needs a TauSharp on the computer that is newer than 0.1.6. `/compact`, `/reload` and the commands of extensions work, others only on the computer.
+
+## Files
+
+The images, videos and documents that an answer brought are below it, as [on the computer](desktop.md#images-videos-and-documents). Images show themselves. Tap a file to load it from the computer and open it:
+
+- The iPhone's own preview shows images, videos, audio, PDF, Word, Excel, PowerPoint, tables and web pages. Its share button saves a file, sends it, or opens it in another app. For a format that the iPhone does not know, such as WebM, the preview has only the name and that button.
+- Markdown, text and source code open in the app.
+- A link in an answer opens the file that it leads to, also when that is source code. Pictures in your own messages open too.
+
+A large file shows how far it is. Tap it again to stop, and once more to go on. If the connection ends, loading goes on when it is back. A file that is loaded opens without a connection too, until the app starts again: then the app deletes its copies. **Disconnect this phone** deletes them as well.
+
+Files need a TauSharp on the computer that is newer than 0.1.9. With an older one, the app shows only their names.
 
 ## Safety
 
@@ -43,6 +56,7 @@ Whoever has a connected phone can use your agents, which can run commands on the
 
 - Nothing listens until you turn it on. The computer then waits on port 47611 and turns away every address outside private networks and Tailscale.
 - The code works once and for 5 minutes. It also holds the fingerprint of the computer's certificate, so the phone notices if something else answers in its place. The connection is encrypted with TLS.
+- The phone gets a file only when someone taps it. It can ask for files that the computer listed in a conversation, and for what a link leads to.
 - Each phone gets its own key, which it keeps in the iPhone's keychain. The computer keeps only a hash of it, in `phone.json` in the agent directory.
 - **Remove** in **Settings > Phone** ends a phone's connection and its key at once. Do that when you lose a phone.
 

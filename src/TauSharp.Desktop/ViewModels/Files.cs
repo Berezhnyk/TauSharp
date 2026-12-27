@@ -25,6 +25,11 @@ public sealed partial class ResultFile : ObservableObject
     public ResultFile(ImageContent content, string name) => (_content, Name, Kind, Detail) = (content, name, FileKind.Picture, "Image");
 
     public string Name { get; }
+    /// <summary>For a phone. It stays the same when the conversation is opened again, and does not tell the path.</summary>
+    public string Id => field ??= "f" + PhoneSession.Hash(_content?.Data ?? _path!);
+    /// <summary>The name with an ending that says what it is, which a picture from the conversation does not have by itself.</summary>
+    public string FileName => _content is null ? Name : $"{Name}.{Ending}";
+    private string Ending => _content!.MimeType.Split('/')[^1] switch { "jpeg" => "jpg", "gif" => "gif", "webp" => "webp", _ => "png" };
     /// <summary>The name with the folder, where a list shows it that way.</summary>
     public string? Label { get; init; }
     public string Detail { get; }
@@ -41,8 +46,7 @@ public sealed partial class ResultFile : ObservableObject
     {
         if (_path is not null) return _path;
         var data = Convert.FromBase64String(_content!.Data);
-        var type = _content.MimeType.Split('/')[^1] switch { "jpeg" => "jpg", "gif" => "gif", "webp" => "webp", _ => "png" };
-        var file = Path.Combine(ResultFiles.Scratch, $"{Convert.ToHexString(SHA256.HashData(data))[..12].ToLowerInvariant()}.{type}");
+        var file = Path.Combine(ResultFiles.Scratch, $"{Convert.ToHexString(SHA256.HashData(data))[..12].ToLowerInvariant()}.{Ending}");
         if (!File.Exists(file)) File.WriteAllBytes(file, data);
         return _path = file;
     }

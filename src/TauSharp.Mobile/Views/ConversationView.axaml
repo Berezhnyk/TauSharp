@@ -1,15 +1,30 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:TauSharp.Mobile.ViewModels" xmlns:v="using:TauSharp.Mobile.Views" xmlns:c="using:TauSharp.Ui"
              x:Class="TauSharp.Mobile.Views.ConversationView" x:DataType="vm:ConversationViewModel">
+  <UserControl.Resources>
+    <DataTemplate x:Key="FileCard" x:DataType="vm:FileCard">
+      <Button Classes="file" Command="{Binding OpenCommand}" AutomationProperties.Name="{Binding Name, StringFormat='Open {0}'}">
+        <StackPanel>
+          <Image Source="{Binding Thumbnail}" MaxHeight="260" StretchDirection="DownOnly" HorizontalAlignment="Left" IsVisible="{Binding HasThumbnail}" />
+          <DockPanel Margin="14,10" IsVisible="{Binding ShowsLine}">
+            <c:Icon DockPanel.Dock="Left" NameKey="{Binding Icon}" Size="22" Margin="0,0,14,0" />
+            <StackPanel Spacing="1"><TextBlock Text="{Binding Name}" FontWeight="Medium" TextTrimming="CharacterEllipsis" /><TextBlock Classes="small muted" Text="{Binding Line}" TextTrimming="CharacterEllipsis" /></StackPanel>
+          </DockPanel>
+        </StackPanel>
+      </Button>
+    </DataTemplate>
+    <ItemsPanelTemplate x:Key="FileCards"><StackPanel Spacing="8" /></ItemsPanelTemplate>
+  </UserControl.Resources>
   <UserControl.DataTemplates>
     <DataTemplate x:DataType="vm:YouItem">
       <Border Classes="user" Holding="OnHold">
-        <StackPanel Spacing="6">
+        <StackPanel Spacing="8">
+          <ItemsControl ItemsSource="{Binding Cards}" ItemTemplate="{StaticResource FileCard}" ItemsPanel="{StaticResource FileCards}" IsVisible="{Binding Cards.Count}" />
           <TextBlock Classes="md" Text="{Binding Text}" TextWrapping="Wrap" IsVisible="{Binding Text.Length}" />
           <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Pictures, Converter={x:Static ObjectConverters.IsNotNull}}"><c:Icon Classes="muted" NameKey="image" /><TextBlock Classes="small muted" Text="{Binding Pictures}" /></StackPanel>
         </StackPanel>
       </Border>
     </DataTemplate>
-    <DataTemplate x:DataType="vm:TextItem"><Border Background="Transparent" Holding="OnHold" Padding="0,8"><c:MarkdownView Text="{Binding Text}" /></Border></DataTemplate>
+    <DataTemplate x:DataType="vm:TextItem"><Border Background="Transparent" Holding="OnHold" Padding="0,8"><c:MarkdownView Text="{Binding Text}" OpenFile="{Binding $parent[v:ConversationView].((vm:ConversationViewModel)DataContext).LinkCommand}" /></Border></DataTemplate>
     <DataTemplate x:DataType="vm:StepItem">
       <StackPanel>
         <Button Classes="step" Command="{Binding ToggleCommand}">
@@ -30,6 +45,12 @@
           <c:DiffView Patch="{Binding Patch}" IsVisible="{Binding Patch, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <Border Classes="codeBlock" Padding="14,10" IsVisible="{Binding Output, Converter={x:Static ObjectConverters.IsNotNull}}"><TextBlock Classes="codeText" Text="{Binding Output}" TextWrapping="Wrap" /></Border>
         </Panel>
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:DataType="vm:FilesItem">
+      <StackPanel Margin="0,8,0,12" Spacing="8" IsVisible="{Binding Cards.Count}">
+        <ItemsControl ItemsSource="{Binding Cards}" ItemTemplate="{StaticResource FileCard}" ItemsPanel="{StaticResource FileCards}" />
+        <Button Classes="outline" Command="{Binding ShowAllCommand}" IsVisible="{Binding HiddenCount}" Content="{Binding HiddenCount, StringFormat='Show {0} more files'}" />
       </StackPanel>
     </DataTemplate>
     <DataTemplate x:DataType="vm:NoticeItem">

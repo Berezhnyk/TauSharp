@@ -12,7 +12,13 @@ public sealed class ServeTests
         void Tell(string what, string text = "") { File.WriteAllText(Path.Combine(folder, what + ".new"), text); File.Move(Path.Combine(folder, what + ".new"), Path.Combine(folder, what)); }
         await using var p = new Pair();
         await p.Desk.StartAsync();
-        await p.Desk.NewSessionAsync(p.Cwd);
+        var session = (await p.Desk.NewSessionAsync(p.Cwd))!;
+        while (session.IsOpening) await Task.Delay(100);
+        // For eng/iphone-test.sh, which opens one of them.
+        var files = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Samples"));
+        foreach (var f in files) File.Copy(f, Path.Combine(p.Cwd, Path.GetFileName(f)));
+        p.Model.Reply($"Here are {string.Join(", ", files.Select(f => $"`{Path.GetFileName(f)}`"))}.");
+        Assert.Null(session.SendFromPhone("Show me the files", Extensibility.MessageDelivery.Steer));
         await p.Desk.Phones.SetAsync(true);
         Tell("link", p.Desk.Phones.NewLink(["127.0.0.1"])!.ToString());
         async Task Wait(Func<bool> done) { while (!done()) await Task.Delay(100); }
