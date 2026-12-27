@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.9
 
 - Desktop app: images, videos and documents that the agent made show up as cards below its answer and open in the app. The viewer shows images, video, audio, PDF, Word, Excel, PowerPoint, CSV, Markdown, web pages and text. Links to files in an answer, pictures in a message and the files in the side panel open there too. [What it shows](https://github.com/Berezhnyk/TauSharp/blob/main/docs/desktop.md#images-videos-and-documents)
 - Faster and lighter. Long answers take a fraction of the processor time, because their text is no longer copied for every new piece. Long conversations open faster and need less memory: in full screen the terminal shows the end first and adds the rest when you scroll up or search. The start is faster too, because model lists are read when they are needed
