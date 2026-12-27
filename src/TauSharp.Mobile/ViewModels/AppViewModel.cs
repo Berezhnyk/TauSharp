@@ -6,7 +6,7 @@ using TauSharp.Remote;
 
 namespace TauSharp.Mobile.ViewModels;
 
-public enum Page { Connect, Confirm, Home, All, Archived, Conversation, Threads, Thread, Computer }
+public enum Page { Connect, Confirm, Home, All, Archived, Conversation, Threads, Thread, Computer, File }
 
 /// <summary>The app: which page shows, and the connection to the computer, which it keeps up while the app is in front.</summary>
 public sealed partial class AppViewModel : ObservableObject
@@ -25,6 +25,9 @@ public sealed partial class AppViewModel : ObservableObject
     public AppViewModel(IPhonePlatform platform)
     {
         _platform = platform;
+        Files = new(this, platform.FileFolder);
+        // Left by the last run of the app.
+        Files.DeleteCopies();
         Home = new(this);
         Conversation = new(this);
         try { Computer = platform.Load() is { } saved ? JsonSerializer.Deserialize(saved, RemoteJson.Default.SavedComputer) : null; }
@@ -32,10 +35,11 @@ public sealed partial class AppViewModel : ObservableObject
         Page = Computer is null ? Page.Connect : Page.Home;
     }
 
+    public PhoneFiles Files { get; }
     public HomeViewModel Home { get; }
     public ConversationViewModel Conversation { get; }
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsConnect), nameof(IsConfirm), nameof(IsHome), nameof(IsAll), nameof(IsArchived), nameof(IsConversation), nameof(IsThreads), nameof(IsThread), nameof(IsComputer), nameof(ShowOffline))] public partial Page Page { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsConnect), nameof(IsConfirm), nameof(IsHome), nameof(IsAll), nameof(IsArchived), nameof(IsConversation), nameof(IsThreads), nameof(IsThread), nameof(IsComputer), nameof(IsFile), nameof(ShowOffline))] public partial Page Page { get; private set; }
     public bool IsConnect => Page == Page.Connect;
     public bool IsConfirm => Page == Page.Confirm;
     public bool IsHome => Page == Page.Home;
@@ -45,6 +49,8 @@ public sealed partial class AppViewModel : ObservableObject
     public bool IsThreads => Page == Page.Threads;
     public bool IsThread => Page == Page.Thread;
     public bool IsComputer => Page == Page.Computer;
+    public bool IsFile => Page == Page.File;
+    private bool IsInConversation => Page is Page.Conversation or Page.Threads or Page.Thread or Page.File;
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ComputerName))] public partial SavedComputer? Computer { get; private set; }
     public string ComputerName => Computer?.Name ?? "";
@@ -141,7 +147,7 @@ public sealed partial class AppViewModel : ObservableObject
     {
         (_client, IsOnline, HasFailed, Problem, _isFirstOverview) = (client, true, false, null, true);
         // The computer has forgotten what this phone was looking at.
-        if (Page is Page.Conversation or Page.Threads or Page.Thread)
+        if (IsInConversation)
         {
             // It never heard of a conversation that has no id yet.
             if (Conversation.Id is not { Length: > 0 } id) GiveUpNew();
@@ -182,7 +188,8 @@ public sealed partial class AppViewModel : ObservableObject
             Home.Show(o);
             return;
         }
-        if (message is Closed c && c.View == Conversation.View) { if (Page is Page.Conversation or Page.Threads or Page.Thread) Page = _from; Conversation.Clear(); return; }
+        if (message is Closed c && c.View == Conversation.View) { if (IsInConversation) Page = _from; Conversation.Clear(); return; }
+        if (message is FilePart part) { Files.Receive(part); return; }
         Conversation.Receive(message);
     }
 
@@ -252,6 +259,7 @@ public sealed partial class AppViewModel : ObservableObject
         (Sheet, IsOldComputer, Models, _from) = (null, false, null, Page.Home);
         Home.Clear();
         Conversation.Clear();
+        Files.DeleteCopies();
     }
 
     // ---- Pages ----
@@ -289,6 +297,20 @@ public sealed partial class AppViewModel : ObservableObject
     [RelayCommand] private void ShowThreads() => Page = Page.Threads;
     public void ShowThread(int id) { Conversation.BeginThread(id); Send(new OpenThread(id)); Page = Page.Thread; }
 
+    /// <summary>The text file that is open.</summary>
+    [ObservableProperty] public partial TextFileViewModel? TextFile { get; private set; }
+
+    /// <summary>Text shows here, and the system shows everything else.</summary>
+    public void ShowFile(SharedFile file, string path)
+    {
+        try { if (file.IsText && TextFileViewModel.Read(file, path) is { } text) { (TextFile, Page) = (text, Page.File); return; } }
+        catch (IOException) { Tell("This file could not be read."); return; }
+        _platform.Show(path);
+    }
+
+    /// <summary>The system's own view of the text file, from where it can be saved, sent or printed.</summary>
+    [RelayCommand] private void ShareFile() { if (TextFile is { } f) _platform.Show(f.Path); }
+
     /// <summary>Returns false on the first page, where the system decides what going back means.</summary>
     public bool GoBack()
     {
@@ -298,6 +320,7 @@ public sealed partial class AppViewModel : ObservableObject
             case Page.Confirm: CancelPairing(); return true;
             case Page.Conversation: Send(new Leave()); Conversation.Clear(); Page = _from; return true;
             case Page.Threads: Page = Page.Conversation; return true;
+            case Page.File: (TextFile, Page) = (null, Page.Conversation); return true;
             case Page.Thread: Send(new OpenThread(null)); Page = Page.Threads; return true;
             case Page.Archived: Page = _beforeArchive; return true;
             case Page.All: Page = Page.Home; return true;

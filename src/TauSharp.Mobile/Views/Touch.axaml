@@ -10,6 +10,8 @@
   <!-- After a tap there is no pointer that could rest on something. -->
   <Style Selector="Button:pointerover:not(:pressed) /template/ ContentPresenter"><Setter Property="Background" Value="{Binding $parent[Button].Background}" /></Style>
   <Style Selector="Button.inlineLink"><Setter Property="MinHeight" Value="0" /><Setter Property="Padding" Value="0" /></Style>
+  <!-- As wide as the page for a name, and as wide as itself for a picture. -->
+  <Style Selector="Button.file"><Setter Property="Padding" Value="0" /><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /></Style>
   <Style Selector="Button.choice"><Setter Property="MinHeight" Value="48" /><Setter Property="Padding" Value="14,10" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="BorderBrush" Value="{DynamicResource LineStrong}" /></Style>
   <Style Selector="Button.wide"><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Center" /><Setter Property="MinHeight" Value="50" /></Style>
   <Style Selector="Button.line"><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="Padding" Value="20,0" /><Setter Property="MinHeight" Value="48" /><Setter Property="CornerRadius" Value="0" /><Setter Property="FontWeight" Value="Normal" /></Style>

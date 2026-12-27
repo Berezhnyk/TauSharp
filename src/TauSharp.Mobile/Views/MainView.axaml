@@ -19,6 +19,7 @@
         <v:ConversationView DataContext="{Binding Conversation}" IsVisible="{Binding $parent[v:MainView].((vm:AppViewModel)DataContext).IsConversation}" />
         <v:ThreadsView DataContext="{Binding Conversation}" IsVisible="{Binding $parent[v:MainView].((vm:AppViewModel)DataContext).IsThreads}" />
         <v:ThreadPage DataContext="{Binding Conversation.Thread}" IsVisible="{Binding $parent[v:MainView].((vm:AppViewModel)DataContext).IsThread}" />
+        <v:FileView DataContext="{Binding TextFile}" IsVisible="{Binding $parent[v:MainView].((vm:AppViewModel)DataContext).IsFile}" />
         <v:ComputerView IsVisible="{Binding IsComputer}" />
       </Panel>
     </DockPanel>

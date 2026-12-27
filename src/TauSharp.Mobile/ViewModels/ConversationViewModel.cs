@@ -13,10 +13,12 @@ public abstract partial class ItemViewModel(Item item) : ObservableObject
     public virtual void Append(string text) { }
 }
 
-public sealed class YouItem(Item item) : ItemViewModel(item)
+public sealed class YouItem(Item item, PhoneFiles files) : ItemViewModel(item)
 {
     public string Text => Item.Text;
-    public string? Pictures => Item.Images switch { 0 => null, 1 => "1 picture", var n => $"{n} pictures" };
+    public IReadOnlyList<FileCard> Cards { get; } = FilesItem.Show(item.Files ?? [], files);
+    /// <summary>Older computers only tell how many there are.</summary>
+    public string? Pictures => Cards.Count > 0 ? null : Item.Images switch { 0 => null, 1 => "1 picture", var n => $"{n} pictures" };
 }
 
 public sealed partial class TextItem(Item item) : ItemViewModel(item)
@@ -24,6 +26,35 @@ public sealed partial class TextItem(Item item) : ItemViewModel(item)
     [ObservableProperty] public partial string Text { get; private set; } = item.Text;
     public override void Update(Item item) { base.Update(item); Text = item.Text; }
     public override void Append(string text) => Text += text;
+}
+
+/// <summary>The images, videos and documents that an answer brought.</summary>
+public sealed partial class FilesItem : ItemViewModel
+{
+    private const int Few = 12;
+    private readonly PhoneFiles _files;
+    private bool _all;
+
+    public FilesItem(Item item, PhoneFiles files) : base(item) { _files = files; Cards = []; Show(); }
+
+    [ObservableProperty] public partial IReadOnlyList<FileCard> Cards { get; private set; }
+    [ObservableProperty] public partial int HiddenCount { get; private set; }
+    public override void Update(Item item) { var isSame = item.IsSame(Item); base.Update(item); if (!isSame) Show(); }
+    [RelayCommand] private void ShowAll() { _all = true; Show(); }
+
+    private void Show()
+    {
+        var all = Item.Files ?? [];
+        Cards = Show(_all ? all : all.Take(Few), _files);
+        HiddenCount = all.Count - Cards.Count;
+    }
+
+    internal static List<FileCard> Show(IEnumerable<SharedFile> list, PhoneFiles files)
+    {
+        var cards = list.Select(files.Card).ToList();
+        cards.ForEach(files.Show);
+        return cards;
+    }
 }
 
 public sealed class NoticeItem(Item item) : ItemViewModel(item)
@@ -174,6 +205,8 @@ public sealed partial class ConversationViewModel(AppViewModel app) : ComposerVi
         (_state, Thread, First, _held) = (null, null, null, null);
         ModelsChanged();
         _unheard.Take();
+        LinkCommand = null;
+        App.Files.Leave();
         Items.Clear(); _byId.Clear(); Queue.Clear(); Threads.Clear();
     }
 
@@ -187,6 +220,7 @@ public sealed partial class ConversationViewModel(AppViewModel app) : ComposerVi
             case Details d when d.View == View: (_byId.GetValueOrDefault(d.Item) as StepItem)?.Show(d); break;
             case Heard h: _unheard.Remove(h.Number); Thread?.Heard(h.Number); break;
             case Returned r when r.View == View: First = null; Draft = Unheard.Join(r.Text, Draft); ModelsChanged(); break;
+            case FoundFile f when f.View == View: if (f.File is { } file) App.Files.Open(App.Files.Card(file)); else App.Tell("There is no such file on the computer."); break;
             case ThreadView t when t.View == View && t.Id == Thread?.Id: Thread.Show(t); break;
         }
     }
@@ -199,6 +233,7 @@ public sealed partial class ConversationViewModel(AppViewModel app) : ComposerVi
         ModelsChanged();
         (IsWorking, Doing, HasEarlier, Error, Computer) = (s.IsWorking, s.Doing is { Length: > 0 } d ? d : "Working", s.HasEarlier, s.Error, s.Computer);
         IsLoading = s.IsOpening;
+        if (s.FindsFiles) LinkCommand ??= new RelayCommand<string>(OpenLink);
         if (s.Question?.Id != Question?.Id) Question = s.Question is { } q ? new(q, App.Send) : null;
         if (!Queue.SequenceEqual(s.Queue)) { Queue.Clear(); foreach (var t in s.Queue) Queue.Add(t); }
         HasQueue = Queue.Count > 0;
@@ -231,6 +266,7 @@ public sealed partial class ConversationViewModel(AppViewModel app) : ComposerVi
             if (_byId.TryGetValue(i.Id, out var known)) known.Update(i);
             else Items.Add(_byId[i.Id] = New(i));
         if (First is not null && Items.Any(i => i is YouItem)) { First = null; ModelsChanged(); }
+        if (items.IsAll) App.Files.Resume(Items.SelectMany(i => i switch { YouItem y => y.Cards, FilesItem f => f.Cards, _ => [] }));
         SetEmpty();
         if (first || opened) Opened?.Invoke();
     }
@@ -242,7 +278,7 @@ public sealed partial class ConversationViewModel(AppViewModel app) : ComposerVi
         for (var i = Items.Count - 1; i >= 0; i--) if (!wanted.Contains(Items[i].Id)) { _byId.Remove(Items[i].Id); Items.RemoveAt(i); }
         for (var i = 0; i < list.Count; i++)
         {
-            if (i < Items.Count && Items[i].Id == list[i].Id) { if (Items[i].Item != list[i]) Items[i].Update(list[i]); continue; }
+            if (i < Items.Count && Items[i].Id == list[i].Id) { if (!Items[i].Item.IsSame(list[i])) Items[i].Update(list[i]); continue; }
             if (_byId.Remove(list[i].Id, out var moved)) Items.Remove(moved);
             Items.Insert(i, _byId[list[i].Id] = New(list[i]));
         }
@@ -250,8 +286,9 @@ public sealed partial class ConversationViewModel(AppViewModel app) : ComposerVi
 
     private ItemViewModel New(Item i) => i.Kind switch
     {
-        ItemKind.You => new YouItem(i),
+        ItemKind.You => new YouItem(i, App.Files),
         ItemKind.Text => new TextItem(i),
+        ItemKind.Notice when i.Files is not null => new FilesItem(i, App.Files),
         ItemKind.Notice => new NoticeItem(i),
         _ => new StepItem(i, id => App.Send(new GetDetails(id))),
     };
@@ -284,7 +321,12 @@ public sealed partial class ConversationViewModel(AppViewModel app) : ComposerVi
         (_held, First) = (null, null);
         if (Question is { } q) q.IsSent = false;
         Thread?.Lost();
+        App.Files.Lost();
     }
+
+    /// <summary>Opens the file that a link in an answer leads to. Null when the computer is too old to find it.</summary>
+    [ObservableProperty] public partial IRelayCommand<string>? LinkCommand { get; private set; }
+    private void OpenLink(string? link) { if (link is not null && !App.Send(new FindFile(link))) App.Tell("Not connected. The file is on the computer."); }
 
     protected override void OnStop() => App.Send(new StopWork());
     [RelayCommand] private void Earlier() => App.Send(new ShowEarlier());

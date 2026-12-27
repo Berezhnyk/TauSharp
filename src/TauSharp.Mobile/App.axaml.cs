@@ -16,6 +16,10 @@ public interface IPhonePlatform
     string? Load();
     /// <summary>Null forgets it.</summary>
     void Save(string? secret);
+    /// <summary>For copies of files from the computer. The app deletes it when it starts, and the system may do so before.</summary>
+    string FileFolder { get; }
+    /// <summary>Shows a picture, video or document in front of the app, with a way to save or send it.</summary>
+    void Show(string path);
 }
 
 public sealed class App : Application

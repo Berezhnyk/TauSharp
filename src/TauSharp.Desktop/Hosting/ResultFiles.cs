@@ -56,6 +56,10 @@ public static partial class ResultFiles
     [GeneratedRegex("""\]\(<?([^()<>\r\n]+\.\w{2,8})>?\)|`([^`\r\n]+\.\w{2,8})`|"([^"\r\n]+\.\w{2,8})"|'([^'\r\n]+\.\w{2,8})'|((?:[A-Za-z]:)?[^\s`"'()\[\]<>|*?,;:=]+\.\w{2,8})(?!\w)""")]
     private static partial Regex PathPattern();
 
+    /// <summary>The path in the target of a link, without a line number or heading at its end.</summary>
+    public static string PathOf(string link) =>
+        Uri.TryCreate(link, UriKind.Absolute, out var uri) && link.StartsWith("file:", StringComparison.OrdinalIgnoreCase) ? uri.LocalPath : Regex.Replace(link, @"(#[^/\\]*|(:\d+)+)$", "");
+
     /// <summary>The full path of an existing file, or null.</summary>
     public static string? Find(string path, string cwd)
     {

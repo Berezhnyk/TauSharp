@@ -13,5 +13,7 @@
     <ProjectReference Include="../../src/TauSharp.Desktop/TauSharp.Desktop.csproj" />
     <ProjectReference Include="../../src/TauSharp.Mobile/TauSharp.Mobile.csproj" />
     <Using Include="Xunit" />
+    <!-- The same files as in the tests of the desktop app. -->
+    <None Include="../TauSharp.Desktop.Tests/Samples/**" LinkBase="Samples" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

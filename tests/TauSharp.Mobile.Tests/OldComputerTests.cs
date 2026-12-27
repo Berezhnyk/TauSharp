@@ -13,6 +13,8 @@ public sealed class OldComputerTests
         public string Name => "Test phone";
         public string? Load() => _secret;
         public void Save(string? secret) => _secret = secret;
+        public string FileFolder { get; } = Path.Combine(Path.GetTempPath(), "tausharp-old-computer");
+        public void Show(string path) { }
     }
 
     /// <summary>Takes a message only after the session is open, and knows no fields that came later.</summary>

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Starts the iPhone app in a simulator and connects it to TauSharp on this Mac, over the same encrypted connection as at home.
-# Then it starts the app again, which has to come back with what it keeps in the keychain.
+# Then it starts the app again, which has to come back with what it keeps in the keychain, and opens a file of the computer.
 # Usage: eng/iphone-test.sh <folder for pictures>
 set -euo pipefail
 
@@ -55,6 +55,15 @@ seen gone
 limited 300 xcrun simctl launch "$phone" "$id"
 seen back
 sleep 3
+say "Opening a file"
+limited 180 xcrun simctl terminate "$phone" "$id"
+SIMCTL_CHILD_TAUSHARP_FILE=report.pdf limited 300 xcrun simctl launch "$phone" "$id"
+copy="$(xcrun simctl get_app_container "$phone" "$id" data)/tmp/files"
+for _ in $(seq 60); do if [[ -n "$(find "$copy" -name report.pdf -size +1k 2> /dev/null)" ]]; then break; fi; sleep 1; done
+[[ -n "$(find "$copy" -name report.pdf)" ]]
+# The first preview takes a while on a slow Mac.
+sleep 20
+limited 180 xcrun simctl io "$phone" screenshot "$shots/file.png"
 # The Camera app opens a link in the same way.
 say "Opening a link"
 limited 180 xcrun simctl openurl "$phone" "$(cat "$work/link")"

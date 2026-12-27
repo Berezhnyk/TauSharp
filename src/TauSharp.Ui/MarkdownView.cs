@@ -166,8 +166,8 @@ public sealed class MarkdownView : StackPanel
 
     private Inline LinkTo(string? url, string label)
     {
-        // A drive letter looks like a scheme.
-        if (OpenFile is { } open && url is { Length: > 0 } && url[0] != '#' && (!Uri.TryCreate(url, UriKind.Absolute, out var file) || file.IsFile)) return Link(label, url, _ => open.Execute(url));
+        // A drive letter looks like a scheme, and so does "Cart.cs" in "Cart.cs:12".
+        if (OpenFile is { } open && url is { Length: > 0 } && url[0] != '#' && (!Uri.TryCreate(url, UriKind.Absolute, out var file) || file.IsFile || file.Scheme.Contains('.'))) return Link(label, url, _ => open.Execute(url));
         // Only web and mail addresses open. Anything else stays text with its target visible.
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https" or "mailto"))
             return new Run(url is null || url == label ? label : $"{label} ({url})");

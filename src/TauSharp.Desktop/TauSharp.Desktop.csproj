@@ -31,5 +31,6 @@
     <ProjectReference Include="../TauSharp.Remote/TauSharp.Remote.csproj" />
     <ProjectReference Include="../TauSharp.Ui/TauSharp.Ui.csproj" />
     <InternalsVisibleTo Include="TauSharp.Desktop.Tests" />
+    <InternalsVisibleTo Include="TauSharp.Mobile.Tests" />
   </ItemGroup>
 </Project>

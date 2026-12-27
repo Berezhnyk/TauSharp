@@ -7,6 +7,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using TauSharp.Mobile.ViewModels;
+using TauSharp.Ui;
 
 namespace TauSharp.Mobile.Views;
 
@@ -108,6 +109,24 @@ public sealed partial class SheetView : UserControl
 }
 public sealed partial class QuestionView : UserControl { public QuestionView() => InitializeComponent(); }
 public sealed partial class ThreadsView : UserControl { public ThreadsView() => InitializeComponent(); }
+
+public sealed partial class FileView : UserControl
+{
+    public FileView() => InitializeComponent();
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        Body.Offset = default;
+        Body.Content = DataContext is not TextFileViewModel file ? null : file.Language.ToLowerInvariant() switch
+        {
+            "md" or "markdown" => new MarkdownView { Text = file.Text, Margin = new(20, 16, 20, 24) },
+            "txt" => new TextBlock { Classes = { "md" }, Text = file.Text, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new(20, 16, 20, 24) },
+            _ => new CodeView { Language = file.Language, Code = file.Text, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top, Margin = new(12, 12, 12, 24) },
+        };
+    }
+}
+
 public sealed partial class ThreadPage : UserControl { public ThreadPage() => InitializeComponent(); }
 
 public sealed partial class ComputerView : UserControl

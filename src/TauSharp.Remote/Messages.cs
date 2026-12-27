@@ -7,7 +7,7 @@ namespace TauSharp.Remote;
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "t")]
 [JsonDerivedType(typeof(Hello), "hello"), JsonDerivedType(typeof(Ping), "ping"), JsonDerivedType(typeof(Open), "open"), JsonDerivedType(typeof(StartNew), "new"), JsonDerivedType(typeof(Leave), "leave")]
 [JsonDerivedType(typeof(ShowEarlier), "earlier"), JsonDerivedType(typeof(Say), "say"), JsonDerivedType(typeof(StopWork), "stop"), JsonDerivedType(typeof(Answer), "answer"), JsonDerivedType(typeof(GetDetails), "details")]
-[JsonDerivedType(typeof(OpenThread), "thread"), JsonDerivedType(typeof(ThreadAction), "threadDo"), JsonDerivedType(typeof(Choose), "choose")]
+[JsonDerivedType(typeof(OpenThread), "thread"), JsonDerivedType(typeof(ThreadAction), "threadDo"), JsonDerivedType(typeof(Choose), "choose"), JsonDerivedType(typeof(GetFile), "file"), JsonDerivedType(typeof(FindFile), "find")]
 public abstract record ToComputer;
 
 /// <summary>The first message. It has the code of a QR code the first time, and the key that the computer gave afterwards.</summary>
@@ -40,11 +40,19 @@ public enum ThreadVerb { Send, Choose, Accept, Continue, Stop, Resolve, Reopen }
 /// <param name="Decision">The question that is answered, so that an answer never reaches a newer one.</param>
 /// <param name="Number">For a text, as in <see cref="Say"/>.</param>
 public sealed record ThreadAction(int Id, ThreadVerb Verb, string? Text = null, int? Choice = null, string? Decision = null, int Number = 0) : ToComputer;
+/// <summary>Asks for a piece of a file. The phone asks for the next ones as they arrive, so a large file neither fills the memory nor holds up other messages.</summary>
+/// <param name="File">Id of a <see cref="SharedFile"/>. Older computers list none, so they never get this message.</param>
+/// <param name="From">How much of it the phone has.</param>
+/// <param name="Stamp">Which version that is, as in <see cref="FilePart"/>. When the file is another one by now, it starts over.</param>
+/// <param name="Small">A small version of a picture instead, in one piece.</param>
+public sealed record GetFile(string File, long From = 0, string? Stamp = null, bool Small = false) : ToComputer;
+/// <summary>Asks for the file that a link in the open conversation leads to. Only for a computer that says <see cref="ConversationState.FindsFiles"/>.</summary>
+public sealed record FindFile(string Link) : ToComputer;
 
 /// <summary>What the computer says to the phone.</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "t")]
 [JsonDerivedType(typeof(Welcome), "welcome"), JsonDerivedType(typeof(Refused), "refused"), JsonDerivedType(typeof(Pong), "pong"), JsonDerivedType(typeof(Overview), "overview"), JsonDerivedType(typeof(ConversationState), "state")]
-[JsonDerivedType(typeof(Items), "items"), JsonDerivedType(typeof(MoreText), "more"), JsonDerivedType(typeof(Details), "details"), JsonDerivedType(typeof(ThreadView), "thread"), JsonDerivedType(typeof(Heard), "heard"), JsonDerivedType(typeof(Returned), "returned"), JsonDerivedType(typeof(Closed), "closed")]
+[JsonDerivedType(typeof(Items), "items"), JsonDerivedType(typeof(MoreText), "more"), JsonDerivedType(typeof(Details), "details"), JsonDerivedType(typeof(ThreadView), "thread"), JsonDerivedType(typeof(Heard), "heard"), JsonDerivedType(typeof(Returned), "returned"), JsonDerivedType(typeof(Closed), "closed"), JsonDerivedType(typeof(FilePart), "part"), JsonDerivedType(typeof(FoundFile), "found")]
 public abstract record ToPhone;
 
 /// <param name="Key">The key for later connections. Only sent when the phone used a code.</param>
@@ -81,14 +89,26 @@ public sealed record ThreadSection(string Title, IReadOnlyList<ThreadLine> Threa
 /// <param name="Computer">What the agent may do with the screen, mouse and keyboard. Null when nothing.</param>
 /// <param name="Threads">Null when the conversation belongs to no project.</param>
 /// <param name="ModelId">As in <see cref="ModelOption"/>. Null until a session is open, and from older computers.</param>
+/// <param name="FindsFiles">The phone may send <see cref="FindFile"/>. False from older computers.</param>
 public sealed record ConversationState(int View, string Id, string Title, string Place, string Model, bool IsOpening, bool IsWorking, string? Doing, bool HasEarlier,
-    IReadOnlyList<string> Queue, Question? Question, string? Error, string? Computer, IReadOnlyList<ThreadSection>? Threads, string? ModelId = null, string? Effort = null) : ToPhone;
+    IReadOnlyList<string> Queue, Question? Question, string? Error, string? Computer, IReadOnlyList<ThreadSection>? Threads, string? ModelId = null, string? Effort = null, bool FindsFiles = false) : ToPhone;
 
 public enum ItemKind { You, Text, Thought, Step, Notice }
 public enum StepState { None, Running, Done, Failed }
+/// <summary>A file on the computer that the phone can open.</summary>
+/// <param name="Id">Says nothing about the folder.</param>
+/// <param name="Detail">What it is and how large.</param>
+/// <param name="IsPicture">It has a small version.</param>
+/// <param name="IsText">Text or source code, which the app shows itself.</param>
+public sealed record SharedFile(string Id, string Name, string Detail, string Icon, bool IsPicture = false, bool IsText = false);
 /// <param name="Text">The message, or what a step works on.</param>
-/// <param name="Images">How many pictures the message has. The phone does not get them.</param>
-public sealed record Item(int Id, ItemKind Kind, string Text, string? Icon = null, string? Verb = null, StepState State = StepState.None, string? Summary = null, int Added = 0, int Removed = 0, bool HasDetails = false, int Images = 0);
+/// <param name="Images">How many pictures the message has.</param>
+/// <param name="Files">The pictures of a message, or what an answer brought. Null for anything else, and from older computers.</param>
+public sealed record Item(int Id, ItemKind Kind, string Text, string? Icon = null, string? Verb = null, StepState State = StepState.None, string? Summary = null, int Added = 0, int Removed = 0, bool HasDetails = false, int Images = 0, IReadOnlyList<SharedFile>? Files = null)
+{
+    /// <summary>Records compare lists by reference, and each message has new ones.</summary>
+    public bool IsSame(Item other) => this with { Files = null } == other with { Files = null } && (Files ?? []).SequenceEqual(other.Files ?? []);
+}
 
 /// <summary>New and changed items. New ones follow the last one that the phone has.</summary>
 /// <param name="IsAll">These are all items, and the phone forgets what it had.</param>
@@ -106,6 +126,16 @@ public sealed record Heard(int Number) : ToPhone;
 public sealed record Returned(int View, string Text) : ToPhone;
 /// <summary>The conversation was closed or deleted on the computer.</summary>
 public sealed record Closed(int View) : ToPhone;
+/// <param name="Size">Of the whole file.</param>
+/// <param name="Stamp">Changes when the file changes.</param>
+/// <param name="Problem">Why there is no data.</param>
+public sealed record FilePart(string File, long From, long Size, string Stamp, byte[] Data, bool Small = false, string? Problem = null) : ToPhone
+{
+    /// <summary>Small enough for a slow connection to carry it well within <see cref="Protocol.Silence"/>.</summary>
+    public const int Length = 256 * 1024;
+}
+/// <param name="File">Null when there is no such file.</param>
+public sealed record FoundFile(int View, string Link, SharedFile? File) : ToPhone;
 
 /// <summary>Generated, because an iPhone app cannot make serializers at run time.</summary>
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault, UseStringEnumConverter = true)]

@@ -91,7 +91,7 @@ public sealed class PhoneBridge(MainViewModel main, IHarness harness) : IAsyncDi
 /// </summary>
 internal sealed class PhoneSession : IPhoneSession
 {
-    private const int PageSize = 60, MaxRows = 30, MaxArchived = 200;
+    private const int PageSize = 60, MaxRows = 30, MaxArchived = 200, MaxFiles = 200;
     /// <summary>Longer texts are cut for the phone. The whole text stays on the computer.</summary>
     private const int MaxText = 60_000;
     private static readonly ConditionalWeakTable<object, string> Ids = [];
@@ -113,6 +113,9 @@ internal sealed class PhoneSession : IPhoneSession
     private readonly List<(TranscriptItem Source, Item Sent)> _sent = [];
     private int _show = PageSize;
     private bool _all;
+    /// <summary>The files that this phone was told about, which are the only ones that it can get.</summary>
+    private readonly Dictionary<string, ResultFile> _files = [];
+    private Task _reading = Task.CompletedTask;
 
     public PhoneSession(MainViewModel main, IPhone phone)
     {
@@ -145,6 +148,8 @@ internal sealed class PhoneSession : IPhoneSession
             case StopWork: if (_session?.StopFromPhone() is { } waited) _phone.Send(new Returned(_view, waited)); break;
             case Answer a when _session?.CurrentDialog is { } d && Number(d) == a.Question: d.Answer(a.Choice is { } i ? d.Choices.ElementAtOrDefault(i)?.Value : a.Text); break;
             case GetDetails g: SendDetails(g.Item); break;
+            case GetFile g: _reading = SendFileAsync(_reading, _files.GetValueOrDefault(g.File), g); break;
+            case FindFile f when _session is { } s: _phone.Send(new FoundFile(_view, f.Link, ResultFiles.Find(ResultFiles.PathOf(f.Link), s.Cwd) is { } path ? Share(new(path)) : null)); break;
             case OpenThread t: (_threadId, _thread) = (t.Id, null); break;
             case ThreadAction t: if (t.Number > 0) _phone.Send(new Heard(t.Number)); Act(t); break;
         }
@@ -220,6 +225,21 @@ internal sealed class PhoneSession : IPhoneSession
             NoticeItem n => new Details(_view, id, Cut(n.Detail ?? ""), null),
             _ => new Details(_view, id, null, null),
         });
+    }
+
+    private SharedFile Share(ResultFile file)
+    {
+        var id = file.Id;
+        _files[id] = file;
+        return new(id, file.FileName, file.Detail, file.Icon, file.Kind == FileKind.Picture, file.Kind is FileKind.Text or FileKind.Markdown or FileKind.Code);
+    }
+
+    /// <summary>One after the other, and away from the UI thread, because a disk can be slow.</summary>
+    private async Task SendFileAsync(Task before, ResultFile? file, GetFile wanted)
+    {
+        await before;
+        if (_isGone) return;
+        _phone.Send(await Task.Run(() => FileParts.Read(file, wanted)));
     }
 
     private void Act(ThreadAction t)
@@ -301,7 +321,7 @@ internal sealed class PhoneSession : IPhoneSession
         var threads = _main.ProjectOf(s) is { } project
             ? project.Groups.Select(g => new ThreadSection(g.Title, [.. g.Threads.Select(t => new ThreadLine(t.Id, t.Title, t.State, t.Detail, t.IsWorking, t.NeedsYou))])).ToList() : null;
         SendIfNew(ref _state, new ConversationState(_view, _main.RowOf(s) is { } row ? IdOf(row) : "", ToolText.OneLine(s.Title), s.ProjectName is null ? s.FolderName : "Project", s.ModelName, s.IsOpening, s.IsRunning, s.UI.WorkingMessage,
-            s.OlderCount > 0 || s.ForPhone.Count > _show, [.. s.Queue.Select(q => q.Text)], question, s.OpenError, s.UI.ComputerAccess, threads, s.Conversation?.Session.Model?.Key, s.Conversation?.Session.ThinkingLevel.Wire()));
+            s.OlderCount > 0 || s.ForPhone.Count > _show, [.. s.Queue.Select(q => q.Text)], question, s.OpenError, s.UI.ComputerAccess, threads, s.Conversation?.Session.Model?.Key, s.Conversation?.Session.ThinkingLevel.Wire(), true));
     }
 
     private void SendItems(SessionViewModel s)
@@ -318,7 +338,7 @@ internal sealed class PhoneSession : IPhoneSession
             var next = Describe(items[i]);
             if (i - from >= _sent.Count) { _sent.Add((items[i], next)); changed.Add(next); continue; }
             var before = _sent[i - from].Sent;
-            if (next == before) continue;
+            if (next.IsSame(before)) continue;
             _sent[i - from] = (items[i], next);
             if (next.Kind == ItemKind.Text && before.Text.Length > 0 && next.Text.StartsWith(before.Text, StringComparison.Ordinal)) _phone.Send(new MoreText(_view, next.Id, next.Text[before.Text.Length..]));
             else changed.Add(next);
@@ -327,17 +347,20 @@ internal sealed class PhoneSession : IPhoneSession
         _all = false;
     }
 
-    private static Item Describe(TranscriptItem item) => item switch
+    private Item Describe(TranscriptItem item) => item switch
     {
-        UserItem u => new(Number(u), ItemKind.You, Cut(u.Text), Images: u.Images.Count),
+        UserItem u => new(Number(u), ItemKind.You, Cut(u.Text), Images: u.Images.Count, Files: ShareAll(u.Images)),
         TextItem t => new(Number(t), ItemKind.Text, Cut(t.Text)),
         ThinkingItem t => new(Number(t), ItemKind.Thought, t.Gist, "brain", t.Label, t.IsRunning ? StepState.Running : StepState.Done, HasDetails: true),
         ToolItem t => new(Number(t), ItemKind.Step, $"{t.ThreadText} {t.Target}".Trim(), t.Icon, t.Verb, t.IsFailed ? StepState.Failed : t.IsRunning ? StepState.Running : StepState.Done, t.Summary, t.Added, t.Removed, t.CanExpand),
         WorkItem w => new(Number(w), ItemKind.Step, "", "list-checks", w.Label, w.IsLive ? StepState.Running : StepState.Done, HasDetails: true),
-        FilesItem f => new(Number(f), ItemKind.Notice, f.HasFiles ? $"Files on the computer: {string.Join(", ", f.Files.Select(x => x.Name))}" : "", "file-text"),
+        // Phones with an older app show only the text.
+        FilesItem f => new(Number(f), ItemKind.Notice, f.HasFiles ? $"Files on the computer: {string.Join(", ", f.Files.Select(x => x.Name))}" : "", "file-text", Files: f.HasFiles ? ShareAll(f.All) : []),
         NoticeItem n => new(Number(n), ItemKind.Notice, Cut(n.Text), n.Icon, State: n.IsError ? StepState.Failed : StepState.None, HasDetails: n.Detail is not null),
         _ => new(Number(item), ItemKind.Notice, ""),
     };
+
+    private List<SharedFile>? ShareAll(IReadOnlyList<ResultFile> files) => files.Count == 0 ? null : [.. files.Take(MaxFiles).Select(Share)];
 
     private void SendThread(SessionViewModel s, int id)
     {
@@ -367,7 +390,7 @@ internal sealed class PhoneSession : IPhoneSession
         _ => "",
     };
 
-    private static string Hash(string path) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path)))[..24];
+    internal static string Hash(string path) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path)))[..24];
     private static int Number(object o) => (int)Numbers.GetValue(o, _ => ++_lastNumber);
 
     private static string Cut(string text) => text.Length > MaxText ? text[..(MaxText / 2)] + "\n\n[… middle left out …]\n\n" + text[^(MaxText / 2)..] : text;

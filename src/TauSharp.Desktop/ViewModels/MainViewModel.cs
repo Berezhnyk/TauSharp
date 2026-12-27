@@ -81,7 +81,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     [RelayCommand]
     private void OpenLink(string target)
     {
-        var path = Uri.TryCreate(target, UriKind.Absolute, out var uri) && target.StartsWith("file:", StringComparison.OrdinalIgnoreCase) ? uri.LocalPath : System.Text.RegularExpressions.Regex.Replace(target, @"(#[^/\\]*|(:\d+)+)$", "");
+        var path = ResultFiles.PathOf(target);
         if (Session is { } s && ResultFiles.Find(path, s.Cwd) is { } found) OpenFile(new(found)); else Problem = $"There is no file {path}.";
     }
     [RelayCommand] private void CloseViewer() => Viewer = null;

@@ -1,0 +1,13 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:TauSharp.Mobile.ViewModels" xmlns:v="using:TauSharp.Mobile.Views" xmlns:c="using:TauSharp.Ui"
+             x:Class="TauSharp.Mobile.Views.FileView" x:DataType="vm:TextFileViewModel">
+  <Grid RowDefinitions="Auto,*">
+    <Border Classes="bar">
+      <DockPanel Height="54" Margin="4,0">
+        <Button DockPanel.Dock="Left" Classes="icon" Command="{Binding $parent[v:MainView].((vm:AppViewModel)DataContext).BackCommand}" AutomationProperties.Name="Back"><c:Icon NameKey="chevron-left" Size="22" /></Button>
+        <Button DockPanel.Dock="Right" Classes="icon" Command="{Binding $parent[v:MainView].((vm:AppViewModel)DataContext).ShareFileCommand}" AutomationProperties.Name="Save or send"><c:Icon NameKey="external-link" Size="20" /></Button>
+        <StackPanel VerticalAlignment="Center" Margin="4,0,8,0"><TextBlock Classes="strong" Text="{Binding Name}" TextTrimming="CharacterEllipsis" /><TextBlock Classes="small muted" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" /></StackPanel>
+      </DockPanel>
+    </Border>
+    <ScrollViewer Grid.Row="1" x:Name="Body" HorizontalScrollBarVisibility="Disabled" />
+  </Grid>
+</UserControl>
