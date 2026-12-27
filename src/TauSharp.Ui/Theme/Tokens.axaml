@@ -112,7 +112,7 @@
       <SolidColorBrush x:Key="Remove" Color="#FF9486" />
       <SolidColorBrush x:Key="RemoveFill" Color="#3A1C18" />
       <SolidColorBrush x:Key="Link" Color="#8CBBFF" />
-      <SolidColorBrush x:Key="Selection" Color="#6B6200" />
+      <SolidColorBrush x:Key="Selection" Color="#524B00" />
       <SolidColorBrush x:Key="Scrim" Color="#99000000" />
       <SolidColorBrush x:Key="MarkOff" Color="#55554F" />
       <!-- Switches: the base theme keeps a white knob, which disappears on a light track. -->

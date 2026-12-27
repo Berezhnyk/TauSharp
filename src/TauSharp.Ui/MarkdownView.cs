@@ -101,6 +101,9 @@ public sealed class MarkdownView : StackPanel
     private Control List(ListBlock list)
     {
         var grid = new Grid { ColumnDefinitions = new("Auto,*"), RowSpacing = list.IsLoose ? 10 : 5, ColumnSpacing = 10 };
+        // Copied text shows how deep a nested list is.
+        var indent = "";
+        for (var parent = list.Parent; parent is not null; parent = parent.Parent) if (parent is ListItemBlock) indent += "  ";
         var number = int.TryParse(list.OrderedStart, out var n) ? n : 1;
         foreach (var item in list.OfType<ListItemBlock>())
         {
@@ -108,6 +111,7 @@ public sealed class MarkdownView : StackPanel
             grid.RowDefinitions.Add(new(GridLength.Auto));
             var marker = new TextBlock { Text = list.IsOrdered ? $"{number++}." : "•", HorizontalAlignment = HorizontalAlignment.Right }.With("md", "marker");
             var body = Stack(item, 6);
+            SelectionArea.SetLead(body, $"{(row == 0 && indent == "" ? "\n\n" : "\n")}{indent}{(list.IsOrdered ? marker.Text : "-")} ");
             Grid.SetRow(marker, row);
             Grid.SetRow(body, row);
             Grid.SetColumn(body, 1);
@@ -129,6 +133,7 @@ public sealed class MarkdownView : StackPanel
             foreach (var (cell, c) in row.OfType<TableCell>().Select((cell, c) => (cell, c)))
             {
                 var border = new Border { Child = Stack(cell, 4) }.With(row.IsHeader ? "cellHeader" : "cell");
+                SelectionArea.SetLead(border, c > 0 ? "\t" : r > 0 ? "\n" : "\n\n");
                 Grid.SetRow(border, r);
                 Grid.SetColumn(border, c);
                 grid.Children.Add(border);
