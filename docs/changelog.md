@@ -2,11 +2,14 @@
 
 ## Unreleased
 
+- Desktop app: a selection can go through several paragraphs, lists, tables, code blocks and messages, and Ctrl+C or the right-click menu copies all of it. Shift and a click extends it, and holding the pointer above or below the conversation scrolls on
+- Selecting inline code no longer changes its size, and selected text keeps its colors
+
+## 0.1.10
+
 - iPhone app: the images, videos and documents of an answer open on the phone. Images show themselves below the answer, and a tap loads a file from the computer into the iPhone's preview, which can also save or send it. Markdown, text, source code and links to files open too. Needs this version on the computer as well. [How it works](https://github.com/Berezhnyk/TauSharp/blob/main/docs/phone.md#files)
 - iPhone app: what you completed on the computer is under **Archived**, at the end of **See all**. A new message moves a conversation back. The first page says so when nothing is recent, instead of only showing **See all**
 - Desktop app: two quick changes on the settings page of an extension no longer undo each other
-- Desktop app: a selection can go through several paragraphs, lists, tables, code blocks and messages, and Ctrl+C or the right-click menu copies all of it. Shift and a click extends it, and holding the pointer above or below the conversation scrolls on
-- Selecting inline code no longer changes its size, and selected text keeps its colors
 
 ## 0.1.9
 
