@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- iPhone app: what you completed on the computer is under **Archived**, at the end of **See all**. A new message moves a conversation back. The first page says so when nothing is recent, instead of only showing **See all**
+- Desktop app: two quick changes on the settings page of an extension no longer undo each other
+
+## 0.1.9
+
 - Desktop app: images, videos and documents that the agent made show up as cards below its answer and open in the app. The viewer shows images, video, audio, PDF, Word, Excel, PowerPoint, CSV, Markdown, web pages and text. Links to files in an answer, pictures in a message and the files in the side panel open there too. [What it shows](https://github.com/Berezhnyk/TauSharp/blob/main/docs/desktop.md#images-videos-and-documents)
 - Faster and lighter. Long answers take a fraction of the processor time, because their text is no longer copied for every new piece. Long conversations open faster and need less memory: in full screen the terminal shows the end first and adds the rest when you scroll up or search. The start is faster too, because model lists are read when they are needed
 - Extensions can call `ctx.Session.LastEntryOf("my-type")` to find their newest entry without reading the whole conversation

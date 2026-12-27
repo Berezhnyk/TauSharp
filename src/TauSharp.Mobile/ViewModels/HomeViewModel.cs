@@ -45,6 +45,17 @@ public sealed partial class HomeViewModel(AppViewModel app) : ComposerViewModel(
     /// <summary>What needs the user, what works, and the latest, from everywhere.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRecent))] public partial IReadOnlyList<RowViewModel> Recent { get; private set; } = [];
     public bool HasRecent => Recent.Count > 0;
+    /// <summary>Stands in place of the latest when there are none.</summary>
+    [ObservableProperty] public partial string NoRecent { get; private set; } = "";
+
+    /// <summary>What the user completed on the computer.</summary>
+    public ObservableCollection<RowViewModel> Archived { get; } = [];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasArchived))] public partial int ArchivedCount { get; private set; }
+    public bool HasArchived => ArchivedCount > 0;
+    /// <summary>Set when the computer has more than it sends.</summary>
+    [ObservableProperty] public partial string? MoreArchived { get; private set; }
+    /// <summary>TauSharp there is too old to send what is archived.</summary>
+    [ObservableProperty] public partial bool HidesArchive { get; private set; }
     public ObservableCollection<SectionViewModel> Sections { get; } = [];
     [ObservableProperty] public partial bool IsLoading { get; private set; } = true;
     [ObservableProperty] public partial bool NeedsProvider { get; private set; }
@@ -55,6 +66,8 @@ public sealed partial class HomeViewModel(AppViewModel app) : ComposerViewModel(
     public void Clear()
     {
         Sections.Clear();
+        ShowArchived(null);
+        HidesArchive = false;
         (Recent, IsLoading, NeedsProvider, CanChoosePlace, Draft, _overview, _model, _effort) = ([], true, false, false, "", null, null, null);
         WriteIn(null, false);
     }
@@ -71,22 +84,46 @@ public sealed partial class HomeViewModel(AppViewModel app) : ComposerViewModel(
         var next = new List<SectionViewModel>();
         if (o.Projects.Count > 0) next.Add(new("Projects", [.. o.Projects.Select(p => Of(p))], null, null));
         next.Add(new(o.Conversations.Name, [.. o.Conversations.Rows.Select(r => Of(r))], New(null), "Ask about anything. A conversation needs no folder."));
-        next.AddRange(o.Folders.Select(f => new SectionViewModel(f.Name, [.. f.Rows.Select(r => Of(r))], New(f), null)));
+        next.AddRange(o.Folders.Select(f => new SectionViewModel(f.Name, [.. f.Rows.Select(r => Of(r))], New(f), "Nothing here right now.")));
         // Sections that stay the same keep their controls, so that a list does not jump under a finger.
         for (var i = 0; i < next.Count; i++)
             if (i >= Sections.Count) Sections.Add(next[i]);
             else if (Sections[i].Title != next[i].Title || Sections[i].CanStart != next[i].CanStart || !Sections[i].Rows.Select(r => r.Row).SequenceEqual(next[i].Rows.Select(r => r.Row))) Sections[i] = next[i];
         while (Sections.Count > next.Count) Sections.RemoveAt(Sections.Count - 1);
+        ShowArchived(o.Archived);
+        HidesArchive = o.Archived is null;
+        // An older computer may have an archive that it does not tell of.
+        NoRecent = HasArchived ? "Nothing recent. What you completed is in Archived." : HidesArchive || next.Any(s => s.Rows.Count > 0) ? "Nothing recent." : "Nothing here yet.";
         (IsLoading, NeedsProvider, CanChoosePlace) = (false, !o.CanStart, o.Folders.Count > 0);
         // The folder may be gone from the computer's list.
         if (Folder is { } folder) WriteIn(o.Folders.FirstOrDefault(f => f.Id == folder.Id), false);
         SendCommand.NotifyCanExecuteChanged();
     }
 
+    private void ShowArchived(RowGroup? archived)
+    {
+        var rows = archived?.Rows ?? [];
+        // Row by row, so that the list stays where the user scrolled to.
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            if (i < Archived.Count && Archived[i].Row == row) continue;
+            var next = new RowViewModel(row, PlaceOf(row), new RelayCommand(() => App.Open(row)));
+            if (i < Archived.Count) Archived[i] = next; else Archived.Add(next);
+        }
+        while (Archived.Count > rows.Count) Archived.RemoveAt(Archived.Count - 1);
+        var more = archived?.More ?? 0;
+        (ArchivedCount, MoreArchived) = (rows.Count + more, more > 0 ? $"{more} older ones are on the computer." : null);
+    }
+
+    private static string PlaceOf(Row row) => row.Folder ?? "Conversation";
+
     private static IEnumerable<(Row Row, string Place)> Latest(Overview o)
     {
         var projects = o.Projects.Where(p => p.NeedsYou || p.Waiting > 0 || p.IsWorking).Select((p, i) => (Row: p, Place: "Project", Index: i));
-        var others = o.Folders.Select(f => (f.Name, f.Rows)).Prepend(("Conversation", o.Conversations.Rows)).SelectMany(g => g.Rows.Select((r, i) => (Row: r, Place: g.Item1, Index: i))).ToList();
+        var others = o.Folders.Select(f => (f.Name, f.Rows)).Prepend(("Conversation", o.Conversations.Rows)).SelectMany(g => g.Rows.Select((r, i) => (Row: r, Place: g.Item1, Index: i)))
+            // One that goes on stays archived until its first new message is saved.
+            .Concat((o.Archived?.Rows ?? []).Where(r => r.IsWorking || r.NeedsYou).Select((r, i) => (Row: r, Place: PlaceOf(r), Index: i))).ToList();
         // A session without a time is still empty. Older computers send no time to sort by, and then the latest of each folder come first.
         var all = projects.Concat(others.Where(r => r.Row.When.Length > 0 || r.Row.IsWorking || r.Row.NeedsYou))
             .OrderBy(r => r.Row.NeedsYou || r.Row.Waiting > 0 ? 0 : r.Row.IsWorking ? 1 : r.Row.IsUnread ? 2 : 3).ThenByDescending(r => r.Row.At).ThenBy(r => r.Index).ToList();

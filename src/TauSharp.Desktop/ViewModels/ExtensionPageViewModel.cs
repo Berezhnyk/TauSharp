@@ -43,9 +43,15 @@ public sealed partial class ExtensionPageViewModel(IHarness harness, RegisteredS
             if (row is not null && work is not null)
                 try { row.Clear(); row.Message = await Task.Run(work); row.Done(true); }
                 catch (Exception e) { harness.Log.Write(LogKind.Notice, e, $"Settings of {Title}"); (row.IsFailed, row.Message) = (true, e.Message); row.Done(false); }
-            // The next change is already on the screen, so what is stored now would undo it there for a moment.
-            if (_waiting > 1) return;
-            try { var fields = await Task.Run(Source.Read); Error = null; Update(fields); }
+            try
+            {
+                var fields = await Task.Run(Source.Read);
+                Error = null;
+                // The next change is already on the screen, so what is stored now would undo it there for a moment.
+                // Its field still has to be the new one, because an extension can save the other settings along with it.
+                if (_waiting > 1) { foreach (var r in Rows) if (fields.FirstOrDefault(r.IsFor) is { } field) r.Renew(field); return; }
+                Update(fields);
+            }
             catch (Exception e) { harness.Log.Write(LogKind.Notice, e, $"Settings of {Title}"); Error = e.Message; Rows.Clear(); }
         }
         finally { _waiting--; _turn.Release(); }
@@ -58,7 +64,7 @@ public sealed partial class ExtensionPageViewModel(IHarness harness, RegisteredS
         for (var i = 0; i < fields.Count; i++)
         {
             var at = i;
-            while (at < Rows.Count && !(Rows[at].Field.Id == fields[i].Id && Rows[at].Field.GetType() == fields[i].GetType())) at++;
+            while (at < Rows.Count && !Rows[at].IsFor(fields[i])) at++;
             if (at == Rows.Count) { Rows.Insert(i, FieldRow.For(this, fields[i])); continue; }
             // Rows in between are gone or come later. Moving this one would take the keyboard from it.
             for (; at > i; at--) Rows.RemoveAt(i);
@@ -105,6 +111,10 @@ public abstract partial class FieldRow : ObservableObject
         IsReading = true;
         try { Read(field); Field = field; } finally { IsReading = false; }
     }
+
+    public bool IsFor(SettingsField field) => Field.Id == field.Id && Field.GetType() == field.GetType();
+    /// <summary>Takes the field without its value.</summary>
+    public void Renew(SettingsField field) => Field = field;
 
     public void Clear() => (Message, IsFailed) = (null, false);
     protected abstract void Read(SettingsField field);

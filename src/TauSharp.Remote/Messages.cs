@@ -56,9 +56,11 @@ public sealed record Pong : ToPhone;
 
 public enum RowKind { Project, Conversation, Session }
 /// <param name="At">When it changed last, in seconds since 1970. 0 when it is not saved yet, and from older computers.</param>
-public sealed record Row(string Id, RowKind Kind, string Title, string When, bool IsWorking, bool NeedsYou, bool IsUnread, int Waiting, long At = 0);
+/// <param name="Folder">Name of its folder, in a list that mixes several. Null for a conversation without one.</param>
+public sealed record Row(string Id, RowKind Kind, string Title, string When, bool IsWorking, bool NeedsYou, bool IsUnread, int Waiting, long At = 0, string? Folder = null);
 /// <param name="Id">Null for conversations without a folder.</param>
-public sealed record RowGroup(string? Id, string Name, IReadOnlyList<Row> Rows);
+/// <param name="More">How many the computer has beyond these. Only counted for the archive.</param>
+public sealed record RowGroup(string? Id, string Name, IReadOnlyList<Row> Rows, int More = 0);
 /// <param name="Efforts">How long the model can think, from least to most.</param>
 /// <param name="Effort">What a new session with this model starts with.</param>
 public sealed record ModelOption(string Id, string Name, string Provider, string? Detail, IReadOnlyList<string> Efforts, string Effort);
@@ -66,7 +68,8 @@ public sealed record ModelOption(string Id, string Name, string Provider, string
 public sealed record ModelList(IReadOnlyList<ModelOption> Models, string? Default);
 /// <param name="CanStart">False while no provider is connected.</param>
 /// <param name="Models">In the first overview and whenever they change. If the first one has none, the computer is too old to let a phone choose.</param>
-public sealed record Overview(IReadOnlyList<Row> Projects, RowGroup Conversations, IReadOnlyList<RowGroup> Folders, bool CanStart, ModelList? Models = null) : ToPhone;
+/// <param name="Archived">What the user completed, the last completed first. Null when the computer is too old to send it.</param>
+public sealed record Overview(IReadOnlyList<Row> Projects, RowGroup Conversations, IReadOnlyList<RowGroup> Folders, bool CanStart, ModelList? Models = null, RowGroup? Archived = null) : ToPhone;
 
 public enum QuestionKind { Select, Confirm, Input, Editor }
 public sealed record Question(int Id, QuestionKind Kind, string Title, string? Message, IReadOnlyList<string> Choices, string? Placeholder, string? Text, bool IsSecret);

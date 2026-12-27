@@ -6,7 +6,7 @@ using TauSharp.Remote;
 
 namespace TauSharp.Mobile.ViewModels;
 
-public enum Page { Connect, Confirm, Home, All, Conversation, Threads, Thread, Computer }
+public enum Page { Connect, Confirm, Home, All, Archived, Conversation, Threads, Thread, Computer }
 
 /// <summary>The app: which page shows, and the connection to the computer, which it keeps up while the app is in front.</summary>
 public sealed partial class AppViewModel : ObservableObject
@@ -18,6 +18,8 @@ public sealed partial class AppViewModel : ObservableObject
     private int _view;
     /// <summary>The list that a conversation was opened from.</summary>
     private Page _from = Page.Home;
+    /// <summary>The page that the archive was opened from.</summary>
+    private Page _beforeArchive = Page.Home;
     private bool _isFirstOverview;
 
     public AppViewModel(IPhonePlatform platform)
@@ -33,11 +35,12 @@ public sealed partial class AppViewModel : ObservableObject
     public HomeViewModel Home { get; }
     public ConversationViewModel Conversation { get; }
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsConnect), nameof(IsConfirm), nameof(IsHome), nameof(IsAll), nameof(IsConversation), nameof(IsThreads), nameof(IsThread), nameof(IsComputer), nameof(ShowOffline))] public partial Page Page { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsConnect), nameof(IsConfirm), nameof(IsHome), nameof(IsAll), nameof(IsArchived), nameof(IsConversation), nameof(IsThreads), nameof(IsThread), nameof(IsComputer), nameof(ShowOffline))] public partial Page Page { get; private set; }
     public bool IsConnect => Page == Page.Connect;
     public bool IsConfirm => Page == Page.Confirm;
     public bool IsHome => Page == Page.Home;
     public bool IsAll => Page == Page.All;
+    public bool IsArchived => Page == Page.Archived;
     public bool IsConversation => Page == Page.Conversation;
     public bool IsThreads => Page == Page.Threads;
     public bool IsThread => Page == Page.Thread;
@@ -259,7 +262,7 @@ public sealed partial class AppViewModel : ObservableObject
     {
         Conversation.Begin(NextView(), row.Id, row.Title);
         Send(new Open(Conversation.View, row.Id));
-        (_from, Page) = (Page == Page.All ? Page.All : Page.Home, Page.Conversation);
+        (_from, Page) = (Page is Page.All or Page.Archived ? Page : Page.Home, Page.Conversation);
     }
 
     /// <summary>Starts a conversation with its first message. Returns false without a connection.</summary>
@@ -281,6 +284,7 @@ public sealed partial class AppViewModel : ObservableObject
 
     public void ShowHome() => Page = Page.Home;
     [RelayCommand] private void ShowAll() => Page = Page.All;
+    [RelayCommand] private void ShowArchived() => (_beforeArchive, Page) = (Page, Page.Archived);
     [RelayCommand] private void ShowComputer() => Page = Page.Computer;
     [RelayCommand] private void ShowThreads() => Page = Page.Threads;
     public void ShowThread(int id) { Conversation.BeginThread(id); Send(new OpenThread(id)); Page = Page.Thread; }
@@ -295,6 +299,7 @@ public sealed partial class AppViewModel : ObservableObject
             case Page.Conversation: Send(new Leave()); Conversation.Clear(); Page = _from; return true;
             case Page.Threads: Page = Page.Conversation; return true;
             case Page.Thread: Send(new OpenThread(null)); Page = Page.Threads; return true;
+            case Page.Archived: Page = _beforeArchive; return true;
             case Page.All: Page = Page.Home; return true;
             case Page.Computer: Page = Page.Home; return true;
             default: return false;
