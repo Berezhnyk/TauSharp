@@ -52,6 +52,7 @@ public sealed class DocumentView : StackPanel
                 var item = new DockPanel { Margin = new(t.Level * 24, -5, 0, 0) };
                 var mark = new TextBlock { Text = marker, Margin = new(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top }.With("md", "marker");
                 DockPanel.SetDock(mark, Dock.Left);
+                SelectionArea.SetLead(item, $"\n{new string(' ', t.Level * 2)}{marker} ");
                 item.Children.AddRange([mark, Text(t.Spans)]);
                 return item;
             case TextPart t:
@@ -90,6 +91,7 @@ public sealed class DocumentView : StackPanel
                 var stack = new StackPanel { Spacing = 4 };
                 foreach (var p in parts) stack.Children.Add(Show(p, pictures));
                 var cell = new Border { Child = stack }.With(r == 0 ? "cellHeader" : "cell");
+                SelectionArea.SetLead(cell, c > 0 ? "\t" : r > 0 ? "\n" : "\n\n");
                 Grid.SetRow(cell, r);
                 Grid.SetColumn(cell, c);
                 grid.Children.Add(cell);

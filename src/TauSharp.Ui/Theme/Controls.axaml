@@ -8,7 +8,8 @@
   </Style>
   <Style Selector="SelectableTextBlock">
     <Setter Property="SelectionBrush" Value="{DynamicResource Selection}" />
-    <Setter Property="SelectionForegroundBrush" Value="{DynamicResource Ink}" />
+    <!-- With a color for selected text, Avalonia draws it in the size of the whole block, so inline code would jump. -->
+    <Setter Property="SelectionForegroundBrush" Value="{x:Null}" />
   </Style>
 
   <!-- Text -->
@@ -32,7 +33,7 @@
   <Style Selector=":is(TextBlock).h3"><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Margin" Value="0,6,0,0" /></Style>
   <Style Selector="TextBlock.marker"><Setter Property="Foreground" Value="{DynamicResource Ink3}" /></Style>
   <Style Selector="Run.code">
-    <Setter Property="FontFamily" Value="{DynamicResource Mono}" /><Setter Property="FontSize" Value="{DynamicResource TextCode}" /><Setter Property="Background" Value="{DynamicResource Sunken}" />
+    <Setter Property="FontFamily" Value="{DynamicResource Mono}" /><Setter Property="FontSize" Value="{DynamicResource TextCode}" />
   </Style>
   <Style Selector="Border.rule"><Setter Property="Background" Value="{DynamicResource Line}" /></Style>
   <Style Selector="Border.quote"><Setter Property="Padding" Value="16,10" /><Setter Property="CornerRadius" Value="{DynamicResource RadiusControl}" /><Setter Property="Background" Value="{DynamicResource Sunken}" /></Style>

@@ -145,7 +145,7 @@ public sealed partial class FileViewer : UserControl
     {
         content.Margin = new(32, 16, 32, 32);
         content.MaxWidth = isWide ? 1200 : 780;
-        return new() { Content = content, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = true };
+        return new() { Content = new SelectionArea { Child = content }, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = true };
     }
 
     // The agent may still write to it.

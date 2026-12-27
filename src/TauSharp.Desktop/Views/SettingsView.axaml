@@ -297,7 +297,7 @@
             <v:UpdateCard Margin="0,16,0,0" />
             <StackPanel IsVisible="{Binding HasUpdate}" Spacing="10" Margin="0,18,0,0">
               <TextBlock Classes="small muted strong" Text="What is new" />
-              <c:MarkdownView Classes="compact" Text="{Binding Release.Notes}" />
+              <c:SelectionArea><c:MarkdownView Classes="compact" Text="{Binding Release.Notes}" /></c:SelectionArea>
             </StackPanel>
           </StackPanel></Panel>
         </Panel>
