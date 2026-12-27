@@ -136,9 +136,11 @@
         <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Disabled">
           <StackPanel MaxWidth="780" Margin="32,8,32,24">
             <Button Classes="outline" HorizontalAlignment="Center" Margin="0,8,0,16" Command="{Binding ShowOlderCommand}" IsVisible="{Binding OlderCount}" Content="{Binding OlderCount, StringFormat='Show {0} earlier items'}" />
-            <ItemsControl x:Name="Transcript" ItemsSource="{Binding Shown}">
-              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="2" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-            </ItemsControl>
+            <c:SelectionArea>
+              <ItemsControl x:Name="Transcript" ItemsSource="{Binding Shown}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="2" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              </ItemsControl>
+            </c:SelectionArea>
             <DockPanel x:Name="Progress" MinHeight="32" Margin="0,8,0,0" IsVisible="{Binding HasProgress}">
               <Button x:Name="LiveSteps" DockPanel.Dock="Right" Margin="12,0,-8,0" Padding="8,0" Command="{Binding ToggleStepsCommand}" CommandParameter="{Binding Work}" IsVisible="{Binding Work.IsLive, FallbackValue=False}" ToolTip.Tip="Show or hide every step">
                 <StackPanel Orientation="Horizontal" Spacing="8"><Panel><TextBlock Classes="small soft" Text="More" IsVisible="{Binding !Work.IsExpanded}" VerticalAlignment="Center" /><TextBlock Classes="small soft" Text="Less" IsVisible="{Binding Work.IsExpanded}" VerticalAlignment="Center" /></Panel><Panel Width="13" VerticalAlignment="Center"><c:Icon Classes="muted" NameKey="chevron-right" Size="13" IsVisible="{Binding !Work.IsExpanded}" /><c:Icon Classes="muted" NameKey="chevron-down" Size="13" IsVisible="{Binding Work.IsExpanded}" /></Panel></StackPanel>

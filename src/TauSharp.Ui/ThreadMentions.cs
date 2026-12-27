@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Input.Platform;
+using Avalonia.Media;
 
 namespace TauSharp.Ui;
 
@@ -56,11 +57,58 @@ public class LinkedTextBlock : SelectableTextBlock
 {
     private const char Placeholder = '\uFFFC';
 
-    public LinkedTextBlock() => CopyingToClipboard += async (_, e) =>
+    /// <summary>What stands behind inline code. The text draws it itself, because the background of a run would cover the selection.</summary>
+    public static readonly StyledProperty<IBrush?> CodeBackgroundProperty = AvaloniaProperty.Register<LinkedTextBlock, IBrush?>(nameof(CodeBackground));
+
+    static LinkedTextBlock() => AffectsRender<LinkedTextBlock>(CodeBackgroundProperty);
+
+    public LinkedTextBlock()
     {
-        if (!SelectedText.Contains(Placeholder) || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
+        Bind(CodeBackgroundProperty, this.GetResourceObservable("Sunken"));
+        CopyingToClipboard += OnCopying;
+    }
+
+    public IBrush? CodeBackground { get => GetValue(CodeBackgroundProperty); set => SetValue(CodeBackgroundProperty, value); }
+
+    private async void OnCopying(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        // The area copies the selection when it goes on in other texts.
+        if (SelectionArea.HasSeveralAround(this) || !SelectedText.Contains(Placeholder) || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
         e.Handled = true;
         await clipboard.SetTextAsync(SelectedWords);
+    }
+
+    protected override void RenderTextLayout(DrawingContext context, Point origin)
+    {
+        if (CodeBackground is { } brush)
+            foreach (var (run, start) in CodeRuns(Inlines, 0))
+                foreach (var part in TextLayout.HitTestTextRange(start, run.Text!.Length))
+                {
+                    // The range is as high as the line, and the background only as high as the letters.
+                    double top = 0, baseline = 0;
+                    foreach (var line in TextLayout.TextLines) { baseline = top + line.Baseline; top += line.Height; if (part.Center.Y < top) break; }
+                    context.FillRectangle(brush, new Rect(part.X, baseline - run.FontSize * 1.02, part.Width, run.FontSize * 1.32).Translate(origin));
+                }
+        base.RenderTextLayout(context, origin);
+    }
+
+    /// <summary>The pieces of inline code and where they start.</summary>
+    private static IEnumerable<(Run Run, int Start)> CodeRuns(InlineCollection? inlines, int at)
+    {
+        foreach (var i in inlines ?? [])
+        {
+            if (i is Run { Text.Length: > 0 } run && run.Classes.Contains("code")) yield return (run, at);
+            if (i is Span span) foreach (var inner in CodeRuns(span.Inlines, at)) yield return inner;
+            at += LengthOf(i);
+        }
+    }
+
+    private static int LengthOf(Inline inline) => inline switch
+    {
+        Run r => r.Text?.Length ?? 0,
+        Span s => s.Inlines.Sum(LengthOf),
+        LineBreak => Environment.NewLine.Length,
+        _ => 1,
     };
 
     protected override Type StyleKeyOverride => typeof(SelectableTextBlock);
