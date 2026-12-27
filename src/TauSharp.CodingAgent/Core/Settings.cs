@@ -21,7 +21,8 @@ public sealed class Settings
     readonly string? _globalFile, _projectFile;
     readonly Lock _lock = new();
     JsonObject _global = [], _project = [], _overrides = [], _effective = [];
-    bool _trusted;
+    readonly string? _cwd;
+    bool _trusted, _trustedWhileEmpty;
 
     public List<string> Errors { get; } = [];
     public string? GlobalFile => _globalFile;
@@ -33,13 +34,18 @@ public sealed class Settings
         _globalFile = agentDir is null ? null : Path.Combine(agentDir, "settings.json");
         _projectFile = cwd is null ? null : Path.Combine(AppPaths.ProjectDir(cwd), "settings.json");
         // In the home directory both would be the same tree; the project file then does not apply.
-        _trusted = projectTrusted;
+        (_cwd, _trusted) = (cwd, projectTrusted);
         Reload();
     }
 
     public static Settings InMemory(JsonObject? values = null) { var s = new Settings(null, null, false); s._global = values ?? []; s.Rebuild(); return s; }
 
-    public bool ProjectTrusted { get => _trusted; set { _trusted = value; Reload(); } }
+    /// <summary>Whether the project's own files may be loaded. Setting it is a decision about the files that are there now and later.</summary>
+    public bool ProjectTrusted { get => _trusted && !TrustPending; set { (_trusted, _trustedWhileEmpty) = (value, false); Reload(); } }
+    /// <summary>The project had nothing that needs trust when it was opened, and has now. Until the user decides, it is not trusted.</summary>
+    public bool TrustPending => _trustedWhileEmpty && _cwd is not null && TrustStore.IsNeeded(_cwd);
+    /// <summary>Trusts the project for as long as it has nothing that needs trust.</summary>
+    internal void TrustWhileEmpty() { (_trusted, _trustedWhileEmpty) = (true, true); Reload(); }
 
     public void Reload()
     {
@@ -47,7 +53,7 @@ public sealed class Settings
         {
             Errors.Clear();
             if (_globalFile is not null) _global = Load(_globalFile, _global);
-            _project = _trusted && _projectFile is not null ? Load(_projectFile, _project) : [];
+            _project = ProjectTrusted && _projectFile is not null ? Load(_projectFile, _project) : [];
             Rebuild();
         }
         Changed?.Invoke();

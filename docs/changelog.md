@@ -4,6 +4,7 @@
 
 - iPhone app: the images, videos and documents of an answer open on the phone. Images show themselves below the answer, and a tap loads a file from the computer into the iPhone's preview, which can also save or send it. Markdown, text, source code and links to files open too. Needs this version on the computer as well. [How it works](https://github.com/Berezhnyk/TauSharp/blob/main/docs/phone.md#files)
 - iPhone app: what you completed on the computer is under **Archived**, at the end of **See all**. A new message moves a conversation back. The first page says so when nothing is recent, instead of only showing **See all**
+- A project that gets its first settings or extensions while it is open, for example with `git pull`, now needs your [trust](https://github.com/Berezhnyk/TauSharp/blob/main/docs/security.md#project-trust) before they load
 - Desktop app: two quick changes on the settings page of an extension no longer undo each other
 
 ## 0.1.9

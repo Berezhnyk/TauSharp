@@ -84,7 +84,7 @@ sealed class Harness : IAsyncDisposable
     public string Cwd => Dir["project"];
     public string AgentDir => Dir["agent"];
 
-    public static async Task<Harness> StartAsync(string? settings = null, IReadOnlyList<ExtensionFactory>? extensions = null, SessionStore? store = null, Model? model = null, bool persist = false, bool? trust = true, Action<Harness>? prepare = null, IReadOnlyList<string>? tools = null, ResourceOptions? resources = null, RunMode mode = RunMode.Print, Dictionary<string, object?>? flags = null, bool log = false)
+    public static async Task<Harness> StartAsync(string? settings = null, IReadOnlyList<ExtensionFactory>? extensions = null, SessionStore? store = null, Model? model = null, bool persist = false, bool? trust = true, Action<Harness>? prepare = null, IReadOnlyList<string>? tools = null, ResourceOptions? resources = null, RunMode mode = RunMode.Print, Dictionary<string, object?>? flags = null, bool log = false, Func<string, Task<bool>>? askTrust = null)
     {
         var h = new Harness();
         Directory.CreateDirectory(h.Cwd); Directory.CreateDirectory(h.AgentDir);
@@ -93,7 +93,7 @@ sealed class Harness : IAsyncDisposable
         var registry = new ModelRegistry(new MemoryCredentialStore(), providers: []); // No built-in providers, so that keys in the environment are never used.
         registry.Register(h.Model); registry.Register(FauxApi.Provider(model ?? FauxApi.Model(reasoning: true), FauxApi.Model("faux-2")));
         var services = new AgentServices { AgentDir = h.AgentDir, Models = registry, Loader = new(h.Dir["cache"]), BuiltIns = extensions ?? [], Log = log ? new(h.Dir["logs"]) { SlowMs = 200 } : null };
-        h.Runtime = await AgentRuntime.CreateAsync(services, new() { Cwd = h.Cwd, Trust = trust, Tools = new(tools), Resources = resources ?? new(), Mode = mode, Flags = flags ?? [] }, store ?? (persist ? SessionStore.Create(h.Cwd, SessionStore.DirectoryFor(h.Cwd, h.AgentDir)) : SessionStore.InMemory(h.Cwd)));
+        h.Runtime = await AgentRuntime.CreateAsync(services, new() { Cwd = h.Cwd, Trust = trust, AskTrust = askTrust, Tools = new(tools), Resources = resources ?? new(), Mode = mode, Flags = flags ?? [] }, store ?? (persist ? SessionStore.Create(h.Cwd, SessionStore.DirectoryFor(h.Cwd, h.AgentDir)) : SessionStore.InMemory(h.Cwd)));
         h.Runtime.Subscribe(h.Events.Enqueue);
         await h.Runtime.StartAsync();
         return h;

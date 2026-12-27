@@ -205,6 +205,53 @@ public sealed class AgentTests
         await using (var h = await Harness.StartAsync(prepare: x => { Files(x); new TrustStore(x.AgentDir).Set(x.Dir.Path, true); }, trust: null)) Assert.Contains(h.Session.Commands, c => c.Name == "local");
     }
 
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task ProjectFilesThatAppearLaterNeedTrust(bool answer)
+    {
+        var asked = 0;
+        await using var h = await Harness.StartAsync(trust: null, askTrust: _ => { asked++; return Task.FromResult(answer); });
+        bool Loaded() => h.Session.Commands.Any(c => c.Name == "local");
+        await h.Runtime.ReloadAsync();
+        Assert.True(h.Session.Settings.ProjectTrusted); Assert.Equal(0, asked);
+
+        h.Dir.Write("project/.tausharp/prompts/local.md", "Local prompt"); h.Dir.Write("project/.tausharp/settings.json", """{"steeringMode":"all"}""");
+        // The desktop app reads the settings again after every change of one.
+        h.Session.Settings.Reload();
+        Assert.False(h.Session.Settings.ProjectTrusted); Assert.Null(h.Session.Settings.Str("steeringMode"));
+
+        await h.Runtime.ReloadAsync();
+        Assert.Equal((1, answer, answer), (asked, Loaded(), h.Session.Settings.Str("steeringMode") == "all"));
+        await h.Runtime.ReloadAsync(); await h.Runtime.NewSessionAsync();
+        Assert.Equal((1, answer), (asked, Loaded()));
+    }
+
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task ANewSessionAsksAboutProjectFilesThatAppearedLater(bool answer)
+    {
+        var asked = 0;
+        await using var h = await Harness.StartAsync(trust: null, askTrust: _ => { asked++; return Task.FromResult(answer); });
+        h.Dir.Write("project/.tausharp/prompts/local.md", "Local prompt");
+        await h.Runtime.NewSessionAsync();
+        Assert.Equal((1, answer, answer), (asked, h.Session.Settings.ProjectTrusted, h.Session.Commands.Any(c => c.Name == "local")));
+    }
+
+    [Theory, InlineData("directory"), InlineData("file"), InlineData("dangling"), InlineData("config")]
+    public async Task LinkedProjectFilesNeedTrust(string kind)
+    {
+        if (OperatingSystem.IsWindows()) Assert.Skip("Links need extra rights on Windows");
+        await using var h = await Harness.StartAsync(trust: null, prepare: x =>
+        {
+            x.Dir.Write("outside/prompts/local.md", "Local prompt"); Directory.CreateDirectory(x.Dir["project/.tausharp"]);
+            if (kind == "directory") Directory.CreateSymbolicLink(x.Dir["project/.tausharp/prompts"], x.Dir["outside/prompts"]);
+            else if (kind == "dangling") Directory.CreateSymbolicLink(x.Dir["project/.tausharp/prompts"], x.Dir["later"]);
+            else if (kind == "config") { Directory.Delete(x.Dir["project/.tausharp"]); Directory.CreateSymbolicLink(x.Dir["project/.tausharp"], x.Dir["outside"]); }
+            else { Directory.CreateDirectory(x.Dir["project/.tausharp/prompts"]); File.CreateSymbolicLink(x.Dir["project/.tausharp/prompts/local.md"], x.Dir["outside/prompts/local.md"]); }
+        });
+        if (kind == "dangling") h.Dir.Write("later/local.md", "Local prompt");
+        await h.Runtime.ReloadAsync();
+        Assert.False(h.Session.Settings.ProjectTrusted); Assert.DoesNotContain(h.Session.Commands, c => c.Name == "local");
+    }
+
     [Fact]
     public async Task ReloadPicksUpAnExtensionInSourceCode()
     {
