@@ -1,0 +1,20 @@
+HOW TO CHECK THE APP
+No account and no computer are needed. On the first page, tap "Try the demo without a computer". The demo has every feature of the app, with made-up conversations, and works without a network. Things to try:
+- "Add a dark mode" waits for an answer. Tap a choice, and the agent goes on.
+- "Fix the total in the cart": tap a step to see its output or its changes.
+- "How are orders going?": tap the picture or the report to open it.
+- "Relaunch the shop" is a project. Its threads are behind the button at the top. The first thread asks a question.
+- Write a message on the first page. It starts a new conversation.
+To leave, tap "Demo computer" at the top, then "End the demo".
+
+WHAT THE APP IS
+A companion for TauSharp, a free open-source program that people run on their own computer (https://github.com/Berezhnyk/TauSharp). The app shows its conversations in its own native interface. It does not mirror a screen, and it downloads and runs no code. All work happens on the user's computer.
+
+HOW IT CONNECTS
+Only to a computer that belongs to the user, directly and over a private network. The user turns this on in TauSharp and scans a code with the Camera app, which opens a tausharp: link. The computer turns away every address outside private networks. A user can put both devices into a private network of their own (VPN), such as Tailscale. We run no server. This is why the app asks for the local network.
+
+AI
+The app itself contacts no AI service. TauSharp on the computer uses the provider that the user set up there. The app says so before the user connects.
+
+ENCRYPTION
+Only TLS from the operating system, to protect the connection.
