@@ -65,6 +65,7 @@ public sealed class DiffView : Border
             var sign = l.Kind switch { DiffKind.Added => "+", DiffKind.Removed => "−", _ => " " };
             var number = new TextBlock { Text = (l.New ?? l.Old)?.ToString().PadLeft(digits) }.With("codeText", "lineNo");
             var text = new SelectableTextBlock { Text = $"{sign} {l.Text}", TextWrapping = TextWrapping.NoWrap }.With("codeText");
+            SelectionArea.SetLead(text, "\n");
             if (l.Kind != DiffKind.Context) text.Classes.Add(l.Kind == DiffKind.Added ? "added" : "removed");
             var row = new Border { Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { number, text } }, Padding = new(12, 0) };
             if (l.Kind != DiffKind.Context) row.Classes.Add(l.Kind == DiffKind.Added ? "addedRow" : "removedRow");
