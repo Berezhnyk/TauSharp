@@ -91,7 +91,7 @@ public sealed class PhoneBridge(MainViewModel main, IHarness harness) : IAsyncDi
 /// </summary>
 internal sealed class PhoneSession : IPhoneSession
 {
-    private const int PageSize = 60, MaxRows = 30, MaxFiles = 200;
+    private const int PageSize = 60, MaxRows = 30, MaxArchived = 200, MaxFiles = 200;
     /// <summary>Longer texts are cut for the phone. The whole text stays on the computer.</summary>
     private const int MaxText = 60_000;
     private static readonly ConditionalWeakTable<object, string> Ids = [];
@@ -301,11 +301,14 @@ internal sealed class PhoneSession : IPhoneSession
         // Without the models, the phone would take this for a computer that has none to choose from.
         if (_models is not { } models) return;
         if (_sentModels != models.Json) _overview = null;
-        RowGroup Group(string? id, string name, IEnumerable<SessionRow> rows, RowKind kind) => new(id, name, [.. rows.Take(MaxRows).Select(r => new Row(IdOf(r), kind, r.Title, r.When, r.IsRunning, r.NeedsYou, r.IsUnread, 0, r.Saved?.UpdatedAt.ToUnixTimeSeconds() ?? 0))]);
+        static Row Describe(SessionRow r, RowKind kind, string? folder = null) => new(IdOf(r), kind, r.Title, r.When, r.IsRunning, r.NeedsYou, r.IsUnread, 0, r.Saved?.UpdatedAt.ToUnixTimeSeconds() ?? 0, folder);
+        static RowGroup Group(string? id, string name, IEnumerable<SessionRow> rows, RowKind kind) => new(id, name, [.. rows.Take(MaxRows).Select(r => Describe(r, kind))]);
+        var archived = _main.Archived.All;
         var overview = new Overview(
             [.. _main.Projects.Select(p => new Row(IdOf(p), RowKind.Project, p.Name, "", p.IsWorking, p.NeedsYou, false, p.Waiting))],
             Group(null, "Conversations", _main.Conversations.All, RowKind.Conversation),
-            [.. _main.Folders.Select(f => Group(Hash(f.Path), f.Name, f.All, RowKind.Session))], _main.HasProvider);
+            [.. _main.Folders.Select(f => Group(Hash(f.Path), f.Name, f.All, RowKind.Session))], _main.HasProvider,
+            Archived: new(null, "Archived", [.. archived.Take(MaxArchived).Select(r => r.Cwd == _main.Conversations.Path ? Describe(r, RowKind.Conversation) : Describe(r, RowKind.Session, new FolderGroup(r.Cwd).Name))], Math.Max(0, archived.Count - MaxArchived)));
         if (_overview is null) { _phone.Send(overview with { Models = models.List }); _sentModels = models.Json; _overview = JsonSerializer.Serialize<ToPhone>(overview, RemoteJson.Default.ToPhone); }
         else SendIfNew(ref _overview, overview);
     }

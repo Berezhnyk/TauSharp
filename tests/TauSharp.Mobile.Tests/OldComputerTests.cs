@@ -63,6 +63,8 @@ public sealed class OldComputerTests
         Assert.True(app.GoBack());
         Assert.Equal(["Fix", "Talk"], app.Home.Recent.Select(r => r.Title));
 
+        Assert.True(app.Home is { HidesArchive: true, HasArchived: false });
+
         app.Home.ChoosePlaceCommand.Execute(null);
         app.Sheet!.Rows.OfType<SheetRow>().Single(r => r.Name == "shop").Pick.Execute(null);
         app.Home.Draft = "Hi";

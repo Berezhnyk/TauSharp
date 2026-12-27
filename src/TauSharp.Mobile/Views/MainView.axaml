@@ -15,6 +15,7 @@
         <v:ConfirmView IsVisible="{Binding IsConfirm}" />
         <v:HomeView DataContext="{Binding Home}" IsVisible="{Binding $parent[v:MainView].((vm:AppViewModel)DataContext).IsHome}" />
         <v:AllView IsVisible="{Binding IsAll}" />
+        <v:ArchiveView IsVisible="{Binding IsArchived}" />
         <v:ConversationView DataContext="{Binding Conversation}" IsVisible="{Binding $parent[v:MainView].((vm:AppViewModel)DataContext).IsConversation}" />
         <v:ThreadsView DataContext="{Binding Conversation}" IsVisible="{Binding $parent[v:MainView].((vm:AppViewModel)DataContext).IsThreads}" />
         <v:ThreadPage DataContext="{Binding Conversation.Thread}" IsVisible="{Binding $parent[v:MainView].((vm:AppViewModel)DataContext).IsThread}" />

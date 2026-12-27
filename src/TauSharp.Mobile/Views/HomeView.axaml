@@ -12,9 +12,15 @@
         <Border Classes="note" Margin="20,24,20,0" Padding="14,12" IsVisible="{Binding NeedsProvider}"><TextBlock Text="Connect a provider in TauSharp on the computer first. Then you can start conversations here." TextWrapping="Wrap" LineHeight="22" /></Border>
         <DockPanel Margin="20,20,4,0" IsVisible="{Binding !IsLoading}">
           <Button DockPanel.Dock="Right" Command="{Binding $parent[v:MainView].((vm:AppViewModel)DataContext).ShowAllCommand}"><TextBlock Classes="small" Text="See all" /></Button>
-          <TextBlock Classes="small muted strong" Text="Recent" VerticalAlignment="Center" IsVisible="{Binding HasRecent}" />
+          <TextBlock Classes="small muted strong" Text="Recent" VerticalAlignment="Center" />
         </DockPanel>
         <ItemsControl ItemsSource="{Binding Recent}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:RowViewModel"><v:RowView /></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+        <StackPanel IsVisible="{Binding !IsLoading}">
+          <StackPanel IsVisible="{Binding !HasRecent}">
+            <TextBlock Classes="muted" Margin="20,4,20,8" Text="{Binding NoRecent}" TextWrapping="Wrap" />
+            <v:ArchiveButton IsVisible="{Binding HasArchived}" />
+          </StackPanel>
+        </StackPanel>
       </StackPanel>
     </ScrollViewer>
 
