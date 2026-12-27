@@ -7,6 +7,7 @@
 - iPad: pages are no longer stretched over the whole width
 - Desktop app: a selection can go through several paragraphs, lists, tables, code blocks and messages, and Ctrl+C or the right-click menu copies all of it. Shift and a click extends it, and holding the pointer above or below the conversation scrolls on
 - Selecting inline code no longer changes its size, and selected text keeps its colors
+- A project that gets its first settings or extensions while it is open, for example with `git pull`, now needs your [trust](https://github.com/Berezhnyk/TauSharp/blob/main/docs/security.md#project-trust) before they load
 
 ## 0.1.10
 

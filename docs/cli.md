@@ -123,7 +123,7 @@ This works for an app from the [Windows installer](windows.md#installer) and for
 | `TAUSHARP_SESSION_DIR` | Where sessions are stored |
 | `TAUSHARP_OFFLINE=1` | Same as `--offline` |
 | `TAUSHARP_SKIP_VERSION_CHECK=1` | Do not look for a new version at the start |
-| `TAUSHARP_UPDATE_URL` | Another address for the list of releases, in the format of GitHub's API |
+| `TAUSHARP_UPDATE_URL` | Another address for the list of releases, in the format of GitHub's API. Updates install programs from there, so use only a server you trust |
 | `TAUSHARP_CACHE_RETENTION=long` | Ask providers to keep prompt caches longer, where they offer it |
 | `TAUSHARP_CLEAR_ON_SHRINK=1` | Same as the setting `terminal.clearOnShrink` |
 | `TAUSHARP_DEBUG=1` | Full error traces |

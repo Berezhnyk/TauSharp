@@ -71,19 +71,32 @@ public sealed class AgentRuntime : ISessionActions, IAsyncDisposable
 
     async Task<(Settings, ResourceLoader)> ProjectAsync(string cwd)
     {
-        if (_projects.TryGetValue(cwd, out var p)) return p;
+        if (_projects.TryGetValue(cwd, out var p))
+        {
+            if (await DecideTrustAsync(cwd, p.Settings)) await p.Resources.ReloadAsync();
+            return p;
+        }
         var settings = new Settings(Services.AgentDir, cwd, false);
         _options.Configure?.Invoke(settings);
-        settings.ProjectTrusted = await IsTrustedAsync(cwd, settings);
+        if (_options.Trust is null && !TrustStore.IsNeeded(cwd)) settings.TrustWhileEmpty();
+        else settings.ProjectTrusted = await IsTrustedAsync(cwd, settings);
         var resources = new ResourceLoader(Services, settings, cwd, _options.Resources);
         await resources.ReloadAsync();
         return _projects[cwd] = (settings, resources);
     }
 
+    /// <summary>Asks about a project that got its first settings or extensions while it was open, for example with <c>git pull</c>.</summary>
+    /// <returns>False when there was nothing to decide.</returns>
+    async Task<bool> DecideTrustAsync(string cwd, Settings settings)
+    {
+        if (!settings.TrustPending) return false;
+        settings.ProjectTrusted = await IsTrustedAsync(cwd, settings);
+        return true;
+    }
+
     async Task<bool> IsTrustedAsync(string cwd, Settings settings)
     {
         if (_options.Trust is { } t) return t;
-        if (!TrustStore.IsNeeded(cwd)) return true;
         var store = new TrustStore(Services.AgentDir);
         // Extensions of the user, but not those of the project, may decide.
         var resources = new ResourceLoader(Services, settings, cwd, _options.Resources);
@@ -164,7 +177,12 @@ public sealed class AgentRuntime : ISessionActions, IAsyncDisposable
     public async Task ReloadAsync()
     {
         await _gate.WaitAsync();
-        try { await Session.ReloadAsync(() => SessionChanged?.Invoke(Session)); } finally { _gate.Release(); }
+        try
+        {
+            await DecideTrustAsync(Session.Cwd, Session.Settings);
+            await Session.ReloadAsync(() => SessionChanged?.Invoke(Session));
+        }
+        finally { _gate.Release(); }
     }
 
     public async ValueTask DisposeAsync() { if (Session is not null) await Session.DisposeAsync(); }
