@@ -132,6 +132,24 @@ public sealed class ExtensionPageTests
         await d.ShotAsync($"extension-page-done-{theme}");
     });
 
+    /// <summary>The fields of this extension hold the settings that they were read with, so a change with older ones would undo the one before.</summary>
+    [Fact]
+    public Task Changes_in_quick_succession_keep_each_other() => TestApp.Run(async () =>
+    {
+        await using var d = Open();
+        await d.Until(() => d.Main.Settings.HasPages, "the page of the extension");
+        d.Main.ShowSettingsCommand.Execute(null);
+        await d.Main.Settings.ShowPage(d.Main.Settings.Pages[0]);
+        Row<ToggleRow>(d, "on").IsOn = false;
+        var service = Row<ChoiceRow>(d, "service");
+        service.Selected = service.Options.Single(o => o.Value == "own");
+        Row<ButtonRow>(d, "test").RunCommand.Execute(null);
+        await d.Until(() => Row<ButtonRow>(d, "test").Message is not null && d.Main.Settings.Page!.Rows.Count == 6, "all three");
+        Assert.Equal("The weather is off.", Row<ButtonRow>(d, "test").Message);
+        Assert.Contains("\"On\":false,\"Service\":\"own\"", Saved(d));
+        Assert.False(Row<ToggleRow>(d, "on").IsOn);
+    });
+
     [Fact]
     public Task A_page_comes_and_goes_with_its_extension() => TestApp.Run(async () =>
     {
