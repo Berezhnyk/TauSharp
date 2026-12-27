@@ -55,19 +55,20 @@ seen gone
 limited 300 xcrun simctl launch "$phone" "$id"
 seen back
 sleep 3
-# The Camera app opens a link in the same way.
-say "Opening a link"
-limited 180 xcrun simctl openurl "$phone" "$(cat "$work/link")"
-sleep 5
-limited 180 xcrun simctl io "$phone" screenshot "$shots/link.png"
 say "Opening a file"
 limited 180 xcrun simctl terminate "$phone" "$id"
 SIMCTL_CHILD_TAUSHARP_FILE=report.pdf limited 300 xcrun simctl launch "$phone" "$id"
 copy="$(xcrun simctl get_app_container "$phone" "$id" data)/tmp/files"
 for _ in $(seq 60); do if [[ -n "$(find "$copy" -name report.pdf -size +1k 2> /dev/null)" ]]; then break; fi; sleep 1; done
 [[ -n "$(find "$copy" -name report.pdf)" ]]
-sleep 8
+# The first preview takes a while on a slow Mac.
+sleep 20
 limited 180 xcrun simctl io "$phone" screenshot "$shots/file.png"
+# The Camera app opens a link in the same way.
+say "Opening a link"
+limited 180 xcrun simctl openurl "$phone" "$(cat "$work/link")"
+sleep 5
+limited 180 xcrun simctl io "$phone" screenshot "$shots/link.png"
 touch "$work/done"
 wait "$server"
 trap - EXIT
