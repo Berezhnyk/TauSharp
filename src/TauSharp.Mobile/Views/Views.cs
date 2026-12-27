@@ -67,6 +67,8 @@ public sealed partial class ConnectView : UserControl
 
 public sealed partial class ConfirmView : UserControl { public ConfirmView() => InitializeComponent(); }
 public sealed partial class AllView : UserControl { public AllView() => InitializeComponent(); }
+public sealed partial class ArchiveView : UserControl { public ArchiveView() => InitializeComponent(); }
+public sealed partial class ArchiveButton : UserControl { public ArchiveButton() => InitializeComponent(); }
 public sealed partial class RowView : UserControl { public RowView() => InitializeComponent(); }
 
 public sealed partial class ComposerView : UserControl

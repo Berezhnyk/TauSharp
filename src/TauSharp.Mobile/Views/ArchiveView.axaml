@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:TauSharp.Mobile.ViewModels" xmlns:v="using:TauSharp.Mobile.Views" xmlns:c="using:TauSharp.Ui"
+             x:Class="TauSharp.Mobile.Views.ArchiveView" x:DataType="vm:AppViewModel">
+  <Grid RowDefinitions="Auto,*">
+    <Border Classes="bar">
+      <DockPanel Height="54" Margin="4,0">
+        <Button DockPanel.Dock="Left" Classes="icon" Command="{Binding BackCommand}" AutomationProperties.Name="Back"><c:Icon NameKey="chevron-left" Size="22" /></Button>
+        <TextBlock Classes="strong" Text="Archived" VerticalAlignment="Center" Margin="4,0,16,0" />
+      </DockPanel>
+    </Border>
+    <ScrollViewer Grid.Row="1" x:Name="Rows">
+      <StackPanel Margin="0,12,0,32">
+        <TextBlock Classes="muted" Margin="20,4,20,12" Text="A new message moves a conversation back to the others." TextWrapping="Wrap" IsVisible="{Binding Home.HasArchived}" />
+        <TextBlock Classes="muted" Margin="20,4" Text="Nothing is archived." IsVisible="{Binding !Home.HasArchived}" />
+        <ItemsControl ItemsSource="{Binding Home.Archived}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:RowViewModel"><v:RowView /></DataTemplate></ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="small muted" Margin="20,16,20,0" Text="{Binding Home.MoreArchived}" TextWrapping="Wrap" IsVisible="{Binding Home.MoreArchived, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

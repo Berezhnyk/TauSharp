@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- iPhone app: what you completed on the computer is under **Archived**, at the end of **See all**. A new message moves a conversation back. The first page says so when nothing is recent, instead of only showing **See all**
+
 ## 0.1.9
 
 - Desktop app: images, videos and documents that the agent made show up as cards below its answer and open in the app. The viewer shows images, video, audio, PDF, Word, Excel, PowerPoint, CSV, Markdown, web pages and text. Links to files in an answer, pictures in a message and the files in the side panel open there too. [What it shows](https://github.com/Berezhnyk/TauSharp/blob/main/docs/desktop.md#images-videos-and-documents)

@@ -8,20 +8,24 @@
       </DockPanel>
     </Border>
     <ScrollViewer Grid.Row="1">
-      <ItemsControl ItemsSource="{Binding Home.Sections}" Margin="0,4,0,32">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:SectionViewModel">
-            <StackPanel Margin="0,12,0,0">
-              <DockPanel Margin="20,0,8,0" MinHeight="44">
-                <Button DockPanel.Dock="Right" Classes="icon" Command="{Binding New}" IsVisible="{Binding CanStart}" AutomationProperties.Name="{Binding NewLabel}"><c:Icon NameKey="plus" Size="20" /></Button>
-                <TextBlock Classes="small muted strong" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-              </DockPanel>
-              <TextBlock Classes="muted" Margin="20,4,20,8" Text="{Binding Empty}" TextWrapping="Wrap" IsVisible="{Binding ShowsEmpty}" />
-              <ItemsControl ItemsSource="{Binding Rows}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:RowViewModel"><v:RowView /></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
-            </StackPanel>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
+      <StackPanel Margin="0,0,0,32">
+        <ItemsControl ItemsSource="{Binding Home.Sections}" Margin="0,4,0,0">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:SectionViewModel">
+              <StackPanel Margin="0,12,0,0">
+                <DockPanel Margin="20,0,8,0" MinHeight="44">
+                  <Button DockPanel.Dock="Right" Classes="icon" Command="{Binding New}" IsVisible="{Binding CanStart}" AutomationProperties.Name="{Binding NewLabel}"><c:Icon NameKey="plus" Size="20" /></Button>
+                  <TextBlock Classes="small muted strong" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </DockPanel>
+                <TextBlock Classes="muted" Margin="20,4,20,8" Text="{Binding Empty}" TextWrapping="Wrap" IsVisible="{Binding ShowsEmpty}" />
+                <ItemsControl ItemsSource="{Binding Rows}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:RowViewModel"><v:RowView /></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <v:ArchiveButton DataContext="{Binding Home}" Margin="0,16,0,0" IsVisible="{Binding HasArchived}" />
+        <TextBlock Classes="small muted" Margin="20,24,20,0" Text="Update TauSharp on the computer to see archived conversations here." TextWrapping="Wrap" IsVisible="{Binding Home.HidesArchive}" />
+      </StackPanel>
     </ScrollViewer>
   </Grid>
 </UserControl>

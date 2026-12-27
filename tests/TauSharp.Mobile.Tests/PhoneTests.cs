@@ -502,6 +502,83 @@ public sealed class PhoneTests
     });
 
     [Theory, InlineData(false), InlineData(true)]
+    public Task Archived_conversations_are_found_and_go_on(bool dark) => TestApp.Run(async () =>
+    {
+        var name = dark ? "dark" : "light";
+        await using var p = new Pair(dark);
+        await p.ConnectAsync();
+        Assert.Contains("Nothing here yet.", p.Texts());
+        Assert.DoesNotContain("Archived", p.Texts());
+        foreach (var title in (string[])["Compare three standing desks", "Plan the week"])
+        {
+            p.Model.Reply("Noted.");
+            p.Write(title);
+            await p.Until(() => p.Open is { IsWorking: false } && p.Open.Items.Count == 2, "the answer");
+            p.Tap("Back");
+            await p.Until(() => p.Desk.Conversations.All.Any(r => r.Title == title && r.Saved is not null), "the saved conversation");
+        }
+        p.Model.Reply("Fixed.");
+        await p.Desk.NewSessionAsync(p.Cwd);
+        await p.Until(() => p.Desk.Session is { IsOpening: false }, "the session in a folder");
+        p.Desk.Session!.SendFromPhone("Fix the footer links", MessageDelivery.Steer);
+        await p.Until(() => p.Desk.Folders.Any(f => f.All.Any(r => r.Title == "Fix the footer links" && r.Saved is not null && !r.IsRunning)), "the saved session");
+        foreach (var row in p.Desk.AllRows.ToList()) await p.Desk.CompleteCommand.ExecuteAsync(row);
+
+        await p.Until(() => p.Phone.Home is { HasRecent: false, ArchivedCount: 3 }, "everything to be archived");
+        Assert.Contains("Nothing recent. What you completed is in Archived.", p.Texts());
+        await p.ShotAsync($"all-archived-{name}");
+        p.Tap("See all");
+        await p.ShotAsync($"all-archived-everything-{name}");
+        p.Tap("Archived");
+        Assert.Equal(Page.Archived, p.Phone.Page);
+        Assert.Equal(["shop", "Conversation", "Conversation"], p.Phone.Home.Archived.Select(r => r.Place).OrderByDescending(x => x));
+        await p.ShotAsync($"archive-{name}");
+
+        // Reading leaves it in the archive.
+        p.Tap("Plan the week");
+        await p.Until(() => p.Open.Items.Count == 2, "the archived conversation");
+        p.Tap("Back");
+        Assert.Equal((Page.Archived, 3), (p.Phone.Page, p.Phone.Home.ArchivedCount));
+        p.Tap("Back");
+        Assert.Equal(Page.All, p.Phone.Page);
+        p.Tap("Back");
+
+        // A new message brings it back.
+        p.Tap("Archived");
+        p.Tap("Plan the week");
+        await p.Until(() => p.Open.Items.Count == 2, "the archived conversation again");
+        p.Model.Reply("Moved.");
+        p.Write("Move it to Monday");
+        await p.Until(() => p.Phone.Home.ArchivedCount == 2 && p.Phone.Home.Recent.Select(r => r.Title).SequenceEqual(["Plan the week"]), "it to come back");
+        p.Tap("Back");
+        p.Tap("Back");
+        Assert.Equal(Page.Home, p.Phone.Page);
+    });
+
+    [Fact]
+    public Task A_long_archive_scrolls_to_its_end() => TestApp.Run(async () =>
+    {
+        await using var p = new Pair();
+        await p.ConnectAsync();
+        static Row Old(int i, bool asks = false) => new($"a{i}", RowKind.Session, $"Old session {i}", "3 d", false, asks, false, 0, 1000 - i, "shop");
+        var none = new RowGroup(null, "Conversations", []);
+        p.Phone.Home.Show(new([], none, [new("a", "shop", [])], true, Archived: new(null, "Archived", [.. Enumerable.Range(1, 200).Select(i => Old(i))], 40)));
+        Assert.Equal(240, p.Phone.Home.ArchivedCount);
+        p.Tap("Archived");
+        var rows = p.Find<ScrollViewer>("Rows");
+        Assert.InRange(p.Window.GetVisualDescendants().OfType<RowView>().Count(r => r.IsEffectivelyVisible), 3, 60);
+        p.Swipe(new(200, 600), new(200, 200));
+        await p.Until(() => { AvaloniaHeadlessPlatform.ForceRenderTimerTick(); return rows.Offset.Y > 200; }, "the finger to scroll");
+        await p.Until(() => { AvaloniaHeadlessPlatform.ForceRenderTimerTick(); rows.ScrollToEnd(); return p.Texts().Contains("Old session 200") && rows.Offset.Y >= rows.Extent.Height - rows.Viewport.Height - 1; }, "the end");
+        Assert.Contains("40 older ones are on the computer.", p.Texts());
+        await p.ShotAsync("archive-end");
+
+        // One that asks shows on the first page too, although it is still archived.
+        p.Phone.Home.Show(new([], none, [], true, Archived: new(null, "Archived", [Old(1), Old(2, true)])));
+        Assert.Equal(["Old session 2"], p.Phone.Home.Recent.Select(r => r.Title));
+    });
+
+    [Theory, InlineData(false), InlineData(true)]
     public Task What_needs_the_user_comes_first(bool dark) => TestApp.Run(async () =>
     {
         await using var p = new Pair(dark);

@@ -1,0 +1,11 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:TauSharp.Mobile.ViewModels" xmlns:v="using:TauSharp.Mobile.Views" xmlns:c="using:TauSharp.Ui"
+             x:Class="TauSharp.Mobile.Views.ArchiveButton" x:DataType="vm:HomeViewModel">
+  <Button Classes="line" Command="{Binding $parent[v:MainView].((vm:AppViewModel)DataContext).ShowArchivedCommand}" AutomationProperties.Name="Archived">
+    <DockPanel>
+      <c:Icon DockPanel.Dock="Right" Classes="muted" NameKey="chevron-right" Size="18" />
+      <TextBlock DockPanel.Dock="Right" Classes="small muted" Text="{Binding ArchivedCount}" Margin="12,0,8,0" VerticalAlignment="Center" />
+      <c:Icon Classes="muted" NameKey="archive" Size="18" Margin="0,0,10,0" />
+      <TextBlock Text="Archived" VerticalAlignment="Center" />
+    </DockPanel>
+  </Button>
+</UserControl>
