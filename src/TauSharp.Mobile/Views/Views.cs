@@ -66,6 +66,15 @@ public sealed partial class ConnectView : UserControl
     }
 }
 
+public sealed partial class LinksView : UserControl
+{
+    public LinksView() => InitializeComponent();
+    private async void OnOpen(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this)?.Launcher is { } launcher && sender is Button { Tag: string address }) await launcher.LaunchUriAsync(new(address));
+    }
+}
+
 public sealed partial class ConfirmView : UserControl { public ConfirmView() => InitializeComponent(); }
 public sealed partial class AllView : UserControl { public AllView() => InitializeComponent(); }
 public sealed partial class ArchiveView : UserControl { public ArchiveView() => InitializeComponent(); }

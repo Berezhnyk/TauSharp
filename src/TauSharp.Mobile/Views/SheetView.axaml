@@ -16,7 +16,7 @@
   </UserControl.DataTemplates>
   <Panel>
     <Border Background="{DynamicResource Scrim}" PointerReleased="OnOutside" />
-    <Border x:Name="Card" Classes="sheet bottom" VerticalAlignment="Bottom" MaxHeight="620" Margin="0,40,0,0" Padding="0,8">
+    <Border x:Name="Card" Classes="sheet bottom" MaxWidth="760" VerticalAlignment="Bottom" MaxHeight="620" Margin="0,40,0,0" Padding="0,8">
       <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
         <DockPanel Margin="20,0,8,0">
           <Button DockPanel.Dock="Right" Classes="icon" Command="{Binding CloseCommand}" AutomationProperties.Name="Close"><c:Icon NameKey="x" Size="20" /></Button>

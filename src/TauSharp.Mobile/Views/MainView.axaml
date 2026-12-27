@@ -2,7 +2,8 @@
              xmlns:vm="using:TauSharp.Mobile.ViewModels" xmlns:v="using:TauSharp.Mobile.Views" xmlns:c="using:TauSharp.Ui"
              x:Class="TauSharp.Mobile.Views.MainView" x:DataType="vm:AppViewModel">
   <Panel>
-    <DockPanel x:Name="Safe">
+    <!-- An iPad is wider than a line of text should be. -->
+    <DockPanel x:Name="Safe" MaxWidth="760">
       <!-- Without a connection, everything stays readable. -->
       <Border DockPanel.Dock="Top" Background="{DynamicResource Sunken}" Padding="20,12" IsVisible="{Binding ShowOffline}">
         <StackPanel Spacing="2">

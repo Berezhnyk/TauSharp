@@ -1,11 +1,11 @@
-<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:TauSharp.Mobile.ViewModels" xmlns:c="using:TauSharp.Ui"
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:TauSharp.Mobile.ViewModels" xmlns:c="using:TauSharp.Ui" xmlns:v="using:TauSharp.Mobile.Views"
              x:Class="TauSharp.Mobile.Views.ConnectView" x:DataType="vm:AppViewModel">
   <ScrollViewer>
     <StackPanel Margin="24,56,24,32" Spacing="28">
       <Image Source="/Assets/tausharp.png" Width="64" Height="64" HorizontalAlignment="Left" />
       <StackPanel Spacing="10">
         <TextBlock Classes="title" Text="Connect to your computer" TextWrapping="Wrap" />
-        <TextBlock Classes="soft" LineHeight="24" TextWrapping="Wrap" Text="Your agents run in TauSharp on your computer. This app shows what they do and lets you answer them." />
+        <TextBlock Classes="soft" LineHeight="24" TextWrapping="Wrap" Text="Your agents run in TauSharp on your computer. This app shows what they do and lets you answer them. TauSharp is free, and Help says where to get it." />
       </StackPanel>
       <Grid ColumnDefinitions="28,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="16">
         <TextBlock Classes="strong" Text="1" /><TextBlock Grid.Column="1" LineHeight="24" TextWrapping="Wrap" Text="On the computer, open TauSharp, then Settings > Phone, and turn on Let phones connect." />
@@ -13,7 +13,11 @@
         <TextBlock Grid.Row="2" Classes="strong" Text="3" /><TextBlock Grid.Row="2" Grid.Column="1" LineHeight="24" TextWrapping="Wrap" Text="Tap the link that appears. It comes back here." />
       </Grid>
       <TextBlock Classes="remove" Text="{Binding Problem}" TextWrapping="Wrap" LineHeight="22" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
-      <Button Classes="outline wide" Click="OnPaste" Content="Paste a link instead" />
+      <StackPanel Spacing="8">
+        <Button Classes="outline wide" Click="OnPaste" Content="Paste a link instead" />
+        <Button Classes="wide" Command="{Binding StartDemoCommand}" Content="Try the demo without a computer" />
+        <v:LinksView />
+      </StackPanel>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

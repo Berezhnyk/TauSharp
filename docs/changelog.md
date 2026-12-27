@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- iPhone app: **Try the demo without a computer** shows what the app does, with made-up conversations
+- iPhone app: links to help and to the [privacy policy](https://github.com/Berezhnyk/TauSharp/blob/main/docs/privacy.md), and before you connect it says where your messages go
+- iPad: pages are no longer stretched over the whole width
+
 ## 0.1.10
 
 - iPhone app: the images, videos and documents of an answer open on the phone. Images show themselves below the answer, and a tap loads a file from the computer into the iPhone's preview, which can also save or send it. Markdown, text, source code and links to files open too. Needs this version on the computer as well. [How it works](https://github.com/Berezhnyk/TauSharp/blob/main/docs/phone.md#files)
