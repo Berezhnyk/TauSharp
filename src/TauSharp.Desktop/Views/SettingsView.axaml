@@ -231,6 +231,7 @@
           <Panel IsVisible="{Binding IsPhone}"><StackPanel DataContext="{Binding Phone}" x:DataType="vm:PhoneViewModel" Spacing="6">
             <TextBlock Classes="heading" Text="Phone" />
             <TextBlock Classes="soft" TextWrapping="Wrap" LineHeight="20" Margin="0,0,0,10" Text="Read your conversations, write messages and answer questions in the TauSharp app on your phone. The agents keep working on this computer, so leave it on and TauSharp open. Your phone talks to it directly and encrypted, without a server in between." />
+            <Button x:Name="GetPhoneApp" Classes="outline" Margin="0,0,0,10" Click="OnGetPhoneApp" Content="Get the app for iPhone or Android" />
             <Border Classes="settingRow"><DockPanel>
               <ToggleSwitch x:Name="PhoneSwitch" DockPanel.Dock="Right" IsChecked="{Binding IsOn}" OnContent="" OffContent="" AutomationProperties.Name="Let phones connect" />
               <StackPanel VerticalAlignment="Center" Margin="0,0,16,0"><TextBlock Text="Let phones connect" FontWeight="Medium" /><TextBlock Classes="small muted" TextWrapping="Wrap" Text="Only phones that you add here, and only from your own network or Tailscale. If your firewall asks, allow private networks." /></StackPanel>

@@ -6,6 +6,8 @@ On Windows, download `tausharp-<version>-win-x64-setup.exe` from the [releases](
 
 On Windows, also install [Git for Windows](https://git-scm.com/download/win): the agent runs commands with its Bash. See [Windows](windows.md).
 
+There is also an app for iPhone and Android, which connects to the desktop app. See [how to install it](phone.md).
+
 ## Sign in
 
 Start `tau` (or `tausharp`, the same command) in a project directory and type `/login`. Choose an account or enter an API key. You can also set the key as an environment variable, such as `ANTHROPIC_API_KEY`. See [Models](models.md) for all providers and local models.
