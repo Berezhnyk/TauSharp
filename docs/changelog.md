@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Desktop app: **What is new** no longer touches **Update and restart** when the sidebar is wide
+- Phone app: a finger on a message scrolls the conversation and no longer selects text. Holding a message still copies it, without a menu on top
+- Desktop app: on a touch screen, a finger scrolls over text too, and a mouse or pen selects it
 
 ## 0.1.12
 

@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Media;
 
@@ -52,8 +53,25 @@ public static partial class ThreadMentions
     }
 }
 
+/// <summary>
+/// Text that can be selected with a mouse. A finger scrolls instead: by itself, a <see cref="SelectableTextBlock"/> takes every touch and selects
+/// while the page moves. Where <see cref="InputElement.Focusable"/> is off, as in the phone app, nothing selects.
+/// </summary>
+public class ReadingText : SelectableTextBlock
+{
+    protected override Type StyleKeyOverride => typeof(SelectableTextBlock);
+
+    // Unhandled, the touch goes on to what the text is in, which can scroll or notice a long press.
+    protected override void OnPointerPressed(PointerPressedEventArgs e) { if (Selects(e)) base.OnPointerPressed(e); }
+    // A touch belongs to what it began on, so the moves come here even so.
+    protected override void OnPointerMoved(PointerEventArgs e) { if (Selects(e)) base.OnPointerMoved(e); }
+    protected override void OnPointerReleased(PointerReleasedEventArgs e) { if (Selects(e)) base.OnPointerReleased(e); }
+
+    private bool Selects(PointerEventArgs e) => Focusable && e.Pointer.Type != PointerType.Touch;
+}
+
 /// <summary>Text that can be selected. A link is a control inside it, which copies as nothing by itself, so its words are put back.</summary>
-public class LinkedTextBlock : SelectableTextBlock
+public class LinkedTextBlock : ReadingText
 {
     private const char Placeholder = '\uFFFC';
 
@@ -110,8 +128,6 @@ public class LinkedTextBlock : SelectableTextBlock
         LineBreak => Environment.NewLine.Length,
         _ => 1,
     };
-
-    protected override Type StyleKeyOverride => typeof(SelectableTextBlock);
 
     /// <summary>The selected text, with the words of its links.</summary>
     public string SelectedWords

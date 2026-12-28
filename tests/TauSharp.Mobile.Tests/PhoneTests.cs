@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input.Platform;
 using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -343,6 +344,64 @@ public sealed class PhoneTests
         // A swipe from the edge goes back.
         p.Swipe(new(6, 400), new(220, 410));
         Assert.Equal(Page.Home, p.Phone.Page);
+    });
+
+    [Fact]
+    public Task A_finger_on_a_message_scrolls_and_selects_nothing() => TestApp.Run(async () =>
+    {
+        await using var p = new Pair();
+        await p.ConnectAsync();
+        var words = string.Join(' ', Enumerable.Repeat("The totals are rounded once at the end.", 12));
+        p.Model.Reply(string.Join("\n\n", Enumerable.Range(1, 12).Select(i => $"Part {i}. {words}\n\n```csharp\nvar part = {i};\n```")));
+        p.Write("Explain the totals");
+        await p.Until(() => p.Texts().Any(t => t.StartsWith("Part 12.")), "the answer");
+        await p.ShotAsync("scroll-end");
+        var scroll = p.Find<ScrollViewer>("Scroll");
+        var texts = p.Window.GetVisualDescendants().OfType<SelectableTextBlock>().ToList();
+        Assert.NotEmpty(texts);
+        void NothingSelected()
+        {
+            Assert.All(texts, t => Assert.Equal(t.SelectionStart, t.SelectionEnd));
+            Assert.DoesNotContain(texts, t => t.IsFocused);
+        }
+
+        foreach (var (what, start) in new[] { ("a paragraph", "Part 12."), ("code", "var part = 12") })
+        {
+            scroll.ScrollToEnd();
+            Dispatcher.UIThread.RunJobs();
+            var text = texts.First(t => (t.Text ?? t.Inlines?.Text ?? "").StartsWith(start) || t.Inlines?.Text?.StartsWith(start) == true);
+            var from = text.TranslatePoint(new(40, 10), p.Window)!.Value;
+            var before = scroll.Offset.Y;
+            // The keyboard stays open while the finger only rests on a text.
+            p.Find<TextBox>("Input").Focus();
+            var finger = p.Window.TouchBegin(from);
+            p.Window.TouchMove(finger, from + new Point(3, 4));
+            NothingSelected();
+            Assert.True(p.Find<TextBox>("Input").IsFocused, what);
+            for (var i = 1; i <= 10; i++) p.Window.TouchMove(finger, from + new Point(3, i * 20));
+            NothingSelected();
+            Assert.InRange(before - scroll.Offset.Y, 150, 200);
+            p.Window.TouchEnd(finger, from + new Point(3, 200));
+            // It glides on after the finger is gone.
+            var (last, rests) = (-1.0, 0);
+            await p.Until(() => { AvaloniaHeadlessPlatform.ForceRenderTimerTick(); rests = scroll.Offset.Y == last ? rests + 1 : 0; last = scroll.Offset.Y; return rests == 15; }, "it to come to rest");
+        }
+
+        // Two and three quick taps would select a word and a paragraph.
+        var at = texts.Select(t => t.TranslatePoint(new(40, 10), p.Window)!.Value).First(a => a.Y is > 120 and < 500);
+        for (var i = 0; i < 3; i++) { var finger = p.Window.TouchBegin(at); p.Window.TouchEnd(finger, at); NothingSelected(); }
+
+        // A long press still copies the message.
+        await p.Window.Clipboard!.SetTextAsync("nothing");
+        await Task.Delay(700);
+        var held = p.Window.TouchBegin(at);
+        string? copied = null;
+        for (var i = 0; i < 100 && copied is null or "nothing"; i++) { await Task.Delay(20); Dispatcher.UIThread.RunJobs(); copied = await p.Window.Clipboard.TryGetTextAsync(); }
+        p.Window.TouchEnd(held, at);
+        Dispatcher.UIThread.RunJobs();
+        Assert.StartsWith("Part 1. The totals", copied);
+        Assert.DoesNotContain(texts, t => t.ContextFlyout?.IsOpen == true);
+        NothingSelected();
     });
 
     [Fact]
