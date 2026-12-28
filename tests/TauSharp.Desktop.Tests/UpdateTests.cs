@@ -3,7 +3,9 @@ using System.IO.Compression;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using TauSharp.CodingAgent;
 using TauSharp.Desktop.Hosting;
 using TauSharp.Desktop.ViewModels;
@@ -94,6 +96,28 @@ public sealed class UpdateTests : IDisposable
         await u.CheckCommand.ExecuteAsync(null);
         Assert.False(u.IsCardOpen);
         Assert.True(u.CanInstall);
+    });
+
+    [Fact]
+    public Task The_buttons_of_the_card_keep_a_gap_and_line_up_when_they_wrap() => TestApp.Run(async () =>
+    {
+        await using var d = new Desk();
+        var u = Install(d);
+        await u.StartAsync();
+        var install = await d.FindAsync<Button>("Install");
+        var row = install.GetVisualParent<WrapPanel>()!;
+        var news = row.GetVisualDescendants().OfType<Button>().Single(b => b.Content is "What is new");
+        Rect In(Button b) => new(b.TranslatePoint(default, row)!.Value, b.Bounds.Size);
+
+        d.Main.ResizeSidebar(480);
+        await d.ShotAsync("update-card-wide");
+        Assert.Equal(In(install).Center.Y, In(news).Center.Y, 1.0);
+        Assert.Equal(4, In(news).Left - In(install).Right, 1.0);
+
+        d.Main.ResizeSidebar(null);
+        await d.ShotAsync("update-card-narrow");
+        Assert.Equal(4, In(news).Top - In(install).Bottom, 1.0);
+        Assert.Equal(In(install).Left, In(news).Left + news.Padding.Left, 1.0);
     });
 
     [Fact]

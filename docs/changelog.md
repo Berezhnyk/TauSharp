@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Desktop app: **What is new** no longer touches **Update and restart** when the sidebar is wide
+
 ## 0.1.12
 
 - **Android app**: the phone app is now also there for Android 8 and newer, with everything that the iPhone app does. [How to install it](https://github.com/Berezhnyk/TauSharp/blob/main/docs/phone.md#install-it-on-an-android-phone)
