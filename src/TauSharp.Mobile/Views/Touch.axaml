@@ -20,6 +20,10 @@
   <!-- What is chosen, next to what it is for. -->
   <Style Selector="Button.pick"><Setter Property="Padding" Value="12,0" /><Setter Property="FontWeight" Value="Medium" /><Setter Property="Foreground" Value="{DynamicResource Ink2}" /></Style>
   <Style Selector="Button.send:disabled /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Hover}" /></Style>
+  <!-- Fingers scroll over text, and a long press copies the message. Focus would close the keyboard and move the page. -->
+  <Style Selector="SelectableTextBlock"><Setter Property="Focusable" Value="False" /></Style>
+  <!-- With the same condition as in the Fluent theme, which wins otherwise. -->
+  <Style Selector="SelectableTextBlock[IsEnabled=True]"><Setter Property="ContextFlyout" Value="{x:Null}" /></Style>
   <Style Selector="TextBox"><Setter Property="MinHeight" Value="46" /><Setter Property="Padding" Value="14,11" /></Style>
   <Style Selector="TextBox.bare"><Setter Property="MinHeight" Value="44" /><Setter Property="Padding" Value="14,11,4,11" /></Style>
   <Style Selector="Border.bar"><Setter Property="Background" Value="{DynamicResource Canvas}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="BorderThickness" Value="0,0,0,1" /></Style>
