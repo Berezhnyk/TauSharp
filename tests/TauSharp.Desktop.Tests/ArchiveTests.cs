@@ -192,6 +192,7 @@ public sealed class ArchiveTests
         // An empty conversation has nothing to keep.
         await d.Main.NewConversationCommand.ExecuteAsync(null);
         await d.Until(() => d.Main.Conversations.Rows.Count == 1 && !d.Session.IsOpening, "the new conversation");
+        _ = d.Main.LoadAsync(); // The list is just being read.
         await d.Main.CompleteCommand.ExecuteAsync(d.Main.Conversations.Rows[0]);
         Assert.Empty(Listed(d));
         Assert.Equal(1, d.Main.Archived.Count);

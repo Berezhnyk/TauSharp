@@ -165,10 +165,19 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     // ---- Sidebar ----
 
-    public async Task LoadAsync()
+    /// <summary>Ends when the list shows what is saved now.</summary>
+    public Task LoadAsync()
     {
         // Several updates can ask at once; one more read afterwards covers them all.
-        if (_reloading) { _reloadAgain = true; return; }
+        if (!_reloading) return _load = ReadAsync();
+        _reloadAgain = true;
+        return _load;
+    }
+
+    private Task _load = Task.CompletedTask;
+
+    private async Task ReadAsync()
+    {
         _reloading = true;
         try
         {
