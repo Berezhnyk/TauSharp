@@ -254,6 +254,39 @@ public sealed class PhoneTests
     });
 
     [Theory, InlineData(false), InlineData(true)]
+    public Task Connecting_can_be_stopped_and_tried_again(bool dark) => TestApp.Run(async () =>
+    {
+        await using var p = new Pair(dark);
+        // Takes the connection and never answers, like a computer that is out of reach.
+        using var silent = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        silent.Start();
+        var link = new PairingLink("Desk", ["127.0.0.1"], ((System.Net.IPEndPoint)silent.LocalEndpoint).Port, Secrets.NewKey(), "code");
+        p.Phone.OpenLink(link.ToString());
+        await p.Until(() => p.Texts().Any(t => t.Contains("same Wi-Fi") && t.Contains("Tailscale")), "what connecting needs");
+        p.Tap("Connect");
+        await p.Until(() => p.Phone.IsPairing, "the phone to connect");
+        await p.Until(() => p.Texts().Any(t => t.Contains("same Wi-Fi") && t.Contains("Tailscale")), "what connecting needs");
+        await p.ShotAsync($"connecting-{(dark ? "dark" : "light")}");
+        p.Tap("Cancel");
+        await p.Until(() => !p.Phone.IsPairing, "it to stop");
+        Assert.True(p.Phone is { Page: Page.Confirm, Problem: null, Computer: null });
+
+        // The way back stops it too, and then leaves the page.
+        p.Tap("Connect");
+        Assert.True(p.Phone.GoBack());
+        await p.Until(() => !p.Phone.IsPairing, "it to stop again");
+        p.Tap("Cancel");
+        Assert.Equal(Page.Connect, p.Phone.Page);
+
+        // Another code takes the place of the one that it is still trying.
+        p.Phone.OpenLink(link.ToString());
+        p.Tap("Connect");
+        p.Phone.OpenLink(link.ToString());
+        await p.Until(() => !p.Phone.IsPairing, "the old code to end");
+        await p.ConnectAsync();
+    });
+
+    [Theory, InlineData(false), InlineData(true)]
     public Task Questions_are_answered_on_the_phone(bool dark) => TestApp.Run(async () =>
     {
         await using var p = new Pair(dark);

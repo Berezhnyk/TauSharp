@@ -15,6 +15,7 @@ public sealed partial class AppViewModel : ObservableObject
     private RemoteClient? _client;
     private CancellationTokenSource? _running;
     private PairingLink? _link;
+    private CancellationTokenSource? _pairing;
     private int _view;
     /// <summary>The list that a conversation was opened from.</summary>
     private Page _from = Page.Home;
@@ -146,7 +147,7 @@ public sealed partial class AppViewModel : ObservableObject
         RefusalReason.OldComputer => "This app is newer than TauSharp on the computer. Update TauSharp there.",
         RefusalReason.Removed => "The computer does not know this phone.",
         _ when !_platform.MayUseNetwork => "This phone does not let TauSharp use the local network. In the phone's settings, allow TauSharp to use nearby devices.",
-        _ => "Check that it is on, TauSharp is open there, and this phone is in the same Wi-Fi or connected to Tailscale.",
+        _ => "The computer does not answer. Check that it is on, TauSharp is open there, and this phone is in the same Wi-Fi or connected to Tailscale.",
     };
 
     private async Task TalkAsync(RemoteClient client)
@@ -217,15 +218,19 @@ public sealed partial class AppViewModel : ObservableObject
             if (Computer is null && !IsDemo) Page = Page.Connect;
             return;
         }
+        _pairing?.Cancel();
         (_link, LinkName, Problem, Page) = (link, link.Name, null, Page.Confirm);
     }
 
-    [RelayCommand] private void CancelPairing() { (_link, Problem) = (null, null); Page = Computer is null && !IsDemo ? Page.Connect : Page.Home; }
+    /// <summary>While it connects, this only stops that, so that the phone can join the right network and try again.</summary>
+    [RelayCommand] private void CancelPairing() { if (IsPairing) { _pairing?.Cancel(); return; } (_link, Problem) = (null, null); Page = Computer is null && !IsDemo ? Page.Connect : Page.Home; }
 
     [RelayCommand]
     private async Task Pair()
     {
         if (_link is not { } link || IsPairing) return;
+        using var pairing = _pairing = new();
+        var ct = pairing.Token;
         (IsPairing, Problem) = (true, null);
         try
         {
@@ -234,7 +239,8 @@ public sealed partial class AppViewModel : ObservableObject
             for (var attempt = 0; ; attempt++)
                 try
                 {
-                    var (client, computer) = await Task.Run(() => RemoteClient.PairAsync(link, _platform.Name));
+                    var (client, computer) = await Task.Run(() => RemoteClient.PairAsync(link, _platform.Name, ct), ct);
+                    if (ct.IsCancellationRequested) { await client.DisposeAsync(); return; }
                     EndDemo();
                     Pause();
                     Keep(computer);
@@ -245,10 +251,11 @@ public sealed partial class AppViewModel : ObservableObject
                     _ = StayAsync(client, running.Token);
                     return;
                 }
-                catch (UnreachableException) when (attempt < 2) { await Task.Delay(1500); }
+                catch (UnreachableException) when (attempt < 2) { await Task.Delay(1500, ct); }
         }
+        catch (OperationCanceledException) { /* The user stopped it. */ }
         catch (Exception e) when (e is RefusedException or UnreachableException or ProtocolException or IOException) { Problem = Explain(e); }
-        finally { IsPairing = false; }
+        finally { (IsPairing, _pairing) = (false, null); }
     }
 
     private async Task StayAsync(RemoteClient first, CancellationToken ct) { await TalkAsync(first); await KeepConnectedAsync(ct); }

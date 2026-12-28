@@ -29,7 +29,7 @@ A newer version installs over the old one in the same way and keeps the connecti
 
 1. On the computer, open **Settings > Phone** and turn on **Let phones connect**. If the firewall asks, allow private networks.
 2. Open the Camera app on the phone, point it at the code and tap the link. If the camera of an Android phone shows no link, use the QR code scanner in its quick settings.
-3. Press **Connect**. When the phone asks whether TauSharp may find devices on your local network, allow it. Android asks that since version 17 and calls them nearby devices.
+3. Press **Connect**. The phone has to be in the same Wi-Fi as the computer, or both connected to Tailscale. **Cancel** stops it, and you can try again. When the phone asks whether TauSharp may find devices on your local network, allow it. Android asks that since version 17 and calls them nearby devices.
 
 For use outside your home, install Tailscale on the computer and on the phone and sign in to the same account on both. A code that you show while Tailscale is on works at home and everywhere else. The phone also learns new addresses of the computer each time it connects.
 
