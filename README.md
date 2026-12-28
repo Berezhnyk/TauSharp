@@ -39,7 +39,7 @@ The [documentation](docs/README.md) starts with a [quickstart](docs/quickstart.m
 | `TauSharp.Hosting` | Puts agent and extensions together for applications |
 | `TauSharp.Cli` | The `tausharp` command, also called `tau` |
 | `TauSharp.Desktop` | The `tausharp-desktop` app |
-| `TauSharp.Mobile`, `TauSharp.Mobile.iOS` | The [iPhone app](docs/phone.md) |
+| `TauSharp.Mobile`, `TauSharp.Mobile.iOS`, `TauSharp.Mobile.Android` | The [app for iPhone and Android](docs/phone.md) |
 | `TauSharp.Remote` | The encrypted connection between the phone and the desktop app |
 | `TauSharp.Ui` | The look that both apps share |
 

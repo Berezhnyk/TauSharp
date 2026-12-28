@@ -37,7 +37,7 @@ jobs:
     permissions:
       contents: read
 
-  # The tests, the archives and the iPhone app are made at the same time. Only what publishes waits for all of them.
+  # The tests, the archives and the phone apps are made at the same time. Only what publishes waits for all of them.
   version:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -200,6 +200,18 @@ jobs:
     with:
       version: ${{ needs.version.outputs.version }}
 
+  # Without the secret ANDROID_KEY it builds only a test version, which stays out of the release.
+  android:
+    needs: version
+    if: needs.version.outputs.version != ''
+    uses: ./.github/workflows/android.yml # zizmor: ignore[self-repository]
+    permissions:
+      contents: read
+    with:
+      version: ${{ needs.version.outputs.version }}
+    secrets:
+      ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
+
   # The archives are all built on Linux, so each one is started on the system it is for.
   smoke-test:
     name: smoke-test (${{ matrix.rid }})
@@ -254,7 +266,7 @@ jobs:
 
   # Off until the repository variable NUGET_USER holds a nuget.org user name and nuget.org trusts this workflow.
   nuget:
-    needs: [version, test, package, smoke-test, iphone]
+    needs: [version, test, package, smoke-test, iphone, android]
     if: needs.version.outputs.publish == 'true' && github.event_name != 'schedule' && vars.NUGET_USER != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -287,9 +299,9 @@ jobs:
 
   # Last, so a release only becomes public once everything before it has worked.
   github-release:
-    needs: [version, test, package, smoke-test, iphone, nuget]
+    needs: [version, test, package, smoke-test, iphone, android, nuget]
     if: >-
-      !cancelled() && needs.version.outputs.publish == 'true' && needs.test.result == 'success' && needs.smoke-test.result == 'success' && needs.iphone.result == 'success' &&
+      !cancelled() && needs.version.outputs.publish == 'true' && needs.test.result == 'success' && needs.smoke-test.result == 'success' && needs.iphone.result == 'success' && needs.android.result == 'success' &&
       (needs.nuget.result == 'success' || needs.nuget.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -321,12 +333,20 @@ jobs:
           name: iphone
           path: release
 
+      - name: Download the Android app
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android
+          path: release
+
       - name: Check the archives and installers
         working-directory: release
         run: |
           cat SHA256SUMS-installers >> SHA256SUMS
           rm SHA256SUMS-installers
           sha256sum -- *-iphone.ipa >> SHA256SUMS
+          rm -f -- *-android-test.apk
+          if compgen -G '*-android.apk' > /dev/null; then sha256sum -- *-android.apk >> SHA256SUMS; fi
           sha256sum --check --strict SHA256SUMS
 
       # GitHub offers attestations for private repositories only on Enterprise Cloud.

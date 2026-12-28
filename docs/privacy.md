@@ -1,13 +1,13 @@
 # Privacy policy
 
-For the TauSharp app for iPhone and iPad, and for TauSharp on the computer. Last changed on December 27, 2026.
+For the TauSharp app for iPhone, iPad and Android, and for TauSharp on the computer. Last changed on December 27, 2026.
 
 **Ivan Berezhnyk, who makes TauSharp, gets no data from you.** There is no account, no advertising and no tracking, and TauSharp has no server that your data could go to.
 
 ## The app on your phone
 
 - The app connects only to the computer whose code you scan. It sends what you write and tap to that computer, and shows what the computer sends back. The connection is encrypted and goes over your own network, or over a private network that you set up yourself, such as Tailscale.
-- The phone keeps the name and the addresses of your computer and a key for it, in the phone's protected storage for secrets, which is the keychain on an iPhone. **Disconnect this phone** in the app deletes them.
+- The phone keeps the name and the addresses of your computer and a key for it, in the phone's protected storage for secrets, which is the keychain on an iPhone and the Android Keystore on Android. **Disconnect this phone** in the app deletes them.
 - Files that you open are copied to the phone for as long as you use them. The app deletes these copies when it starts again and when you disconnect.
 - The app asks for your local network, to reach your computer. It adds to your photos only when you save a picture there. It never reads your photos, contacts or location, and it leaves the camera to the Camera app.
 - The demo is made up. What you write there stays on the phone and is gone when you end it.

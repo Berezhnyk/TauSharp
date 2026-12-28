@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Needs the Android SDK, a JDK and `dotnet workload install android`, so TauSharp.slnx leaves it out. .github/workflows/android.yml builds it. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-android</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>TauSharpMobile</AssemblyName>
+    <!-- Not TauSharp.Mobile.Android, which would hide the system's own namespace Android from the views' code here. -->
+    <RootNamespace>TauSharp.Mobile.Droid</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
+    <ApplicationId>com.berezhnyk.tausharp</ApplicationId>
+    <ApplicationTitle>TauSharp</ApplicationTitle>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <!-- Phones have arm64. eng/android-test.sh builds x64 for the emulator. -->
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">android-arm64</RuntimeIdentifier>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Android" Version="12.2.2" />
+    <ProjectReference Include="../TauSharp.Mobile/TauSharp.Mobile.csproj" />
+  </ItemGroup>
+</Project>
