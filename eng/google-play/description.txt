@@ -1,0 +1,19 @@
+See what your coding agents do, and answer them from the sofa.
+
+TauSharp is a free, open-source agent that runs on your own computer. It reads and changes files, runs commands and works on several things at once. This app connects your Android phone to it.
+
+• See what needs you, what works and what is done
+• Answer a question with one tap, so that the agent goes on
+• Start a conversation, or a session in one of your folders
+• Read the changes and the output of each step
+• Open the images, documents and source code that the agent made
+• Follow the threads of a project, stop them and go on
+• Choose the model and how long it thinks
+
+DIRECT AND PRIVATE
+The app talks to your computer directly, over your own network. There is no account and no server in between. The connection is encrypted, and you connect by scanning a code that works once.
+
+WHAT YOU NEED
+TauSharp on a computer with Windows, macOS or Linux. It is free, and the help in the app says where to get it. TauSharp uses the AI provider that you connect there, which may cost money, or a model that runs on your computer. The computer has to be on, with TauSharp open.
+
+No computer at hand? The demo in the app shows everything with made-up conversations.
