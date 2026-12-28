@@ -174,6 +174,7 @@ public sealed partial class SettingsView : UserControl
     public SettingsView() => InitializeComponent();
     /// <summary>Puts the keyboard on the current section, so that the arrow keys move from there.</summary>
     public void FocusSection() => this.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Classes.Contains("nav") && b.Classes.Contains("on"))?.Focus();
+    private void OnGetPhoneApp(object? sender, RoutedEventArgs e) => ((MainViewModel)DataContext!).OpenUrl("https://github.com/Berezhnyk/TauSharp/blob/main/docs/phone.md");
     private async void OnCopyPhoneLink(object? sender, RoutedEventArgs e)
     {
         if (((MainViewModel)DataContext!).Settings.Phone?.Code is { } link && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(link);

@@ -31,6 +31,10 @@ public sealed class PhonePageTests
         Assert.False(File.Exists(Path.Combine(d.Harness.AgentDir, "phone.json")));
         var power = await d.FindAsync<ToggleSwitch>("PhoneSwitch");
         await d.ShotAsync($"phone-off-{theme}");
+        string? opened = null;
+        d.Main.UrlRequested += url => opened = url;
+        await PressOn("Get the app for iPhone or Android");
+        Assert.EndsWith("/docs/phone.md", opened);
         power.Focus();
         Press(PhysicalKey.Space);
         // The first phone is the reason to turn it on, so its code comes at once.

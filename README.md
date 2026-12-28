@@ -6,6 +6,8 @@ A coding agent for the terminal and the desktop, written in C# for .NET 11. It i
 
 On Windows, run `tausharp-<version>-win-x64-setup.exe` from the [releases](https://github.com/Berezhnyk/TauSharp/releases). For macOS and Linux there are archives. The [quickstart](docs/quickstart.md) goes on from there.
 
+The app for iPhone and Android connects to the desktop app, so that you can follow and answer your agents from the phone. It is not in the App Store or Google Play yet. Each release has it as a file: `tausharp-<version>-android.apk` installs directly on an Android phone, and `tausharp-<version>-iphone.ipa` needs a computer to sign it. [How to install the phone app](docs/phone.md)
+
 ## Build and run
 
 You need the [.NET 11 SDK](https://dotnet.microsoft.com/download).
