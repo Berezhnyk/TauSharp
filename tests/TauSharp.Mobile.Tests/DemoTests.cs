@@ -131,9 +131,9 @@ public sealed class DemoTests
         Assert.NotNull(p.Saved);
     });
 
-    /// <summary>With TAUSHARP_SHOTS, this makes the pictures for the App Store in the sizes that Apple wants. Without, it checks that each page draws.</summary>
-    [Theory, InlineData("iphone", 440, 956, 3, 62, 34), InlineData("ipad", 1032, 1376, 2, 32, 20)]
-    public Task Pictures_for_the_App_Store(string device, int width, int height, int scale, int top, int bottom) => TestApp.Run(async () =>
+    /// <summary>With TAUSHARP_SHOTS, this makes the pictures for the App Store and Google Play in the sizes that they want. Without, it checks that each page draws.</summary>
+    [Theory, InlineData("iphone", 440, 956, 3, 62, 34), InlineData("ipad", 1032, 1376, 2, 32, 20), InlineData("android", 360, 720, 3, 32, 20)]
+    public Task Pictures_for_the_stores(string device, int width, int height, int scale, int top, int bottom) => TestApp.Run(async () =>
     {
         Application.Current!.RequestedThemeVariant = ThemeVariant.Light;
         var (app, _) = await StartAsync();

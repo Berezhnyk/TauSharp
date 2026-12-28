@@ -90,7 +90,7 @@ For anything else, [open an issue](https://github.com/Berezhnyk/TauSharp/issues)
 
 The app is C# and [Avalonia](https://avaloniaui.net), like the desktop app. `src/TauSharp.Mobile` has its views, and its tests connect it to the real desktop app on any system. `src/TauSharp.Mobile.iOS` puts it on an iPhone and needs a Mac with Xcode and `dotnet workload install ios`. `eng/iphone.sh` builds the `.ipa` file, and `eng/iphone-test.sh` tries the app in a simulator.
 
-`src/TauSharp.Mobile.Android` puts it on an Android phone. It needs the Android SDK, a JDK and `dotnet workload install android`, on any system. `eng/android.sh` builds the `.apk` file, and `eng/android-test.sh` tries the app in an emulator.
+`src/TauSharp.Mobile.Android` puts it on an Android phone. It needs the Android SDK, a JDK and `dotnet workload install android`, on any system. `eng/android.sh` builds the `.apk` file, and with a key also the `.aab` file for Google Play, and `eng/android-test.sh` tries the app in an emulator.
 
 `eng/testflight.sh` signs the `.ipa` file and uploads it to TestFlight. On GitHub, each release does that when the repository has the variable `APPLE_TEAM_ID` and the secrets `APPLE_KEY_ID`, `APPLE_ISSUER_ID` and `APPLE_KEY`, which is the text of an App Store Connect API key with the role Admin. The workflow **iPhone app** does it without a release. [eng/app-store](../eng/app-store/README.md) has the text and the pictures for the App Store.
 

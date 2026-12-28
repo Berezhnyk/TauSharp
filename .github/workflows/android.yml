@@ -69,9 +69,18 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android
-          path: artifacts/android
+          path: artifacts/android/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      # For Google Play only, so it has a name of its own and stays out of the GitHub release. A build without the key has none.
+      - name: Upload the bundle for Google Play
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-bundle
+          path: artifacts/android/*.aab
+          if-no-files-found: ignore
+          retention-days: 90
 
       - name: Allow the emulator to use KVM
         run: |

@@ -1,6 +1,6 @@
 # Privacy policy
 
-For the TauSharp app for iPhone, iPad and Android, and for TauSharp on the computer. Last changed on December 27, 2026.
+For the TauSharp app for iPhone, iPad and Android, and for TauSharp on the computer. Last changed on December 28, 2026.
 
 **Ivan Berezhnyk, who makes TauSharp, gets no data from you.** There is no account, no advertising and no tracking, and TauSharp has no server that your data could go to.
 
@@ -20,9 +20,9 @@ For the TauSharp app for iPhone, iPad and Android, and for TauSharp on the compu
 - TauSharp asks GitHub whether there is a new version, nuget.org when you look for extensions, and AI services for their lists of models. They see your internet address, as any website does.
 - The computer keeps the name of each connected phone and a hash of its key. **Remove** in **Settings > Phone** deletes both.
 
-## What Apple may tell
+## What Apple and Google may tell
 
-If you allow it in the settings of your iPhone, Apple shares reports about crashes and numbers about the use of apps with their makers. They do not say who you are.
+If you allow it in the settings of your phone, Apple shares reports about crashes and numbers about the use of apps with their makers. Google does the same for apps from Google Play. They do not say who you are.
 
 ## Your rights and questions
 
