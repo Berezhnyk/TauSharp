@@ -5,10 +5,11 @@
     <TextBlock Classes="title" Text="{Binding LinkName, StringFormat='Connect to {0}?'}" TextWrapping="Wrap" />
     <TextBlock Classes="soft" LineHeight="24" TextWrapping="Wrap" Text="Only connect to a computer that you use yourself. What you write here goes to it, and TauSharp there sends it to the AI models that you set up on that computer." />
     <TextBlock Classes="soft" LineHeight="24" TextWrapping="Wrap" Text="If your phone asks whether TauSharp may find devices on your local network, allow it." />
+    <Border Classes="note" Padding="14,12"><TextBlock Text="This phone has to be in the same Wi-Fi as the computer. Anywhere else, connect both to Tailscale first." TextWrapping="Wrap" LineHeight="22" /></Border>
     <TextBlock Classes="remove" Text="{Binding Problem}" TextWrapping="Wrap" LineHeight="22" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
-    <StackPanel Orientation="Horizontal" Spacing="10" Height="50" IsVisible="{Binding IsPairing}"><c:WorkingMark /><TextBlock Text="Connecting" VerticalAlignment="Center" /></StackPanel>
-    <StackPanel Spacing="8" Margin="0,8,0,0" IsVisible="{Binding !IsPairing}">
-      <Button x:Name="ConnectButton" Classes="primary wide" Command="{Binding PairCommand}" Content="Connect" />
+    <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding IsPairing}"><c:WorkingMark /><TextBlock Text="Connecting" VerticalAlignment="Center" /></StackPanel>
+    <StackPanel Spacing="8" Margin="0,8,0,0">
+      <Button x:Name="ConnectButton" Classes="primary wide" Command="{Binding PairCommand}" Content="Connect" IsVisible="{Binding !IsPairing}" />
       <Button Classes="wide" Command="{Binding CancelPairingCommand}" Content="Cancel" />
     </StackPanel>
   </StackPanel>

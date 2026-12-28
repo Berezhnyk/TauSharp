@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Phone app: **Cancel** stops connecting to a computer, and the page says that the phone has to be in the same Wi-Fi or connected to Tailscale
 - Desktop app: **Settings > Phone** has a button that shows where to get the app for iPhone and Android
 - Desktop app: **What is new** no longer touches **Update and restart** when the sidebar is wide
 - Phone app: a finger on a message scrolls the conversation and no longer selects text. Holding a message still copies it, without a menu on top
