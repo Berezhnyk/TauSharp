@@ -353,6 +353,8 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         if (row.Open is null)
         {
             row.Open = Add(row.Cwd, row.Saved!.File, row.Title);
+            // The next look at the saved sessions would say so too late: until then, the way back is missing.
+            row.Open.IsArchived = row.IsArchived;
             Track(row);
         }
         if (show) Show(row.Open);

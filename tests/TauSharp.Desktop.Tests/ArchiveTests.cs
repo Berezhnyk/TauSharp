@@ -135,9 +135,10 @@ public sealed class ArchiveTests
         d.Main.OpenPalette();
         d.Main.PaletteQuery = "Two";
         Assert.Equal("Archived", d.Main.PaletteItems[0].Detail);
-        await d.Main.RunPalette(null);
+        var opening = d.Main.RunPalette(null);
+        Assert.True(d.Session.IsArchived); // At once, before the sidebar has read the saved sessions again.
+        await opening;
         await d.Idle();
-        Assert.True(d.Session.IsArchived);
         await d.Until(() => d.Window.GetVisualDescendants().OfType<Button>().Any(b => b.Name == "RestoreConversation" && b.IsEffectivelyVisible), "the way back above the conversation");
         d.Window.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "Input").Focus();
         CtrlE(d);
