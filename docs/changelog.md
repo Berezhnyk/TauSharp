@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Phone app: a finger on a message scrolls the conversation and no longer selects text. Holding a message still copies it, without a menu on top
+- Desktop app: on a touch screen, a finger scrolls over text too, and a mouse or pen selects it
+
 ## 0.1.12
 
 - **Android app**: the phone app is now also there for Android 8 and newer, with everything that the iPhone app does. [How to install it](https://github.com/Berezhnyk/TauSharp/blob/main/docs/phone.md#install-it-on-an-android-phone)

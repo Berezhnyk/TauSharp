@@ -218,7 +218,7 @@ internal static class ControlExtensions
 /// <summary>A highlighted code block with a copy button.</summary>
 public sealed class CodeView : Border
 {
-    private readonly SelectableTextBlock _text = new SelectableTextBlock { TextWrapping = TextWrapping.NoWrap }.With("codeText");
+    private readonly ReadingText _text = new ReadingText { TextWrapping = TextWrapping.NoWrap }.With("codeText");
     private readonly TextBlock _language = new TextBlock { VerticalAlignment = VerticalAlignment.Center }.With("small", "muted");
     private string _code = "";
     private string? _lang;
