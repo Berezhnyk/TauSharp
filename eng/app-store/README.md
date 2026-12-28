@@ -31,3 +31,5 @@ TAUSHARP_SHOTS=pictures dotnet run --project tests/TauSharp.Mobile.Tests --confi
 ```
 
 Upload `store-iphone-1` to `6` and `store-ipad-1` to `6`, in this order. The ones with an `x` are only for looking at.
+
+The workflow `iphone.yml`, started with `pictures`, makes them and uploads them with [pictures.py](pictures.py) to the version in preparation. It replaces the ones that are there.

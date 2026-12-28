@@ -19,6 +19,10 @@ on:
         description: Upload it to TestFlight
         type: boolean
         default: false
+      pictures:
+        description: Only replace the pictures in the App Store
+        type: boolean
+        default: false
   # release.yml adds the app to a release.
   workflow_call:
     inputs:
@@ -40,6 +44,7 @@ env:
 jobs:
   iphone:
     name: iphone
+    if: ${{ !inputs.pictures }}
     runs-on: xcode-27
     timeout-minutes: 50
     steps:
@@ -115,3 +120,32 @@ jobs:
           APPLE_ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
           APPLE_KEY: ${{ secrets.APPLE_KEY }}
         run: bash eng/testflight.sh iphone
+
+  pictures:
+    if: github.event_name == 'workflow_dispatch' && inputs.pictures
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Make the pictures
+        env:
+          TAUSHARP_SHOTS: ${{ github.workspace }}/pictures
+        run: |
+          mkdir -p "$TAUSHARP_SHOTS"
+          dotnet run --project tests/TauSharp.Mobile.Tests --configuration Release -- -class TauSharp.Mobile.Tests.DemoTests
+
+      - name: Upload the pictures
+        env:
+          APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          APPLE_ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
+          APPLE_KEY: ${{ secrets.APPLE_KEY }}
+        run: python3 eng/app-store/pictures.py pictures
