@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Starts the Android app in an emulator and connects it to TauSharp on this computer, over the same encrypted connection as at
 # home. Then the app has to come back after a new start and after Android ended its screen, and opens a file of the computer.
+# This is the app built for x64. The emulator can also run the arm64 file for phones, but its translation of arm64 stops with an
+# error of its own (Arm64WriteToFpsr) soon after the app has connected.
 # Needs what eng/android.sh needs, and a computer that can run the emulator, such as Linux with KVM.
 # Usage: eng/android-test.sh <folder for pictures> [API level]
 set -euo pipefail
@@ -41,6 +43,9 @@ finish() {
     tail -n 30 "$work/emulator.log" || true
     cat "$work/server.log" || true
     phone logcat -d -t 400 '*:W' || true
+    # Why Android ended the app, if it did.
+    phone shell dumpsys activity exit-info "$id" || true
+    phone logcat -d -b crash || true
   fi
   if [[ -n "$server" ]]; then kill "$server" 2> /dev/null || true; fi
   kill "$emulator" 2> /dev/null || true
@@ -104,6 +109,7 @@ tap() {
 open() { phone shell am start -W -n "$(phone shell cmd package resolve-activity --brief "$id" | tail -n 1 | tr -d '\r')"; }
 in_front() { [[ "$(phone shell dumpsys activity activities | grep -i 'ResumedActivity' || true)" == *"$id"* ]]; }
 elsewhere() { ! in_front; }
+keyboard() { phone shell dumpsys input_method | grep -E "mInputShown=true|mIsInputViewShown=true"; }
 
 say "Waiting for the desktop app"
 seen link
@@ -136,9 +142,12 @@ seen again
 phone shell settings put global always_finish_activities 0
 sleep 3
 picture back
+in_front || { echo "::error::The app went away"; exit 1; }
 
 say "Writing"
-tap '.*(Write|Message|Ask).*'
+tap 'Write a message'
+# Without a keyboard, the key Back would leave the app.
+wait_for "the keyboard opens" keyboard
 sleep 3
 picture keyboard
 phone shell input keyevent KEYCODE_BACK
