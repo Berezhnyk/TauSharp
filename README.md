@@ -2,6 +2,16 @@
 
 A coding agent for the terminal and the desktop, written in C# for .NET 11. It is a port of [pi](https://github.com/earendil-works/pi): the same agent loop, tools, session files and modes, with extensions written in C#.
 
+<p align="center"><img src="docs/media/desktop.gif" alt="The desktop app: an agent finds and fixes a rounding error, shows its steps and the change, and another session asks a question"></p>
+
+<p align="center">
+  <img src="docs/media/terminal.gif" width="66%" alt="The terminal: an agent reads a file, edits it, runs the tests and explains the change">
+  &nbsp;
+  <img src="docs/media/phone.gif" width="29%" alt="The phone app: answering questions of agents and looking at the threads of a project">
+</p>
+
+<p align="center"><sub>The desktop app, the terminal and the phone app. The answers in these recordings are scripted.</sub></p>
+
 ## Install
 
 On Windows, run `tausharp-<version>-win-x64-setup.exe` from the [releases](https://github.com/Berezhnyk/TauSharp/releases). For macOS and Linux there are archives. The [quickstart](docs/quickstart.md) goes on from there.
