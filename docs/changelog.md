@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.13
+
 - **Mac app**: TauSharp now comes as a disk image, `osx-arm64.dmg` for Apple chips and `osx-x64.dmg` for Intel. The app is signed and notarized by Apple, and updates itself. The archives stay, and folders from them go on updating. [How to install it](https://github.com/Berezhnyk/TauSharp/blob/main/docs/macos.md)
 - Mac app: **Settings > Appearance > Use tau in Terminal** adds the commands `tau` and `tausharp`, without an administrator
 - Mac app: the agent can control other apps with AppleScript, after macOS has asked you
