@@ -53,6 +53,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     }
 
     public DesktopState State { get; }
+    internal EventLog Log => _harness.Log;
     public SettingsViewModel Settings { get; }
     public PhoneBridge Phones { get; }
     public ObservableCollection<FolderGroup> Folders { get; } = [];
@@ -91,6 +92,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
     public event Action<string>? UrlRequested;
     public void OpenUrl(string url) => UrlRequested?.Invoke(url);
     public event Action? PickFolderRequested;
+    public event Action? QuitRequested;
     /// <summary>A session finished or asks something while the window is not in front.</summary>
     public event Action<SessionViewModel, string>? AttentionRequested;
     public Func<string, string, Task<bool>>? Confirm { get; set; }
@@ -519,6 +521,7 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         .. Commands.Where(_ => Session?.Conversation is not null).Select(c => new PaletteItem(c.Description, "/" + c.Name, c.Icon, "Commands", () => { c.Run(this, Session!, ""); return Task.CompletedTask; })),
         new("Start a conversation without a folder", null, "message-square", "Commands", NewConversation),
         new("Open a folder", null, "folder-open", "Commands", () => { PickFolderRequested?.Invoke(); return Task.CompletedTask; }),
+        new("Quit TauSharp", null, "x", "Commands", () => { QuitRequested?.Invoke(); return Task.CompletedTask; }),
         .. Settings.Pages.Select(p => new PaletteItem($"Settings of {p.Title}", "Extension", "puzzle", "Commands", () => { IsSettings = true; return Settings.ShowPage(p); })),
         .. Projects.Select(p => new PaletteItem(p.Name, "Project", "layers", "Projects", () => OpenProject(p))),
         .. Conversations.All.Select(r => new PaletteItem(r.Title, "Conversation", "message-square", "Sessions", () => Open(r))),

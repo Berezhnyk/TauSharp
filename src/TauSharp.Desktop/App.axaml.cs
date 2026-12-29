@@ -14,6 +14,8 @@ public sealed class App : Application
     /// <summary>Folder given on the command line, to open right away.</summary>
     public static string? StartFolder { get; set; }
 
+    private Tray? _tray;
+
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     public override void OnFrameworkInitializationCompleted()
@@ -25,7 +27,14 @@ public sealed class App : Application
             harness.Log.Write(CodingAgent.LogKind.App, CodingAgent.LogLevel.Info, $"TauSharp {CodingAgent.AppPaths.Version} started", RuntimeInformation.OSDescription);
             var window = Create(harness, DesktopState.Load(harness.AgentDir));
             desktop.MainWindow = window;
-            if (StartFolder is { } folder) window.Opened += async (_, _) => await ((MainViewModel)window.DataContext!).NewSessionAsync(folder);
+            _tray = new(this, window);
+            // A click on the app in the dock of macOS.
+            if (this.TryGetFeature<IActivatableLifetime>() is { } activation) activation.Activated += (_, e) => { if (e.Kind == ActivationKind.Reopen) window.Reveal(); };
+            if (StartFolder is { } folder) 
+            {
+                async void Open(object? sender, EventArgs e) { window.Opened -= Open; await ((MainViewModel)window.DataContext!).NewSessionAsync(folder); }
+                window.Opened += Open;
+            }
         }
         base.OnFrameworkInitializationCompleted();
     }

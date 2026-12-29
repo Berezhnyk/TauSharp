@@ -12,7 +12,7 @@ namespace TauSharp.Desktop.Views;
 
 public sealed partial class MainWindow : Window
 {
-    private bool _closing;
+    private bool _closing, _quitting, _started;
 
     public MainWindow()
     {
@@ -80,6 +80,7 @@ public sealed partial class MainWindow : Window
         main.PickFolderRequested += async () => await PickFolderAsync();
         main.UrlRequested += async url => { if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https") await Launcher.LaunchUriAsync(uri); };
         main.Settings.Updates.RestartRequested += Close;
+        main.QuitRequested += Quit;
         main.Confirm = ConfirmAsync;
         // A test has set its own way to save already.
         main.PickExportFile ??= PickExportFileAsync;
@@ -92,7 +93,57 @@ public sealed partial class MainWindow : Window
         main.AttentionRequested += (_, _) => { if (!IsActive) Attention.Request(this); };
     }
 
-    protected override async void OnOpened(EventArgs e) { base.OnOpened(e); await Main.StartAsync(); }
+    protected override async void OnOpened(EventArgs e)
+    {
+        base.OnOpened(e);
+        // The window opens again each time it comes back from the tray.
+        if (_started) return;
+        _started = true;
+        await Main.StartAsync();
+    }
+
+    // ---- Tray ----
+
+    /// <summary>The window is hidden and the app goes on without it.</summary>
+    public bool InTray { get; private set; }
+    public event Action? InTrayChanged;
+
+    private void HideInTray()
+    {
+        // A video would play on.
+        Main.CloseViewerCommand.Execute(null);
+        SaveSize();
+        // It comes back where it was.
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Hide();
+        InTray = true;
+        InTrayChanged?.Invoke();
+    }
+
+    /// <summary>Brings the window back from the tray or from behind others, and opens a folder in it.</summary>
+    public async void Reveal(string? folder = null)
+    {
+        if (_closing) return;
+        if (InTray)
+        {
+            InTray = false;
+            Show();
+            InTrayChanged?.Invoke();
+        }
+        if (WindowState == WindowState.Minimized) WindowState = Main.State.Maximized ? WindowState.Maximized : WindowState.Normal;
+        Activate();
+        if (folder is not null) await Main.NewSessionAsync(folder);
+    }
+
+    /// <summary>Ends the app, also when closing the window would only hide it.</summary>
+    public void Quit() { _quitting = true; Close(); }
+
+    private void SaveSize()
+    {
+        Main.State.Maximized = WindowState == WindowState.Maximized;
+        if (WindowState == WindowState.Normal) (Main.State.Width, Main.State.Height) = (Width, Height);
+        Main.State.Save();
+    }
 
     private async Task PickFolderAsync()
     {
@@ -197,10 +248,14 @@ public sealed partial class MainWindow : Window
         var running = Main.AllRows.Count(r => r.IsRunning) + Main.Projects.Count(p => p.IsWorking);
         // The update has asked already.
         var updating = Main.Settings.Updates.Step == UpdateStep.Restarting;
+        var quit = _quitting || updating || e.CloseReason is WindowCloseReason.OSShutdown or WindowCloseReason.ApplicationShutdown;
+        _quitting = false;
+        if (!quit && Main.State.KeepInTray) { if (!InTray) HideInTray(); return; }
+        // The question is in the window.
+        if (running > 0 && !updating) Reveal();
         if (running > 0 && !updating && !await ConfirmAsync("Quit TauSharp?", "Agents are still working and stop. You can continue their sessions later.")) return;
-        (Main.State.Maximized, _closing) = (WindowState == WindowState.Maximized, true);
-        if (WindowState == WindowState.Normal) (Main.State.Width, Main.State.Height) = (Width, Height);
-        Main.State.Save();
+        _closing = true;
+        SaveSize();
         // An extension that hangs on shutdown must not keep the window open.
         await Task.WhenAny(Main.DisposeAsync().AsTask(), Task.Delay(TimeSpan.FromSeconds(5)));
         Main.Settings.Updates.Launch();

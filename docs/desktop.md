@@ -85,7 +85,16 @@ For a project, that is the conversation with the coordinator, without the thread
 
 ## Settings
 
-Settings has providers and sign-in, the default provider and model for new sessions, appearance, extensions and shortcuts. Everything except the look of the app is stored in the [shared settings](settings.md). Theme, text size, noise-free conversations, window size, panel widths, open folders, the order of the sidebar and what is archived are in `desktop.json` in the agent directory.
+Settings has providers and sign-in, the default provider and model for new sessions, appearance, extensions and shortcuts. Everything except the look of the app is stored in the [shared settings](settings.md). Theme, text size, noise-free conversations, the tray, window size, panel widths, open folders, the order of the sidebar and what is archived are in `desktop.json` in the agent directory.
+
+### Keep running in the tray
+
+Turn on **Appearance > Keep running in the tray**, and closing the window only hides it. Agents keep working, schedules run and phones stay connected. On macOS the icon is in the menu bar. This is off at first.
+
+- Click the icon to open the window again. Starting TauSharp once more does the same, also with a folder. Windows 11 puts new icons behind the arrow next to the clock; drag it out to always see it.
+- A red dot on the icon means that an agent is done or asks you something. Point at the icon to see which one.
+- To end the app, right-click the icon and choose **Quit TauSharp**, or press Ctrl+K and type "quit". It asks first if agents still work.
+- Some Linux desktops, such as GNOME, show such icons only with an extension. Without one, start TauSharp again to get the window back.
 
 ### Local models
 

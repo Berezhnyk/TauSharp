@@ -37,7 +37,7 @@ A newer version installs over the old one in the same way and keeps the connecti
 
 For use outside your home, install Tailscale on the computer and on the phone and sign in to the same account on both. A code that you show while Tailscale is on works at home and everywhere else. The phone also learns new addresses of the computer each time it connects.
 
-The computer has to be on, and the desktop app has to be open. A computer that sleeps can't be reached.
+The computer has to be on, and the desktop app has to be open or [in the tray](desktop.md#keep-running-in-the-tray). A computer that sleeps can't be reached.
 
 ## What it does
 

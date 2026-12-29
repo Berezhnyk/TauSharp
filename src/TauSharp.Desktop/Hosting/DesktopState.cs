@@ -14,6 +14,8 @@ public sealed class DesktopState
     [JsonConverter(typeof(JsonStringEnumConverter<TextSize>))] public TextSize TextSize { get; set; } = TextSize.Normal;
     /// <summary>Conversations show one row for all thoughts and tool calls of a turn.</summary>
     public bool HideSteps { get; set; } = true;
+    /// <summary>Closing the window leaves the app running with an icon in the tray.</summary>
+    public bool KeepInTray { get; set; }
     public double Width { get; set; } = 1280;
     public double Height { get; set; } = 820;
     public bool Maximized { get; set; }
@@ -36,9 +38,11 @@ public sealed class DesktopState
 
     [JsonIgnore] public string? Path { get; private set; }
 
+    public static string PathIn(string agentDir) => System.IO.Path.Combine(agentDir, "desktop.json");
+
     public static DesktopState Load(string agentDir)
     {
-        var path = System.IO.Path.Combine(agentDir, "desktop.json");
+        var path = PathIn(agentDir);
         DesktopState state;
         try { state = File.Exists(path) ? JsonSerializer.Deserialize<DesktopState>(File.ReadAllText(path)) ?? new() : new(); }
         // A damaged file only costs the window size and similar, so start fresh.

@@ -172,6 +172,10 @@
               <ToggleSwitch x:Name="HideSteps" DockPanel.Dock="Right" IsChecked="{Binding HideSteps}" OnContent="" OffContent="" AutomationProperties.Name="Noise-free conversations" />
               <StackPanel VerticalAlignment="Center" Margin="0,0,16,0"><TextBlock Text="Noise-free conversations" FontWeight="Medium" /><TextBlock Classes="small muted" TextWrapping="Wrap" Text="Counts thoughts, tool calls and threads in one line instead of listing them. Press More in a conversation to see every step. The phone shows the same." /></StackPanel>
             </DockPanel></Border>
+            <Border Classes="settingRow"><DockPanel>
+              <ToggleSwitch x:Name="KeepInTray" DockPanel.Dock="Right" IsChecked="{Binding KeepInTray}" OnContent="" OffContent="" AutomationProperties.Name="{x:Static vm:SettingsViewModel.TrayTitle}" />
+              <StackPanel VerticalAlignment="Center" Margin="0,0,16,0"><TextBlock Text="{x:Static vm:SettingsViewModel.TrayTitle}" FontWeight="Medium" /><TextBlock Classes="small muted" TextWrapping="Wrap" Text="Closing the window hides it. Agents keep working and phones stay connected. Click the icon to open the window again, or right-click it to quit." /></StackPanel>
+            </DockPanel></Border>
           </StackPanel>
 
           <!-- Extensions -->
