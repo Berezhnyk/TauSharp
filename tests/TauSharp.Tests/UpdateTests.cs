@@ -153,7 +153,9 @@ public sealed class UpdateTests : IDisposable
         _dir.Write("apps/TauSharp.app/Contents/Resources/added.txt", "not in the new version");
         if (damaged) _dir.Write("next/TauSharp.app/Contents/Resources/tausharp/version.txt", "changed after signing");
         Run("/usr/bin/hdiutil", "create", "-quiet", "-srcfolder", _dir["next"], "-volname", "TauSharp", _dir["update.dmg"]);
-        var data = File.ReadAllBytes(_dir["update.dmg"]);
+        var data = new byte[new FileInfo(_dir["update.dmg"]).Length];
+        // The system can hold a lock on a new image for a moment, which only matters to those who do not share.
+        using (var file = new FileStream(_dir["update.dmg"], FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) file.ReadExactly(data);
         _server.Files["/a.dmg"] = data;
         var release = new Release("9.0.0", "", "", new("a.dmg", _server.Url + "/a.dmg", data.Length, Convert.ToHexString(SHA256.HashData(data))));
         var app = new MacApp(installed);
