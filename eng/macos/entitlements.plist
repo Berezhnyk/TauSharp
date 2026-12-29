@@ -8,5 +8,8 @@
 	<!-- Extensions can bring native libraries, which their authors have not signed with our certificate. -->
 	<key>com.apple.security.cs.disable-library-validation</key>
 	<true/>
+	<!-- Commands of the agent can control other apps with AppleScript. macOS asks the user once for each app. -->
+	<key>com.apple.security.automation.apple-events</key>
+	<true/>
 </dict>
 </plist>

@@ -21,6 +21,10 @@ Turn on **Settings > Appearance > Use tau in Terminal**. New terminal windows th
 
 The app asks your shell for its environment variables when it starts, so the agent finds programs from Homebrew, and API keys that you set in `~/.zshrc` work.
 
+## Controlling other apps
+
+The agent can control other apps with AppleScript, for example to add a note or read a calendar. macOS asks you the first time for each app. You can change your answer in **System Settings > Privacy & Security > Automation**. In a terminal, macOS asks for the terminal app instead of TauSharp.
+
 ## The archive
 
 The releases also have `tausharp-<version>-osx-arm64.tar.gz` and `osx-x64.tar.gz`, a plain folder with the same programs. Folders from earlier versions go on updating themselves. To change to the app, install it and delete the folder: both use the same sessions, settings and sign-ins. The archive is not signed by a developer, so macOS may refuse to start it after a download with a browser.

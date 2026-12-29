@@ -4,6 +4,7 @@
 
 - **Mac app**: TauSharp now comes as a disk image, `osx-arm64.dmg` for Apple chips and `osx-x64.dmg` for Intel. The app is signed and notarized by Apple, and updates itself. The archives stay, and folders from them go on updating. [How to install it](https://github.com/Berezhnyk/TauSharp/blob/main/docs/macos.md)
 - Mac app: **Settings > Appearance > Use tau in Terminal** adds the commands `tau` and `tausharp`, without an administrator
+- Mac app: the agent can control other apps with AppleScript, after macOS has asked you
 - Desktop app on macOS: the agent finds programs from Homebrew and the API keys from your shell's files, also when you start the app from the dock
 - Desktop app: **Settings > Appearance > Keep running in the tray** lets the app stay next to the clock when you close its window. Agents keep working and phones stay connected, and a red dot on the icon tells when one is done or asks you something. It is off at first. [How it works](https://github.com/Berezhnyk/TauSharp/blob/main/docs/desktop.md#keep-running-in-the-tray)
 - Desktop app: Ctrl+K finds **Quit TauSharp**
