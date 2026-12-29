@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Desktop app: **Settings > Appearance > Keep running in the tray** lets the app stay next to the clock when you close its window. Agents keep working and phones stay connected, and a red dot on the icon tells when one is done or asks you something. It is off at first. [How it works](https://github.com/Berezhnyk/TauSharp/blob/main/docs/desktop.md#keep-running-in-the-tray)
+- Desktop app: Ctrl+K finds **Quit TauSharp**
 - Phone app: **Cancel** stops connecting to a computer, and the page says that the phone has to be in the same Wi-Fi or connected to Tailscale
 - Desktop app: **Settings > Phone** has a button that shows where to get the app for iPhone and Android
 - Desktop app: **What is new** no longer touches **Update and restart** when the sidebar is wide

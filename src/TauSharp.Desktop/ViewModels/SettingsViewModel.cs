@@ -493,6 +493,13 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
         get => _state.HideSteps;
         set { if (value == _state.HideSteps) return; _state.HideSteps = value; _state.Save(); OnPropertyChanged(); HideStepsChanged?.Invoke(); }
     }
+    public bool KeepInTray
+    {
+        get => _state.KeepInTray;
+        set { if (value == _state.KeepInTray) return; _state.KeepInTray = value; _state.Save(); OnPropertyChanged(); }
+    }
+    /// <summary>What the system calls the place of the icon.</summary>
+    public static string TrayTitle => OperatingSystem.IsMacOS() ? "Keep running in the menu bar" : "Keep running in the tray";
     private void Appearance()
     {
         _state.Save();
