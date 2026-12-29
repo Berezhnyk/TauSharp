@@ -172,6 +172,7 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public void AMacAppIsFoundFromItsPrograms()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Has paths of macOS.");
         _dir.Write("TauSharp.app/Contents/Info.plist", "");
         Assert.Equal(_dir["TauSharp.app"], MacApp.Containing(_dir["TauSharp.app"] + "/Contents/Resources/tausharp/"));
         Assert.Null(MacApp.Containing(_dir["tausharp"]));
