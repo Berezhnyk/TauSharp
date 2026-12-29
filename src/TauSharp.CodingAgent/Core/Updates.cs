@@ -122,6 +122,8 @@ public class Installation(string folder)
     public async Task<string> PrepareAsync(Release release, IProgress<double>? progress = null, CancellationToken ct = default)
     {
         var archive = release.Archive ?? throw new UpdateException($"TauSharp {release.Version} has no download for {Updates.Platform}.");
+        // It would delete the new download together with what the last update left behind.
+        await _cleanup.WaitAsync(ct);
         try
         {
             Directory.CreateDirectory(Work);
@@ -315,6 +317,8 @@ public class Installation(string folder)
             catch (Exception e) when (i < 20 && e is (IOException and not FileNotFoundException and not DirectoryNotFoundException) or UnauthorizedAccessException) { await Task.Delay(250); }
     }
 
+    private Task _cleanup = Task.CompletedTask;
+
     /// <summary>Call at the start: tells how the last update ended and removes what it left behind.</summary>
     /// <returns>Why the update failed, or null.</returns>
     public string? TakeResult()
@@ -322,7 +326,7 @@ public class Installation(string folder)
         if (!File.Exists(ResultFile)) return null;
         string error;
         try { error = File.ReadAllText(ResultFile); } catch (IOException) { return null; }
-        _ = Task.Run(async () =>
+        _cleanup = Task.Run(async () =>
         {
             // The program that swapped the files may still be closing. What is left waits for the next start.
             for (var i = 0; i < 20; i++)

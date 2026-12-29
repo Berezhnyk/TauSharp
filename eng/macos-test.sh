@@ -181,7 +181,8 @@ if [[ -n "$signed" ]]; then
   hdiutil create -volname TauSharp -srcfolder "$work/other" -format UDZO -quiet "$work/other.dmg"
   offer "$work/other.dmg"
   hash="$(codesign --display --verbose=3 "$app" 2>&1 | grep ^CDHash=)"
-  if update; then fail "it installed an app of another developer"; fi
+  if update 2> "$work/refused.log"; then fail "it installed an app of another developer"; fi
+  grep "not signed by the developer" "$work/refused.log" || fail "it refused the app for another reason"
   [[ "$(codesign --display --verbose=3 "$app" 2>&1 | grep ^CDHash=)" == "$hash" ]] || fail "the refused update changed the app"
 fi
 say "Done"

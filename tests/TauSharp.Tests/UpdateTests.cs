@@ -123,6 +123,22 @@ public sealed class UpdateTests : IDisposable
         Assert.Equal("1", _dir.Read("app/a.dll"));
     }
 
+    /// <summary>What the last update left behind is removed in the background, and must not take the next download with it.</summary>
+    [Fact]
+    public async Task AnUpdateRightAfterAnotherKeepsItsDownload()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Needs a shell script.");
+        Installed("app", ("a.dll", "1"));
+        for (var i = 0; i < 3000; i++) _dir.Write($"app/.update/old/{i}", "x");
+        _dir.Write("app/.update/result.txt", "");
+        var app = new Installation(_dir["app"]);
+        Assert.Null(app.TakeResult());
+        var unpacked = await app.PrepareAsync(Publish("#!/bin/sh\nexit 0\n"));
+        await Task.Delay(300);
+        Assert.True(File.Exists(Path.Combine(unpacked, "tausharp")));
+        Assert.False(Directory.Exists(_dir["app/.update/old"]));
+    }
+
     /// <summary>A Mac app with a script in place of tausharp, signed for nobody. <paramref name="text"/> tells the versions apart.</summary>
     string App(string folder, string text)
     {
