@@ -69,6 +69,9 @@ public class Probe : IExtension
         var folder = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".tausharp-probe");
         System.IO.Directory.CreateDirectory(folder);
         System.IO.File.WriteAllText(System.IO.Path.Combine(folder, System.IO.Path.GetFileName(Environment.ProcessPath)!), Environment.GetEnvironmentVariable("TAUSHARP_TEST_VARIABLE") + "\n" + Environment.GetEnvironmentVariable("PATH"));
+        // macOS refuses this at once when the app may not ask the user for it. Otherwise the question stays open here.
+        if (Environment.ProcessPath!.EndsWith("tausharp-desktop"))
+            System.Diagnostics.Process.Start("/bin/sh", ["-c", "osascript -e 'tell application \"Finder\" to get name of home' > \"$0\" 2>&1", System.IO.Path.Combine(folder, "script")])?.Dispose();
         return Task.CompletedTask;
     }
 }
@@ -108,6 +111,10 @@ wait_for 180 '[[ -f "$probe/tausharp-desktop" ]]' || fail "the app did not load 
 sleep 5
 [[ -n "$(running)" ]] || fail "the app does not run"
 [[ "$(cat "$probe/tausharp-desktop")" == found*:/tausharp-test* ]] || fail "the app does not know the variables of the shell: $(cat "$probe/tausharp-desktop")"
+
+[[ -f "$probe/script" ]] || fail "the app did not start a script"
+if grep . "$probe/script" | grep -e -1743; then fail "a script may not control other apps"; fi
+echo "Script: $(cat "$probe/script")"
 
 # A change that only a new copy of the app takes back.
 damage() { echo changed > "$programs/README.md"; }
