@@ -176,6 +176,8 @@ public sealed class UpdateTests : IDisposable
         _dir.Write("TauSharp.app/Contents/Info.plist", "");
         Assert.Equal(_dir["TauSharp.app"], MacApp.Containing(_dir["TauSharp.app"] + "/Contents/Resources/tausharp/"));
         Assert.Null(MacApp.Containing(_dir["tausharp"]));
+        Assert.IsType<MacApp>(Installation.At(_dir["TauSharp.app"]));
+        Assert.IsType<Installation>(Installation.At(_dir["tausharp"]));
         Assert.True(new MacApp("/Applications/TauSharp.app").IsInstalled);
         Assert.False(new MacApp("/Volumes/TauSharp/TauSharp.app").IsInstalled);
         Assert.False(new MacApp("/private/var/folders/x/T/AppTranslocation/1/d/TauSharp.app").IsInstalled);

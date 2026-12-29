@@ -93,9 +93,9 @@ public class Installation(string folder)
 
     /// <summary>The installation this program runs from, or null when it cannot update itself.</summary>
     public static Installation? Current { get; } = MacApp.Containing(AppContext.BaseDirectory) is { } app ? new MacApp(app)
-        : File.Exists(Path.Combine(AppContext.BaseDirectory, ListFile)) ? new(AppContext.BaseDirectory) : null;
+        : File.Exists(Path.Combine(AppContext.BaseDirectory, ListFile)) ? new Installation(AppContext.BaseDirectory) : null;
 
-    private static Installation At(string folder) => MacApp.IsApp(folder) ? new MacApp(folder) : new(folder);
+    internal static Installation At(string folder) => MacApp.IsApp(folder) ? new MacApp(folder) : new Installation(folder);
 
     /// <summary>Whether a running program belongs to this installation.</summary>
     protected virtual bool Holds(string program) => string.Equals(Path.GetDirectoryName(program), Folder, OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
