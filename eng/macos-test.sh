@@ -103,7 +103,8 @@ server=$!
 wait_for 20 'curl -sf "$feed" > /dev/null' || fail "the local list of releases did not start"
 
 start
-wait_for 60 '[[ -f "$probe/tausharp-desktop" ]]' || fail "the app did not load an extension"
+# macOS looks through a new app before its first start, which took 40 seconds on an Intel Mac of GitHub.
+wait_for 180 '[[ -f "$probe/tausharp-desktop" ]]' || fail "the app did not load an extension"
 sleep 5
 [[ -n "$(running)" ]] || fail "the app does not run"
 [[ "$(cat "$probe/tausharp-desktop")" == found*:/tausharp-test* ]] || fail "the app does not know the variables of the shell: $(cat "$probe/tausharp-desktop")"
