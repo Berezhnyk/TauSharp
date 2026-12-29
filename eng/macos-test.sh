@@ -139,7 +139,22 @@ on run argv
 end run
 APPLESCRIPT
 }
-wait_for 20 'press "Update and restart"' || fail "the button to update could not be pressed"
+controls() {
+  osascript << 'APPLESCRIPT'
+tell application "System Events" to tell (first process whose bundle identifier is "com.berezhnyk.tausharp.desktop")
+  set found to "Windows: " & (count of windows) & linefeed
+  repeat with element in (entire contents of window 1)
+    try
+      set found to found & (role of element) & " | " & (name of element) & " | " & (description of element) & " | " & (enabled of element) & linefeed
+    on error problem
+      set found to found & "? " & problem & linefeed
+    end try
+  end repeat
+  return found
+end tell
+APPLESCRIPT
+}
+wait_for 10 'press "Update and restart" 2> /dev/null' || { controls; fail "the button to update could not be pressed"; }
 wait_for 120 restarted || fail "the app did not start again"
 whole || fail "the app was not replaced"
 sleep 5
