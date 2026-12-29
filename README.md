@@ -2,6 +2,8 @@
 
 A coding agent for the terminal and the desktop, written in C# for .NET 11. It is a port of [pi](https://github.com/earendil-works/pi): the same agent loop, tools, session files and modes, with extensions written in C#.
 
+TauSharp is open source, under the [Apache License 2.0](LICENSE), and has **no telemetry**: it collects no usage data and no crash reports, and there is no TauSharp account or server. If telemetry is ever added, it will be off by default. The [privacy policy](docs/privacy.md) says what TauSharp contacts, such as GitHub to look for a new version.
+
 <p align="center"><img src="docs/media/desktop.gif" alt="The desktop app: an agent finds and fixes a rounding error, shows its steps and the change, and another session asks a question"></p>
 
 <p align="center">
@@ -33,6 +35,8 @@ The desktop app uses the same sessions, settings and sign-ins as the terminal:
 ```sh
 dotnet run --project src/TauSharp.Desktop -- path/to/folder
 ```
+
+The .NET SDK and Avalonia send usage data to their makers while you build. That is not part of TauSharp, and the finished programs don't do it. To turn it off, set `DOTNET_CLI_TELEMETRY_OPTOUT=1` and `AVALONIA_TELEMETRY_OPTOUT=1`.
 
 `dotnet test --solution TauSharp.slnx` runs the tests. `eng/test.sh` runs one part of them.
 
