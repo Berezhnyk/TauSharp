@@ -4,7 +4,11 @@ The TauSharp app for iPhone and Android shows what your agents do and lets you a
 
 ## Install it on an iPhone
 
-The app is not in the App Store. Each [release](https://github.com/Berezhnyk/TauSharp/releases) has it as `tausharp-<version>-iphone.ipa`, which you sign with your own Apple account:
+Get it from the [App Store](https://apps.apple.com/app/id6852453231). It needs iOS 16 or newer, and runs on an iPad too.
+
+### Without the App Store
+
+The App Store can be behind the newest release. Each [release](https://github.com/Berezhnyk/TauSharp/releases) also has the app as `tausharp-<version>-iphone.ipa`, which you sign with your own Apple account:
 
 1. On Windows or a Mac, install [Sideloadly](https://sideloadly.io) and connect the iPhone with a cable. On Windows, Sideloadly also needs iTunes and iCloud from Apple's website, not from the Microsoft Store.
 2. Drop the `.ipa` file into Sideloadly, enter your Apple account and press **Start**.
