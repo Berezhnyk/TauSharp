@@ -126,7 +126,9 @@ press() {
 on run argv
   tell application "System Events" to tell (first process whose bundle identifier is "com.berezhnyk.tausharp.desktop")
     set frontmost to true
-    repeat with element in (entire contents of window 1)
+    set everything to entire contents of window 1
+    repeat with entry in everything
+      set element to contents of entry
       try
         if (role of element is "AXButton") and ((name of element is item 1 of argv) or (description of element is item 1 of argv) or (title of element is item 1 of argv)) then
           perform action "AXPress" of element
@@ -143,7 +145,9 @@ controls() {
   osascript << 'APPLESCRIPT'
 tell application "System Events" to tell (first process whose bundle identifier is "com.berezhnyk.tausharp.desktop")
   set found to "Windows: " & (count of windows) & linefeed
-  repeat with element in (entire contents of window 1)
+  set everything to entire contents of window 1
+  repeat with entry in everything
+    set element to contents of entry
     try
       set found to found & (role of element) & " | " & (name of element) & " | " & (description of element) & " | " & (enabled of element) & linefeed
     on error problem
