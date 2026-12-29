@@ -500,6 +500,22 @@ public sealed partial class SettingsViewModel : ObservableObject, ILoginInteract
     }
     /// <summary>What the system calls the place of the icon.</summary>
     public static string TrayTitle => OperatingSystem.IsMacOS() ? "Keep running in the menu bar" : "Keep running in the tray";
+    /// <summary>Null when the app does not offer its commands, because an installer or the user has put them on <c>PATH</c>.</summary>
+    public TerminalCommands? Terminal { get; set { field = value; OnPropertyChanged(); OnPropertyChanged(nameof(HasTerminalCommands)); } } = TerminalCommands.Current;
+    public bool HasTerminalCommands => Terminal is not null;
+    [ObservableProperty] public partial string? TerminalError { get; set; }
+    public bool InTerminal
+    {
+        get => Terminal?.IsOn == true;
+        set
+        {
+            if (Terminal is null || value == InTerminal) return;
+            TerminalError = null;
+            try { Terminal.Set(value); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { TerminalError = $"{Terminal.Profile} could not be changed: {e.Message}"; }
+            OnPropertyChanged();
+        }
+    }
     private void Appearance()
     {
         _state.Save();

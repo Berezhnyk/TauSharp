@@ -65,7 +65,7 @@ public static class Updates
 
     private static ReleaseArchive? Archive(JsonNode release, string version)
     {
-        var name = $"tausharp-{version}-{Platform}{(OperatingSystem.IsWindows() ? ".zip" : ".tar.gz")}";
+        var name = $"tausharp-{version}-{Platform}{(Installation.Current is MacApp ? ".dmg" : OperatingSystem.IsWindows() ? ".zip" : ".tar.gz")}";
         // Without a checksum there is no way to tell a damaged download, so it does not count.
         return (release.Get("assets") as JsonArray)?.FirstOrDefault(a => a.Get("name").Str() == name) is { } asset
             && asset.Get("browser_download_url").Str() is { } url && asset.Get("digest").Str() is { } digest && digest.StartsWith("sha256:")
@@ -78,7 +78,7 @@ public static class Updates
 /// The new version is unpacked in <c>.update</c> inside the folder, and its own <c>tausharp</c> then swaps the files, because a
 /// program should not replace the files it still loads from. The earlier files come back when something fails.
 /// </summary>
-public sealed class Installation(string folder)
+public class Installation(string folder)
 {
     /// <summary>Names every file of the archive. Only an unpacked archive has it: a build from source or a package of another tool does not.</summary>
     public const string ListFile = "tausharp.files";
@@ -86,13 +86,19 @@ public sealed class Installation(string folder)
     public const string ApplyArgument = "--apply-update";
 
     public string Folder { get; } = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
-    private string Work => Path.Combine(Folder, ".update");
-    private string New => Path.Combine(Work, "new");
-    private string Old => Path.Combine(Work, "old");
+    protected virtual string Work => Path.Combine(Folder, ".update");
+    protected string New => Path.Combine(Work, "new");
+    protected string Old => Path.Combine(Work, "old");
     private string ResultFile => Path.Combine(Work, "result.txt");
 
     /// <summary>The installation this program runs from, or null when it cannot update itself.</summary>
-    public static Installation? Current { get; } = File.Exists(Path.Combine(AppContext.BaseDirectory, ListFile)) ? new(AppContext.BaseDirectory) : null;
+    public static Installation? Current { get; } = MacApp.Containing(AppContext.BaseDirectory) is { } app ? new MacApp(app)
+        : File.Exists(Path.Combine(AppContext.BaseDirectory, ListFile)) ? new(AppContext.BaseDirectory) : null;
+
+    private static Installation At(string folder) => MacApp.IsApp(folder) ? new MacApp(folder) : new(folder);
+
+    /// <summary>Whether a running program belongs to this installation.</summary>
+    protected virtual bool Holds(string program) => string.Equals(Path.GetDirectoryName(program), Folder, OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Another TauSharp that runs from this folder. It would load a mix of old and new files.</summary>
     public bool IsUsedByOthers(params int[] except)
@@ -102,13 +108,15 @@ public sealed class Installation(string folder)
                 using (p)
                     try
                     {
-                        if (p.Id != Environment.ProcessId && !except.Contains(p.Id) && p.MainModule?.FileName is { } file && string.Equals(Path.GetDirectoryName(Path.GetFullPath(file)), Folder, OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase)) return true;
+                        if (p.Id != Environment.ProcessId && !except.Contains(p.Id) && p.MainModule?.FileName is { } file && Holds(Path.GetFullPath(file))) return true;
                     }
                     catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { /* It belongs to another user, or it ended. */ }
         return false;
     }
 
     // ---- Download ----
+
+    protected virtual string NotWritable => $"TauSharp may not change its own folder, {Folder}.";
 
     /// <summary>Downloads and unpacks a release and checks that it starts. Nothing is replaced yet.</summary>
     public async Task<string> PrepareAsync(Release release, IProgress<double>? progress = null, CancellationToken ct = default)
@@ -119,7 +127,7 @@ public sealed class Installation(string folder)
             Directory.CreateDirectory(Work);
             if (OperatingSystem.IsWindows()) File.SetAttributes(Work, FileAttributes.Hidden | FileAttributes.Directory);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new UpdateException($"TauSharp may not change its own folder, {Folder}.", e); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new UpdateException(NotWritable, e); }
         FileStream one;
         try { one = new(Path.Combine(Work, "lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
         catch (IOException e) { throw new UpdateException("Another TauSharp window is updating already.", e); }
@@ -130,15 +138,21 @@ public sealed class Installation(string folder)
                 await DownloadAsync(archive, file, progress, ct);
                 if (Directory.Exists(New)) Directory.Delete(New, true);
                 Directory.CreateDirectory(New);
-                await using (var data = File.OpenRead(file))
-                    if (archive.Name.EndsWith(".zip")) await ZipFile.ExtractToDirectoryAsync(data, New, ct);
-                    else await using (var tar = new GZipStream(data, CompressionMode.Decompress)) await TarFile.ExtractToDirectoryAsync(tar, New, false, ct);
+                var unpacked = await UnpackAsync(file, archive.Name, ct) ?? throw new UpdateException("The downloaded archive is not a TauSharp release.");
                 File.Delete(file);
-                var unpacked = Directory.GetDirectories(New).FirstOrDefault(d => File.Exists(Path.Combine(d, ListFile))) ?? throw new UpdateException("The downloaded archive is not a TauSharp release.");
                 await TryStartAsync(unpacked, ct);
                 return unpacked;
             }
             catch (Exception e) when (e is HttpRequestException or IOException or UnauthorizedAccessException or InvalidDataException) { throw new UpdateException($"The update could not be downloaded: {e.Message}", e); }
+    }
+
+    /// <summary>Unpacks the download into <see cref="New"/>. Returns the new version there, or null when it is something else.</summary>
+    protected virtual async Task<string?> UnpackAsync(string file, string name, CancellationToken ct)
+    {
+        await using (var data = File.OpenRead(file))
+            if (name.EndsWith(".zip")) await ZipFile.ExtractToDirectoryAsync(data, New, ct);
+            else await using (var tar = new GZipStream(data, CompressionMode.Decompress)) await TarFile.ExtractToDirectoryAsync(tar, New, false, ct);
+        return Directory.GetDirectories(New).FirstOrDefault(d => File.Exists(Path.Combine(d, ListFile)));
     }
 
     private static async Task DownloadAsync(ReleaseArchive archive, string file, IProgress<double>? progress, CancellationToken ct)
@@ -171,7 +185,7 @@ public sealed class Installation(string folder)
     }
 
     /// <summary>Finds a version that cannot run here, for example because the system is too old, before it replaces one that can.</summary>
-    private static async Task TryStartAsync(string unpacked, CancellationToken ct)
+    private async Task TryStartAsync(string unpacked, CancellationToken ct)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(TimeSpan.FromMinutes(1));
@@ -186,7 +200,8 @@ public sealed class Installation(string folder)
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new UpdateException("The new version does not start on this computer, so the installed one stays."); }
     }
 
-    private static string Program(string folder, string name) => Path.Combine(folder, OperatingSystem.IsWindows() ? name + ".exe" : name);
+    /// <summary>Where a version in <paramref name="folder"/> has its programs.</summary>
+    protected virtual string Program(string folder, string name) => Path.Combine(folder, OperatingSystem.IsWindows() ? name + ".exe" : name);
 
     // ---- Swap ----
 
@@ -199,7 +214,7 @@ public sealed class Installation(string folder)
     public static async Task<int> RunApplyAsync(string[] args)
     {
         if (args is not [ApplyArgument, var folder, var id, var then] || !int.TryParse(id, out var caller)) return 2;
-        var target = new Installation(folder);
+        var target = At(folder);
         var restart = then == "restart";
         string? error = null;
         try
@@ -214,9 +229,11 @@ public sealed class Installation(string folder)
         catch (Exception e) { if (AppPaths.EnvFlag("DEBUG")) Console.Error.WriteLine(e); error = e is UpdateException ? e.Message : $"The update could not be installed, so the earlier version stays: {e.Message}"; }
         if (error is not null) Console.Error.WriteLine(error);
         try { Directory.CreateDirectory(target.Work); File.WriteAllText(target.ResultFile, error ?? ""); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* Only the message is lost. */ }
-        if (restart) Process.Start(new ProcessStartInfo(Program(target.Folder, "tausharp-desktop")) { UseShellExecute = false, WorkingDirectory = AppPaths.Home })?.Dispose();
+        if (restart) target.OpenApp();
         return error is null ? 0 : 1;
     }
+
+    protected virtual void OpenApp() => Process.Start(new ProcessStartInfo(Program(Folder, "tausharp-desktop")) { UseShellExecute = false, WorkingDirectory = AppPaths.Home })?.Dispose();
 
     /// <summary>Puts the new version into the list of installed apps of Windows, if the Windows installer (eng/windows/tausharp.iss) made this folder.</summary>
     private void ShowVersion(string version)
@@ -253,7 +270,7 @@ public sealed class Installation(string folder)
     }
 
     /// <summary>Replaces the files of the installed version. Files that belong to neither version stay.</summary>
-    internal async Task SwapAsync(string unpacked)
+    internal virtual async Task SwapAsync(string unpacked)
     {
         unpacked = Path.TrimEndingDirectorySeparator(unpacked);
         var next = Files(unpacked);

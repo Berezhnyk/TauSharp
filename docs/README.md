@@ -14,6 +14,7 @@ Start with the [quickstart](quickstart.md).
 | [Privacy](privacy.md) | What is kept where, and who gets it |
 | [Security](security.md) | What the agent can do, project trust |
 | [Windows](windows.md) | Installer, shells and terminals |
+| [macOS](macos.md) | The app, and `tau` in Terminal |
 
 | Extend it | |
 |---|---|

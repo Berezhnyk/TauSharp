@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>TauSharp</string>
+	<key>CFBundleExecutable</key>
+	<string>tausharp-desktop</string>
+	<key>CFBundleIconFile</key>
+	<string>tausharp</string>
+	<!-- MacApp.cs checks updates against it. -->
+	<key>CFBundleIdentifier</key>
+	<string>com.berezhnyk.tausharp.desktop</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>TauSharp</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<!-- eng/macos.sh fills in the versions. -->
+	<key>CFBundleShortVersionString</key>
+	<string>0</string>
+	<key>CFBundleVersion</key>
+	<string>0</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.developer-tools</string>
+	<!-- What .NET 11 needs. -->
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<!-- The viewer also shows web pages that load something over http. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoadsInWebContent</key>
+		<true/>
+	</dict>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>TauSharp connects to your phone and to model servers in your own network.</string>
+</dict>
+</plist>
