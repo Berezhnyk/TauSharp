@@ -122,4 +122,82 @@ public sealed class UpdateTests : IDisposable
         else Assert.Contains(error, (await Assert.ThrowsAsync<UpdateException>(() => app.PrepareAsync(release))).Message);
         Assert.Equal("1", _dir.Read("app/a.dll"));
     }
+
+    /// <summary>What the last update left behind is removed in the background, and must not take the next download with it.</summary>
+    [Fact]
+    public async Task AnUpdateRightAfterAnotherKeepsItsDownload()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Needs a shell script.");
+        Installed("app", ("a.dll", "1"));
+        for (var i = 0; i < 3000; i++) _dir.Write($"app/.update/old/{i}", "x");
+        _dir.Write("app/.update/result.txt", "");
+        var app = new Installation(_dir["app"]);
+        Assert.Null(app.TakeResult());
+        var unpacked = await app.PrepareAsync(Publish("#!/bin/sh\nexit 0\n"));
+        await Task.Delay(300);
+        Assert.True(File.Exists(Path.Combine(unpacked, "tausharp")));
+        Assert.False(Directory.Exists(_dir["app/.update/old"]));
+    }
+
+    /// <summary>A Mac app with a script in place of tausharp, signed for nobody. <paramref name="text"/> tells the versions apart.</summary>
+    string App(string folder, string text)
+    {
+        var app = _dir[folder + "/TauSharp.app"];
+        _dir.Write(folder + "/TauSharp.app/Contents/Info.plist", """<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>x.y</string><key>CFBundleExecutable</key><string>app</string></dict></plist>""");
+        foreach (var name in new[] { "MacOS/app", "Resources/tausharp/tausharp" })
+        {
+            _dir.Write($"{folder}/TauSharp.app/Contents/{name}", "#!/bin/sh\nexit 0\n");
+            File.SetUnixFileMode($"{app}/Contents/{name}", (UnixFileMode)0b111_101_101);
+        }
+        _dir.Write(folder + "/TauSharp.app/Contents/Resources/tausharp/version.txt", text);
+        Run("/usr/bin/codesign", "--force", "--sign", "-", app);
+        return app;
+    }
+
+    static void Run(string program, params string[] args)
+    {
+        using var p = System.Diagnostics.Process.Start(program, args);
+        p.WaitForExit();
+        Assert.Equal(0, p.ExitCode);
+    }
+
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task AMacAppIsReplacedAsAWhole(bool damaged)
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "Needs the tools of macOS.");
+        var (installed, next) = (App("apps", "1"), App("next", "2"));
+        _dir.Write("apps/TauSharp.app/Contents/Resources/added.txt", "not in the new version");
+        if (damaged) _dir.Write("next/TauSharp.app/Contents/Resources/tausharp/version.txt", "changed after signing");
+        Run("/usr/bin/hdiutil", "create", "-quiet", "-srcfolder", _dir["next"], "-volname", "TauSharp", _dir["update.dmg"]);
+        var data = new byte[new FileInfo(_dir["update.dmg"]).Length];
+        // The system can hold a lock on a new image for a moment, which only matters to those who do not share.
+        using (var file = new FileStream(_dir["update.dmg"], FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) file.ReadExactly(data);
+        _server.Files["/a.dmg"] = data;
+        var release = new Release("9.0.0", "", "", new("a.dmg", _server.Url + "/a.dmg", data.Length, Convert.ToHexString(SHA256.HashData(data))));
+        var app = new MacApp(installed);
+        if (damaged)
+        {
+            Assert.Contains("not signed", (await Assert.ThrowsAsync<UpdateException>(() => app.PrepareAsync(release))).Message);
+            Assert.Equal("1", _dir.Read("apps/TauSharp.app/Contents/Resources/tausharp/version.txt"));
+            return;
+        }
+        await app.SwapAsync(Path.Combine(await app.PrepareAsync(release), "Contents/Resources/tausharp"));
+        Assert.Equal("2", _dir.Read("apps/TauSharp.app/Contents/Resources/tausharp/version.txt"));
+        Assert.False(File.Exists(_dir["apps/TauSharp.app/Contents/Resources/added.txt"]));
+        Run("/usr/bin/codesign", "--verify", "--deep", "--strict", installed);
+    }
+
+    [Fact]
+    public void AMacAppIsFoundFromItsPrograms()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Has paths of macOS.");
+        _dir.Write("TauSharp.app/Contents/Info.plist", "");
+        Assert.Equal(_dir["TauSharp.app"], MacApp.Containing(_dir["TauSharp.app"] + "/Contents/Resources/tausharp/"));
+        Assert.Null(MacApp.Containing(_dir["tausharp"]));
+        Assert.IsType<MacApp>(Installation.At(_dir["TauSharp.app"]));
+        Assert.IsType<Installation>(Installation.At(_dir["tausharp"]));
+        Assert.True(new MacApp("/Applications/TauSharp.app").IsInstalled);
+        Assert.False(new MacApp("/Volumes/TauSharp/TauSharp.app").IsInstalled);
+        Assert.False(new MacApp("/private/var/folders/x/T/AppTranslocation/1/d/TauSharp.app").IsInstalled);
+    }
 }

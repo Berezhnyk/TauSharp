@@ -176,6 +176,11 @@
               <ToggleSwitch x:Name="KeepInTray" DockPanel.Dock="Right" IsChecked="{Binding KeepInTray}" OnContent="" OffContent="" AutomationProperties.Name="{x:Static vm:SettingsViewModel.TrayTitle}" />
               <StackPanel VerticalAlignment="Center" Margin="0,0,16,0"><TextBlock Text="{x:Static vm:SettingsViewModel.TrayTitle}" FontWeight="Medium" /><TextBlock Classes="small muted" TextWrapping="Wrap" Text="Closing the window hides it. Agents keep working and phones stay connected. Click the icon to open the window again, or right-click it to quit." /></StackPanel>
             </DockPanel></Border>
+            <Border Classes="settingRow" IsVisible="{Binding HasTerminalCommands}"><DockPanel>
+              <ToggleSwitch x:Name="InTerminal" DockPanel.Dock="Right" IsChecked="{Binding InTerminal}" OnContent="" OffContent="" AutomationProperties.Name="Use tau in Terminal" />
+              <StackPanel VerticalAlignment="Center" Margin="0,0,16,0"><TextBlock Text="Use tau in Terminal" FontWeight="Medium" /><TextBlock Classes="small muted" TextWrapping="Wrap" Text="{Binding Terminal.Profile, StringFormat='New terminal windows know the commands tau and tausharp. This adds one line to {0}.'}" /></StackPanel>
+            </DockPanel></Border>
+            <SelectableTextBlock Classes="remove" Text="{Binding TerminalError}" TextWrapping="Wrap" IsVisible="{Binding TerminalError, Converter={x:Static ObjectConverters.IsNotNull}}" />
           </StackPanel>
 
           <!-- Extensions -->

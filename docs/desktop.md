@@ -1,6 +1,6 @@
 # Desktop app
 
-`tausharp-desktop` is a window on the same agent as the `tausharp` command. Both use the same sessions, settings, sign-ins and extensions, so you can start in one and continue in the other. The Windows installer and the release archives hold both programs. It runs on Windows, macOS and Linux.
+`tausharp-desktop` is a window on the same agent as the `tausharp` command. Both use the same sessions, settings, sign-ins and extensions, so you can start in one and continue in the other. The Windows installer, the Mac app and the release archives hold both programs. It runs on Windows, macOS and Linux.
 
 ```sh
 tausharp-desktop path/to/folder
@@ -118,11 +118,11 @@ Turn on **Appearance > Keep running in the tray**, and closing the window only h
 
 ## Updates
 
-When a newer [release](https://github.com/Berezhnyk/TauSharp/releases) exists, a card appears above **Settings**. **Update and restart** downloads it, closes the app, replaces the files and opens the app again. You can keep working during the download. If an agent still works or a message is not sent yet, the update waits, or restarts at once when you say so. Your sessions are saved and stay in the sidebar.
+When a newer [release](https://github.com/Berezhnyk/TauSharp/releases) exists, a card appears above **Settings**. **Update and restart** downloads it, closes the app, replaces it and opens the app again. You can keep working during the download. If an agent still works or a message is not sent yet, the update waits, or restarts at once when you say so. Your sessions are saved and stay in the sidebar.
 
 **Settings > Updates** shows the installed version and what is new, looks for updates when you ask, and turns the automatic check off. **Get preview versions** also offers what is not released yet: a preview comes out every night after a change. Previews are tested less. Turned off again, the app waits for the next release.
 
-The app and the `tausharp` command share one folder and are updated together, so close `tausharp` in your terminals first. An app that was built from source, or that may not write to its own folder, does not update itself. `tausharp update` does the same [in the terminal](cli.md#tausharp-update).
+The app and the `tausharp` command share one folder and are updated together, so close `tausharp` in your terminals first. On a Mac, the app that you [installed](macos.md) is replaced as a whole, after a check that the same developer signed the new one. An app that was built from source, or that may not write to its own folder, does not update itself. `tausharp update` does the same [in the terminal](cli.md#tausharp-update).
 
 ## Logs
 
@@ -162,4 +162,3 @@ The app does not read `keybindings.json`.
 ## Limits
 
 - What an extension draws itself in the terminal, such as an overlay or its own editor, does not show in the app. That includes the model manager of [llama.cpp](llama-cpp.md), `/llama`; use it in the terminal. Questions, notices, status and text widgets of extensions do show.
-- The macOS archive holds a plain program, not an app bundle.

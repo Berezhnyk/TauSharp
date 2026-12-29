@@ -16,7 +16,7 @@ TauSharp is open source, under the [Apache License 2.0](LICENSE), and has **no t
 
 ## Install
 
-On Windows, run `tausharp-<version>-win-x64-setup.exe` from the [releases](https://github.com/Berezhnyk/TauSharp/releases). For macOS and Linux there are archives. The [quickstart](docs/quickstart.md) goes on from there.
+On Windows, run `tausharp-<version>-win-x64-setup.exe` from the [releases](https://github.com/Berezhnyk/TauSharp/releases). On a Mac, open `tausharp-<version>-osx-arm64.dmg`, or `osx-x64.dmg` for an Intel processor, and drag TauSharp to Applications. For Linux there are archives. The [quickstart](docs/quickstart.md) goes on from there.
 
 The app for iPhone and Android connects to the desktop app, so that you can follow and answer your agents from the phone. For iPhone and iPad, get it from the [App Store](https://apps.apple.com/app/id6852453231). It is not in Google Play yet: on an Android phone, install `tausharp-<version>-android.apk` from the [release](https://github.com/Berezhnyk/TauSharp/releases). [How to install the phone app](docs/phone.md)
 

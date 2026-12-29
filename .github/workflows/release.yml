@@ -212,6 +212,21 @@ jobs:
     secrets:
       ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
 
+  # Without the secret APPLE_CERTIFICATE it makes only test versions, which stay out of the release.
+  macos:
+    needs: [version, build]
+    uses: ./.github/workflows/macos.yml # zizmor: ignore[self-repository]
+    permissions:
+      contents: read
+    with:
+      version: ${{ needs.version.outputs.version }}
+    secrets:
+      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      APPLE_KEY: ${{ secrets.APPLE_KEY }}
+      APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+      APPLE_ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
+
   # The archives are all built on Linux, so each one is started on the system it is for.
   smoke-test:
     name: smoke-test (${{ matrix.rid }})
@@ -266,7 +281,7 @@ jobs:
 
   # Off until the repository variable NUGET_USER holds a nuget.org user name and nuget.org trusts this workflow.
   nuget:
-    needs: [version, test, package, smoke-test, iphone, android]
+    needs: [version, test, package, smoke-test, macos, iphone, android]
     if: needs.version.outputs.publish == 'true' && github.event_name != 'schedule' && vars.NUGET_USER != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -299,9 +314,9 @@ jobs:
 
   # Last, so a release only becomes public once everything before it has worked.
   github-release:
-    needs: [version, test, package, smoke-test, iphone, android, nuget]
+    needs: [version, test, package, smoke-test, macos, iphone, android, nuget]
     if: >-
-      !cancelled() && needs.version.outputs.publish == 'true' && needs.test.result == 'success' && needs.smoke-test.result == 'success' && needs.iphone.result == 'success' && needs.android.result == 'success' &&
+      !cancelled() && needs.version.outputs.publish == 'true' && needs.test.result == 'success' && needs.smoke-test.result == 'success' && needs.macos.result == 'success' && needs.iphone.result == 'success' && needs.android.result == 'success' &&
       (needs.nuget.result == 'success' || needs.nuget.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -339,13 +354,21 @@ jobs:
           name: android
           path: release
 
+      - name: Download the Mac app
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: macos-*
+          path: release
+          merge-multiple: true
+
       - name: Check the archives and installers
         working-directory: release
         run: |
           cat SHA256SUMS-installers >> SHA256SUMS
           rm SHA256SUMS-installers
           sha256sum -- *-iphone.ipa >> SHA256SUMS
-          rm -f -- *-android-test.apk
+          rm -f -- *-android-test.apk *-test.dmg
+          if compgen -G '*.dmg' > /dev/null; then sha256sum -- *.dmg >> SHA256SUMS; fi
           if compgen -G '*-android.apk' > /dev/null; then sha256sum -- *-android.apk >> SHA256SUMS; fi
           sha256sum --check --strict SHA256SUMS
 

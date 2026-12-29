@@ -2,9 +2,9 @@
 
 ## Install
 
-On Windows, download `tausharp-<version>-win-x64-setup.exe` from the [releases](https://github.com/Berezhnyk/TauSharp/releases) and run it. On other systems, unpack the archive for your system and put its folder on your `PATH`. Neither needs a .NET installation. To build it yourself, see the repository's README.
+On Windows, download `tausharp-<version>-win-x64-setup.exe` from the [releases](https://github.com/Berezhnyk/TauSharp/releases) and run it. On a Mac, download `tausharp-<version>-osx-arm64.dmg`, or `osx-x64.dmg` for an Intel processor, open it and drag TauSharp to Applications. **Settings > Appearance > Use tau in Terminal** adds the command. On Linux, unpack the archive and put its folder on your `PATH`. None of them needs a .NET installation. To build it yourself, see the repository's README.
 
-On Windows, also install [Git for Windows](https://git-scm.com/download/win): the agent runs commands with its Bash. See [Windows](windows.md).
+On Windows, also install [Git for Windows](https://git-scm.com/download/win): the agent runs commands with its Bash. See [Windows](windows.md). There is also a page about [macOS](macos.md).
 
 There is also an app for iPhone and Android, which connects to the desktop app. See [how to install it](phone.md).
 
