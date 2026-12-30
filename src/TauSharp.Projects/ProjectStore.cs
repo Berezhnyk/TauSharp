@@ -14,6 +14,8 @@ public sealed class ProjectCatalog(string root, TimeProvider? time = null)
         name = Text.OneLine(name, 80);
         if (name.Length == 0) throw new ProjectException("A project needs a name.");
         if (Find(name) is not null) throw new ProjectException($"A project named \"{name}\" already exists.");
+        foreach (var directory in directories)
+            if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory)) throw new ProjectException($"The folder {directory} does not exist. Choose a folder that exists before creating the project.");
         Directory.CreateDirectory(Root);
         var slug = Text.Slug(name, "project");
         var id = slug;

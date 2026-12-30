@@ -268,8 +268,9 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
                 if (Projects.FirstOrDefault(r => r.Id == p.Id) is not { } row) Projects.Add(row = new() { Id = p.Id });
                 var threads = p.ListThreads();
                 var coordinator = _coordinators.GetValueOrDefault(p.Id);
-                coordinator?.ShowAsProject(p.Project.Name);
+                coordinator?.ShowAsProject(p.Project.Name, string.Join(", ", p.Project.Directories));
                 (row.Name, row.Waiting, row.NeedsYou) = (p.Project.Name, threads.Count(t => t.State == TauSharp.Projects.ThreadState.WaitingOnYou), coordinator?.NeedsYou == true);
+                row.Folder = string.Join(", ", p.Project.Directories);
                 row.IsWorking = coordinator?.IsRunning == true || threads.Any(t => t.State == TauSharp.Projects.ThreadState.Working);
                 if (coordinator is null && HasProvider && !p.Project.Paused && p.ReadEvents().Select(e => e.Event).LastOrDefault(e => e.Type == TauSharp.Projects.EventTypes.FromOutside) is { } mail && IsWaiting(p.Id, mail.At)) _ = OpenProjectAsync(row, false);
             }
@@ -291,10 +292,10 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     // ---- Opening ----
 
-    private SessionViewModel Add(string cwd, string? file, string title, string? project = null)
+    private SessionViewModel Add(string cwd, string? file, string title, string? project = null, string? projectFolder = null)
     {
         var s = new SessionViewModel(_harness, cwd, file, title) { AppCommand = RunCommand, AppCommands = [.. Commands.Select(c => (c.Name, c.Description))], HideSteps = State.HideSteps };
-        if (project is not null) s.ShowAsProject(project);
+        if (project is not null) s.ShowAsProject(project, projectFolder);
         s.UrlRequested += u => UrlRequested?.Invoke(u);
         s.Saved += () => _ = LoadAsync();
         s.Settled += x =>
@@ -380,7 +381,13 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
         if (_coordinators.TryGetValue(row.Id, out var known)) { if (show) Show(known); return; }
         if (_harness.Projects.Find(row.Id) is not { } store) return;
         var file = State.Coordinators.GetValueOrDefault(row.Id) is { } f && File.Exists(f) ? f : null;
-        var s = Add(store.Project.Directories.FirstOrDefault(Directory.Exists) ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), file, store.Project.Name, store.Project.Name);
+        if (store.Project.Directories.FirstOrDefault(Directory.Exists) is not { } cwd)
+        {
+            // Never fall back silently to the home folder: the project belongs to folders that are gone.
+            Problem = $"The project “{store.Project.Name}” points to {(store.Project.Directories.Count == 0 ? "no folder" : string.Join(", ", store.Project.Directories))}, which no longer exists. Restore the folder, or create the project again in a folder that exists.";
+            return;
+        }
+        var s = Add(cwd, file, store.Project.Name, store.Project.Name, string.Join(", ", store.Project.Directories));
         _coordinators[row.Id] = s;
         var side = _sides[s] = new(store, s);
         side.ThreadOpened += () => PanelOpen = true;
@@ -393,14 +400,24 @@ public sealed partial class MainViewModel : ObservableObject, IAsyncDisposable
 
     [ObservableProperty] public partial bool IsNamingProject { get; set; }
     [ObservableProperty] public partial string NewProjectName { get; set; } = "";
-    [RelayCommand] private void NameProject() { NewProjectName = ""; IsNamingProject = true; }
+    /// <summary>The folder a new project will work in. Shown on the form and set from the current session or the most recent folder; change it with Browse.</summary>
+    [ObservableProperty] public partial string NewProjectFolder { get; set; } = "";
+    /// <summary>Set by the window: asks for a folder and returns its path, without opening a session in it.</summary>
+    public Func<Task<string?>>? PickProjectFolder { get; set; }
+    [RelayCommand] private void NameProject() { NewProjectName = ""; NewProjectFolder = CurrentFolder ?? ""; IsNamingProject = true; }
     [RelayCommand] private void CancelProject() => IsNamingProject = false;
+    [RelayCommand]
+    private async Task BrowseProjectFolder()
+    {
+        if (PickProjectFolder is { } pick && await pick() is { Length: > 0 } folder) NewProjectFolder = folder;
+    }
     [RelayCommand]
     private async Task CreateProject()
     {
         if (NewProjectName.Trim() is not { Length: > 0 } name) return;
-        var cwd = CurrentFolder;
-        if (cwd is null) { PickFolderRequested?.Invoke(); return; }
+        var cwd = NewProjectFolder.Trim();
+        if (cwd.Length == 0) { Problem = "Choose a folder for the project first, with Browse."; return; }
+        if (!Directory.Exists(cwd)) { Problem = $"The folder {cwd} does not exist. Choose a folder that exists before creating the project."; return; }
         try
         {
             var store = _harness.Projects.Create(name, null, [cwd]);

@@ -34,7 +34,7 @@
     </DataTemplate>
     <DataTemplate x:DataType="vm:ProjectRow">
       <Panel Classes="entry">
-        <Button Classes="row" Classes.selected="{Binding IsSelected}" IsVisible="{Binding !IsRenaming}" ToolTip.Tip="{Binding Name}" ToolTip.ShowDelay="900" KeyDown="OnRowKey" ContextRequested="OnMenu"
+        <Button Classes="row" Classes.selected="{Binding IsSelected}" IsVisible="{Binding !IsRenaming}" ToolTip.Tip="{Binding Folder}" ToolTip.ShowDelay="900" KeyDown="OnRowKey" ContextRequested="OnMenu"
                 Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).OpenProjectCommand}" CommandParameter="{Binding}">
           <DockPanel>
             <StackPanel DockPanel.Dock="Right" Classes="state" Orientation="Horizontal">
@@ -91,6 +91,11 @@
           <TextBox x:Name="ProjectName" Text="{Binding NewProjectName}" PlaceholderText="Project name" IsVisible="{Binding IsNamingProject}" Margin="2,0,2,4">
             <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding CreateProjectCommand}" /><KeyBinding Gesture="Escape" Command="{Binding CancelProjectCommand}" /></TextBox.KeyBindings>
           </TextBox>
+          <StackPanel IsVisible="{Binding IsNamingProject}" Spacing="4" Margin="10,0,8,6">
+            <TextBlock Classes="small muted" Text="{Binding NewProjectFolder, StringFormat='Folder: {0}'}" TextWrapping="Wrap" />
+            <Button Classes="outline" Command="{Binding BrowseProjectFolderCommand}" Content="Browse…" HorizontalAlignment="Left" />
+            <TextBlock Classes="small muted" TextWrapping="Wrap" Text="The working folder holds the files the agent works on. Project data is kept separately under ~/.tausharp/agent/projects, not in this folder." />
+          </StackPanel>
           <TextBlock Classes="small muted" Margin="10,0,8,0" TextWrapping="Wrap" Text="Several agents on one goal, with shared memory." IsVisible="{Binding !Projects.Count}" />
           <ItemsControl ItemsSource="{Binding Projects}" />
         </StackPanel>

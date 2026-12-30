@@ -78,6 +78,7 @@ public sealed partial class MainWindow : Window
         (Width, Height) = (Math.Max(MinWidth, main.State.Width), Math.Max(MinHeight, main.State.Height));
         if (main.State.Maximized) WindowState = WindowState.Maximized;
         main.PickFolderRequested += async () => await PickFolderAsync();
+        main.PickProjectFolder ??= PickProjectFolderAsync;
         main.UrlRequested += async url => { if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https") await Launcher.LaunchUriAsync(uri); };
         main.Settings.Updates.RestartRequested += Close;
         main.QuitRequested += Quit;
@@ -149,6 +150,12 @@ public sealed partial class MainWindow : Window
     {
         var picked = await StorageProvider.OpenFolderPickerAsync(new() { Title = "Open a folder" });
         if (picked.FirstOrDefault()?.TryGetLocalPath() is { } path) await Main.NewSessionAsync(path);
+    }
+
+    private async Task<string?> PickProjectFolderAsync()
+    {
+        var picked = await StorageProvider.OpenFolderPickerAsync(new() { Title = "Choose the project's working folder", SuggestedStartLocation = Main.NewProjectFolder.Length > 0 && Directory.Exists(Main.NewProjectFolder) ? await StorageProvider.TryGetFolderFromPathAsync(Main.NewProjectFolder) : null });
+        return picked.FirstOrDefault()?.TryGetLocalPath();
     }
 
     private static FilePickerFileType FileType(ExportFormat format) => format switch

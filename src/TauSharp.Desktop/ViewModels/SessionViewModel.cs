@@ -48,18 +48,22 @@ public sealed partial class SessionViewModel : ObservableObject, IAsyncDisposabl
 
     /// <summary>Set for the coordinator of a project. The side panel shows the overview that opening a project prints, so that stays out of the transcript.</summary>
     public string? ProjectName { get; private set; }
-    public void ShowAsProject(string name)
+    /// <summary>The full working folder of the project, shown under the heading. The project's own data stays in ~/.tausharp, not here.</summary>
+    public string? ProjectFolder { get; private set; }
+    public void ShowAsProject(string name, string? folder = null)
     {
-        if (ProjectName == name) return;
+        if (ProjectName == name && ProjectFolder == folder) return;
         _quiet |= ProjectName is null;
         ProjectName = Title = name;
+        ProjectFolder = folder;
         OnPropertyChanged(nameof(Heading));
+        OnPropertyChanged(nameof(Subheading));
     }
     /// <summary>A conversation that was started without a folder.</summary>
     public bool IsConversation { get; }
     public string NewTitle => IsConversation ? "New conversation" : "New session";
     public string Heading => ProjectName ?? (IsConversation ? "What do you want to talk about?" : $"What should happen in {FolderName}?");
-    public string Subheading => ProjectName is null ? IsConversation ? "This conversation belongs to no project. Ask about any of your projects, or have something passed on to them." : Cwd : "Describe the work. The coordinator splits it into threads that run side by side.";
+    public string Subheading => ProjectName is null ? IsConversation ? "This conversation belongs to no project. Ask about any of your projects, or have something passed on to them." : Cwd : ProjectFolder is { Length: > 0 } folder ? $"Working folder: {folder}\nProject data is kept separately under ~/.tausharp/agent/projects, not in this folder. Describe the work; the coordinator splits it into threads that run side by side." : "Describe the work. The coordinator splits it into threads that run side by side.";
 
     public SessionViewModel(IHarness harness, string cwd, string? file, string title)
     {

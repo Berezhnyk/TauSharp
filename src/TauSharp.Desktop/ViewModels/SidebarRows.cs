@@ -35,6 +35,8 @@ public sealed partial class ProjectRow : SidebarRow
 {
     public required string Id { get; init; }
     [ObservableProperty] public partial string Name { get; set; } = "";
+    /// <summary>The full working folder(s), shown in the row's tooltip so a project is never just a name.</summary>
+    [ObservableProperty] public partial string Folder { get; set; } = "";
     [ObservableProperty] public partial int Waiting { get; set; }
     [ObservableProperty] public partial bool IsWorking { get; set; }
     public override string Label => Name;
