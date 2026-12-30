@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 namespace TauSharp.Projects;
@@ -79,10 +80,10 @@ public static class ProjectView
     public static string Money(decimal amount) => amount switch
     {
         0 => "$0",
-        < 0.0001m => $"under ${0.0001m}",
-        < 0.001m => $"${amount:0.00000}",
-        < 0.01m => $"${amount:0.0000}",
-        _ => $"${amount:0.00}",
+        < 0.0001m => "under $0.0001",
+        < 0.001m => "$" + amount.ToString("0.00000", CultureInfo.InvariantCulture),
+        < 0.01m => "$" + amount.ToString("0.0000", CultureInfo.InvariantCulture),
+        _ => "$" + amount.ToString("0.00", CultureInfo.InvariantCulture),
     };
 
     public static string Usage(ProjectStore store)

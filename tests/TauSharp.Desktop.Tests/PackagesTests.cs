@@ -120,7 +120,7 @@ public sealed class PackagesTests
         Assert.DoesNotContain(gallery.Requests, r => r.StartsWith("https://old.test/"));
         var (todo, old) = (Page(d).Results[0], Page(d).Results[1]);
         // The owner is an account on nuget.org. The author is whatever the package says.
-        Assert.Equal("by ada, 1.0.0, 1,204 downloads", todo.About);
+        Assert.Equal($"by ada, 1.0.0, {1_204:N0} downloads", todo.About);
         Assert.Equal(("Bob.Old", null, "by bob, 0.3.0, 1 download"), (old.Name, old.Website, old.About));
         Assert.NotNull(old.Warning);
 
