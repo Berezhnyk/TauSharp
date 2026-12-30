@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.1.14
+
+- Desktop app: the thread panel folds its work details into a collapsible section, and the activity list stays in the order the work happened
+
 ## 0.1.13
 
 - **Mac app**: TauSharp now comes as a disk image, `osx-arm64.dmg` for Apple chips and `osx-x64.dmg` for Intel. The app is signed and notarized by Apple, and updates itself. The archives stay, and folders from them go on updating. [How to install it](https://github.com/Berezhnyk/TauSharp/blob/main/docs/macos.md)
