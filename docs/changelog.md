@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.1.15
+
+- Desktop app: creating a project now shows the full working folder it will use, with a Browse button to change it, and refuses a folder that does not exist. Project rows and the opened project header show the full folder too, and reopening a project whose folder is gone says so instead of silently opening in your home folder. Project data stays under `~/.tausharp/agent/projects`, separate from the working folder
+
 ## 0.1.14
 
 - Desktop app: the thread panel folds its work details into a collapsible section, and the activity list stays in the order the work happened
