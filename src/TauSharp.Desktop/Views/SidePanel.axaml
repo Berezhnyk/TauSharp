@@ -64,8 +64,8 @@
               <Expander.Header><TextBlock Classes="small muted strong" Text="Task" /></Expander.Header>
               <c:SelectionArea><c:MarkdownView Text="{Binding Brief}" Threads="{Binding}" Classes="compact" /></c:SelectionArea>
             </Expander>
-            <StackPanel Spacing="8" IsVisible="{Binding HasActivity}">
-              <TextBlock Classes="small muted strong" Text="Activity, latest first" />
+            <Expander Classes="plain" HorizontalAlignment="Stretch" IsVisible="{Binding HasActivity}">
+              <Expander.Header><TextBlock Classes="small muted strong" Text="Work details" /></Expander.Header>
               <ItemsControl ItemsSource="{Binding Activity}">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
@@ -78,7 +78,7 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-            </StackPanel>
+            </Expander>
             <c:SelectionArea>
               <ItemsControl ItemsSource="{Binding Messages}">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="14" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
