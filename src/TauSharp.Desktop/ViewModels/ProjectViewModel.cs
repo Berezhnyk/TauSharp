@@ -244,7 +244,7 @@ public sealed partial class ProjectViewModel : ObservableObject, IThreadLinks, I
         Selected = t is null ? null : new(t);
         if (t is null) return;
         ShowStatus(t, pulse);
-        Replace(Activity, _store.ReadActivity(t.Id, 30).Reverse().Select(a => a.Kind switch
+        Replace(Activity, _store.ReadActivity(t.Id, 30).Select(a => a.Kind switch
         {
             ActivityKind.Tool when a.Tool is { } tool => new ActivityRow(ToolText.Label(tool).Icon, ToolText.Label(tool).Verb, ToolText.Shorten(a.Text, t.Workspace ?? t.Directory), When(a.At), false),
             ActivityKind.Problem => new("triangle-alert", "", a.Text, When(a.At), true),

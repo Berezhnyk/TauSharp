@@ -450,7 +450,7 @@ public sealed class DeskTests
         await d.Until(() => project.Groups.Any(g => g.Title == "Working"), "the thread to work");
         project.OpenCommand.Execute(project.Groups.Single().Threads.Single());
         await d.Until(() => project.StatusText?.StartsWith("Run while") == true, "the running command");
-        Assert.Equal(["Run", ""], project.Activity.Select(a => a.Verb));
+        Assert.Equal(["", "Run"], project.Activity.Select(a => a.Verb));
         Assert.True(project.IsWorking);
         File.WriteAllText(go, "");
         await d.Until(() => project.Status == "Finished", "the thread to finish");
