@@ -217,6 +217,72 @@ public class HostTests
         Assert.Equal(FakeSession.File, f.Sessions.Requests.Last().SessionFile);
     }
 
+    private static async Task<Fixture> Resuming()
+    {
+        var f = new Fixture();
+        f.Store.UpdateProject(p => p with { Settings = p.Settings with { ResumeInterrupted = true } });
+        var file = Path.Combine(f.Root, "session.jsonl");
+        File.WriteAllText(file, "");
+        f.Sessions.OnCreated = s => s.SessionFile = file;
+        await f.OpenAsync();
+        await f.Start();
+        await f.Running(1);
+        await Fixture.Eventually(() => f.Store.GetThread(1) is { Pending.Count: 0 } t ? t : null, "task sent");
+        return f;
+    }
+
+    [Fact]
+    public async Task Interrupted_threads_continue_after_an_orderly_stop()
+    {
+        await using var f = await Resuming();
+        await f.Host.DisposeAsync();
+        Assert.Equal(ThreadState.Interrupted, f.Store.GetThread(1).State);
+        f.Sessions.Open.Clear();
+        await f.OpenAsync();
+        Assert.Contains("was interrupted", Assert.Single((await f.Running(1)).Prompts));
+        Assert.Equal(0, f.Store.GetThread(1).Crashes);
+    }
+
+    [Fact]
+    public async Task A_thread_that_keeps_crashing_waits_for_the_person()
+    {
+        await using var f = await Resuming();
+        for (var i = 1; i <= 2; i++) { await f.CrashAsync(1); await f.Running(1); Assert.Equal(i, f.Store.GetThread(1).Crashes); }
+        await f.CrashAsync(1);
+        await f.Told("3 times in a row");
+        Assert.Equal(ThreadState.Interrupted, f.Store.GetThread(1).State);
+        await f.Host.ContinueThreadAsync(1);
+        (await f.Running(1)).Finish("done");
+        await f.Reaches(1, ThreadState.Idle);
+        Assert.Equal(0, f.Store.GetThread(1).Crashes);
+    }
+
+    [Fact]
+    public async Task A_thread_without_its_conversation_or_folder_does_not_continue_by_itself()
+    {
+        await using var f = await Resuming();
+        File.Delete(Path.Combine(f.Root, "session.jsonl"));
+        await f.CrashAsync(1);
+        await f.Told("conversation is gone");
+        File.WriteAllText(Path.Combine(f.Root, "session.jsonl"), "");
+        f.Store.UpdateThread(1, t => t with { Workspace = Path.Combine(f.Root, "gone") });
+        await f.CrashAsync(1);
+        await f.Told("folder is gone");
+        Assert.Equal(ThreadState.Interrupted, f.Store.GetThread(1).State);
+    }
+
+    [Fact]
+    public async Task A_thread_interrupted_before_its_first_answer_gets_its_task_again()
+    {
+        await using var f = await Resuming();
+        File.Delete(Path.Combine(f.Root, "session.jsonl"));
+        f.Store.UpdateThread(1, t => t with { Usage = new(0, 0, 0, 0, 0) });
+        await f.CrashAsync(1);
+        var prompt = Assert.Single((await f.Running(1)).Prompts);
+        Assert.Contains("Fix it", prompt);
+        Assert.Contains("was interrupted", prompt);
+    }
+
     [Fact]
     public async Task Coordinator_messages_wait_for_a_conversation()
     {

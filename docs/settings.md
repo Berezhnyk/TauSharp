@@ -35,6 +35,7 @@ Other files in `~/.tausharp/agent`: `auth.json` (credentials), `models.json` ([M
 | `branchSummary.skipPrompt` | `false` | Do not offer a summary when you leave a branch |
 | `branchSummary.reserveTokens` | `16384` | Room for that summary |
 | `sessionDir` | | Where sessions are stored |
+| `agents.maxRunning` | `0` | How many threads of [projects](projects.md) may work at the same time in all open projects together. `0` leaves it to the limit of each project |
 
 ## Tools
 

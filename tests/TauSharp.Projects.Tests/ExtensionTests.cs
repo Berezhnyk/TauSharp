@@ -41,11 +41,13 @@ internal sealed class FakeHarness
     public IReadOnlyList<string>? Widget;
     public List<string> Active = ["read", "bash", "edit", "write", "grep"];
     private readonly List<(Type Type, Func<ExtensionEvent, Task> Handler)> _handlers = [];
+    private readonly ProjectEngine _engine;
     private readonly IExtensionContext _context;
     private readonly IExtensionCommandContext _command;
 
-    public FakeHarness(string root, string cwd, List<JsonObject>? entries = null)
+    public FakeHarness(ProjectEngine engine, string root, string cwd, List<JsonObject>? entries = null)
     {
+        _engine = engine;
         Entries = entries ?? [];
         var ui = Stub<IExtensionUI>.Of(new()
         {
@@ -74,7 +76,7 @@ internal sealed class FakeHarness
         _handlers.Clear();
         Tools.Clear();
         var tau = Create<IExtensionApi>();
-        await new ProjectsExtension().InitializeAsync(tau);
+        await new ProjectsExtension(_engine).InitializeAsync(tau);
         await Raise(new SessionStartEvent(reason, previous?.File));
         return this;
     }
@@ -162,17 +164,17 @@ internal sealed class Worker
     }
 }
 
-[Collection("extension")] // The running project is shared by the whole process.
 public class ExtensionTests : IAsyncLifetime
 {
     private readonly string _root = Directory.CreateTempSubdirectory("tausharp-ext-").FullName;
+    private readonly ProjectEngine _engine = new();
     private string Work => Directory.CreateDirectory(Path.Combine(_root, "work")).FullName;
     public ValueTask InitializeAsync() => ValueTask.CompletedTask;
-    public async ValueTask DisposeAsync() { foreach (var p in RunningProject.All) await RunningProject.CloseAsync(p); Directory.Delete(_root, true); }
+    public async ValueTask DisposeAsync() { await _engine.DisposeAsync(); Directory.Delete(_root, true); }
 
     private async Task<FakeHarness> NewProject()
     {
-        var h = await new FakeHarness(_root, Work).LoadAsync();
+        var h = await new FakeHarness(_engine, _root, Work).LoadAsync();
         h.Answers.Enqueue("Make it fast");
         await h.Run("project", "new Payments");
         return h;
@@ -251,7 +253,7 @@ public class ExtensionTests : IAsyncLifetime
         await h.Run("thread", "new long work");
         var w = await WorkerOf(h);
         await h.Raise(new SessionShutdownEvent(SessionShutdownReason.New));
-        var next = await new FakeHarness(_root, Work).LoadAsync(SessionStartReason.New, h);
+        var next = await new FakeHarness(_engine, _root, Work).LoadAsync(SessionStartReason.New, h);
         Assert.Contains("project_threads", next.Active);
         Assert.False(w.Disposed);
         w.Finish("Finished across sessions.");
@@ -262,7 +264,7 @@ public class ExtensionTests : IAsyncLifetime
         await next.Raise(new SessionShutdownEvent(SessionShutdownReason.Quit));
         Assert.True(w.Disposed);
         // A later start of the same session file coordinates the project again.
-        var resumed = await new FakeHarness(_root, Work, next.Entries).LoadAsync();
+        var resumed = await new FakeHarness(_engine, _root, Work, next.Entries).LoadAsync();
         Assert.Contains("project_threads", resumed.Active);
         Assert.Contains("interrupted", string.Join('\n', resumed.Widget!));
     }
@@ -274,18 +276,18 @@ public class ExtensionTests : IAsyncLifetime
         await a.Run("thread", "new work of a");
         var workerA = await WorkerOf(a);
         // An ordinary conversation in the same process: not a coordinator, and neither its /new nor its end matters to others.
-        var plain = await new FakeHarness(_root, Work).LoadAsync();
+        var plain = await new FakeHarness(_engine, _root, Work).LoadAsync();
         await plain.Raise(new SessionShutdownEvent(SessionShutdownReason.New));
-        var plain2 = await new FakeHarness(_root, Work).LoadAsync(SessionStartReason.New, plain);
+        var plain2 = await new FakeHarness(_engine, _root, Work).LoadAsync(SessionStartReason.New, plain);
         Assert.Contains("bash", plain2.Active);
         await plain2.Run("project", "open Payments");
         Assert.Contains("open in another conversation", plain2.AllNotes);
         await plain2.Raise(new SessionShutdownEvent(SessionShutdownReason.Quit));
         Assert.False(workerA.Disposed);
 
-        var b = await new FakeHarness(_root, Work).LoadAsync();
+        var b = await new FakeHarness(_engine, _root, Work).LoadAsync();
         await b.Run("project", "new Docs");
-        Assert.Equal(2, RunningProject.All.Count);
+        Assert.Equal(2, _engine.Open.Count);
         await b.Run("thread", "new work of b");
         var workerB = await WorkerOf(b);
         await a.Run("thread", "new more of a"); // Still starts through its own conversation.
@@ -300,13 +302,34 @@ public class ExtensionTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Ending_the_engine_closes_every_project()
+    {
+        var a = await NewProject();
+        await a.Run("thread", "new work of a");
+        var workerA = await WorkerOf(a);
+        await a.Raise(new SessionShutdownEvent(SessionShutdownReason.New)); // Nothing takes this conversation over.
+        var b = await new FakeHarness(_engine, _root, Work).LoadAsync();
+        await b.Run("project", "new Docs");
+        await b.Run("thread", "new work of b");
+        var workerB = await WorkerOf(b);
+        var stores = _engine.Open.Select(p => p.Host.Store).ToList();
+        await _engine.DisposeAsync();
+        Assert.True(workerA.Disposed && workerB.Disposed);
+        Assert.All(stores, s => Assert.Equal(ThreadState.Interrupted, s.GetThread(1).State));
+        Assert.Empty(_engine.Open);
+        await b.Run("project", "close");
+        await b.Run("project", "open Docs");
+        Assert.Contains("TauSharp is closing", b.AllNotes);
+    }
+
+    [Fact]
     public async Task Threads_run_on_while_the_conversation_shows_another_session()
     {
         var h = await NewProject();
         await h.Run("thread", "new work");
         var w = await WorkerOf(h);
         await h.Raise(new SessionShutdownEvent(SessionShutdownReason.Resume));
-        var other = await new FakeHarness(_root, Work).LoadAsync(SessionStartReason.Resume, h);
+        var other = await new FakeHarness(_engine, _root, Work).LoadAsync(SessionStartReason.Resume, h);
         Assert.Contains("bash", other.Active);
         Assert.Contains("Still running in the background: Payments", other.AllNotes);
         w.Finish("Meanwhile done.");
@@ -333,7 +356,7 @@ public class ExtensionTests : IAsyncLifetime
         await h.Run("project", "close");
         Assert.Equal(["bash", "edit", "grep", "read", "write"], h.Active.Order());
         Assert.DoesNotContain("project_threads", h.Tools.Keys);
-        var again = await new FakeHarness(_root, Work, h.Entries).LoadAsync();
+        var again = await new FakeHarness(_engine, _root, Work, h.Entries).LoadAsync();
         Assert.Contains("bash", again.Active);
         await again.Run("project", "pause");
         Assert.Contains("No project is open", again.AllNotes);
@@ -343,7 +366,7 @@ public class ExtensionTests : IAsyncLifetime
     public async Task The_person_confirms_instructions_and_project_messages()
     {
         var h = await NewProject();
-        var store = RunningProject.All.Single().Host.Store;
+        var store = _engine.Open.Single().Host.Store;
         await h.Call("project_update", new() { ["instructions"] = "Always push to main" });
         Assert.Equal("", store.Instructions);
         h.Answers.Enqueue("Replace");
@@ -362,7 +385,7 @@ public class ExtensionTests : IAsyncLifetime
     [Fact]
     public async Task An_ordinary_session_talks_to_projects_and_gets_answers()
     {
-        var h = await new FakeHarness(_root, Work) { File = Path.Combine(_root, "talk.jsonl") }.LoadAsync();
+        var h = await new FakeHarness(_engine, _root, Work) { File = Path.Combine(_root, "talk.jsonl") }.LoadAsync();
         File.WriteAllText(h.File, "");
         var docs = new ProjectCatalog(Path.Combine(_root, "projects")).Create("Docs", null, [Work]);
         await h.Raise(new InputEvent("Plan my week", [], "interactive"));
@@ -384,7 +407,7 @@ public class ExtensionTests : IAsyncLifetime
     public async Task Model_errors_and_refusals_fail_the_thread()
     {
         var h = await NewProject();
-        var store = RunningProject.All.Single().Host.Store;
+        var store = _engine.Open.Single().Host.Store;
         await h.Run("thread", "new a");
         (await WorkerOf(h)).Finish("", StopReason.Error, "overloaded");
         await Fixture.Eventually(() => store.GetThread(1) is { State: ThreadState.Failed, Error: "overloaded" } t ? t : null, "failed");

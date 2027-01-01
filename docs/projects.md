@@ -26,10 +26,10 @@ Then describe the work. The widget above the editor shows threads that are runni
 
 ## How it behaves
 
-- **Limit:** `max-threads` (3 by default) is enforced. Further threads wait in a queue.
+- **Limit:** `max-threads` (3 by default) is enforced. Further threads wait in a queue. To limit all projects that are open in one TauSharp together, set `agents.maxRunning` in the [settings](settings.md); they then take turns.
 - **Isolation:** in a git repository, each thread works in its own worktree on a branch `tausharp/...`. Uncommitted changes in your checkout are not visible there. Resolving a thread removes its worktree only when git finds nothing uncommitted, and keeps a branch that has commits.
 - **Who said what:** messages carry their author, and quoted messages of yours are copied by the harness, not retold by a model. Only you can answer a thread's question or accept a suggestion.
-- **Restarts:** threads run while TauSharp is open. They survive `/new` and `/reload`. After closing TauSharp, a running thread shows as interrupted and goes on with `/thread continue`, or by itself with `resume-interrupted on`.
+- **Restarts:** threads run while TauSharp is open. They survive `/new` and `/reload`. After closing TauSharp, a running thread shows as interrupted and goes on with `/thread continue`, or by itself with `resume-interrupted on` when you open the project again. It does not go on by itself after TauSharp crashed three times in a row during its work, or when its conversation or working folder is gone.
 - **Schedules:** they run only while the project is open. Missed runs count as one.
 - **Pull requests:** when a thread reports one, the project checks it every two minutes with the `gh` command. Failed checks and comments from people with write access wake the thread. Merging stays with you.
 - **Several conversations:** one process can run several projects, each in its own conversation. Closing a conversation stops only its own threads. A project can be open in one conversation at a time. When you switch the conversation to another session, its threads run on in the background.

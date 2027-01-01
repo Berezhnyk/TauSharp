@@ -122,6 +122,8 @@ public sealed record ProjectThread
     public string? Error { get; init; }
     /// <summary>The last run was stopped before the agent finished.</summary>
     public bool Stopped { get; init; }
+    /// <summary>How often in a row TauSharp ended without closing the project while the thread worked.</summary>
+    public int Crashes { get; init; }
     public ThreadUsage? Usage { get; init; }
     public PullRequestWatch? PullRequest { get; init; }
     public int? ScheduleId { get; init; }

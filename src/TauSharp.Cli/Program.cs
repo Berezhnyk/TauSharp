@@ -33,7 +33,7 @@ static class Program
         if (argv is ["--version" or "-v"]) { Console.WriteLine(AppPaths.Version); return 0; }
 
         var cwd = Environment.CurrentDirectory;
-        var services = Host.CreateServices();
+        await using var services = Host.CreateServices();
         services.Log?.CaptureCrashes();
         var commands = new Commands(services, cwd);
         using (OnInterrupt(stop)) if (await commands.RunAsync(argv, stop.Token) is { } code) return code;
