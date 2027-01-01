@@ -211,6 +211,8 @@ public sealed class FactoryEngine : IAsyncDisposable
             }
             foreach (var step in job.Steps.Where(s => s.State == StepState.Ready))
             {
+                // A step that was stopped because this engine ends is ready again, but for the next one.
+                if (_stop.IsCancellationRequested) return false;
                 if (_runs.ContainsKey((job.Id, step.Name)) || step.NotBefore is { } t && t > _options.Time.GetUtcNow()) continue;
                 if (step.Plan.IsAgent && Lost(step) is { } lost)
                 {
