@@ -81,7 +81,18 @@ internal sealed class Fixture : IAsyncDisposable
     public Job Submit(params StepPlan[] steps) => Client.Submit(Job(steps));
 
     public Task<Job> Reaches(long id, JobState state) => Eventually(() => Client.Get(id) is { } j && j.State == state && (j.FinishedAt is not null || !j.Ended) ? j : null, () => $"job {state}; is {JobView.Details(Client.Get(id), [], [])} {string.Join('\n', Errors)}");
-    public Task<FakeAgent> Agent(int index) => Eventually(() => Agents.Started.ElementAtOrDefault(index) is { Prompts.IsEmpty: false } a ? a : null, () => $"agent {index}");
+    public Task<FakeAgent> Agent(int index) => Eventually(() => Agents.Started.ElementAtOrDefault(index) is { Prompts.IsEmpty: false } a ? a : null, () => $"agent {index}; started: {string.Join(", ", Agents.Started.Select(a => $"{a.Step} ({a.Prompts.Count} prompts)"))}\n{Jobs()}\n{string.Join('\n', Errors)}");
+
+    /// <summary>Says why a test waits in vain. The engine that a test began with may be closed.</summary>
+    private string Jobs()
+    {
+        try
+        {
+            using var store = new FactoryStore(Root);
+            return string.Join('\n', store.Jobs().Select(j => $"{JobView.Details(j, [], store.Events(j.Id))}\n{string.Join('\n', store.Events(j.Id).Select(e => $"{e.At:O} {e.Step} {e.Text}"))}"));
+        }
+        catch (Exception e) { return e.ToString(); }
+    }
 
     /// <summary>Ends the engine without any of its orderly work, as a crash does.</summary>
     public async Task CrashAsync(long job, string step)

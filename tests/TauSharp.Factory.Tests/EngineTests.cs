@@ -231,6 +231,28 @@ public class EngineTests
     }
 
     [Fact]
+    public async Task The_job_survives_many_orderly_takeovers()
+    {
+        await using var f = new Fixture();
+        var owner = new FactoryEngine(f.Options);
+        var id = owner.Client.Submit(f.Job(AgentStep("work"))).Id;
+        owner.Start();
+        for (var i = 0; i < 15; i++)
+        {
+            await f.Agent(i);
+            var next = new FactoryEngine(f.Options);
+            next.Start();
+            await Task.Delay(20 * (i % 4));
+            await owner.DisposeAsync();
+            owner = next;
+        }
+        (await f.Agent(15)).Deliver0("ok");
+        await Eventually(() => owner.Client.Get(id).State == JobState.Succeeded ? f : null, () => "done");
+        Assert.Equal(0, owner.Client.Get(id).Steps[0].Crashes);
+        await owner.DisposeAsync();
+    }
+
+    [Fact]
     public async Task At_most_the_allowed_number_of_agents_runs()
     {
         await using var f = new Fixture { MaxRunning = () => 2 }.Open();
