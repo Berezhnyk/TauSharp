@@ -28,6 +28,7 @@ Start with the [quickstart](quickstart.md).
 | [MCP](mcp.md) | Tools from Model Context Protocol servers |
 | [Computer use](computer-use.md) | The agent sees the screen and uses mouse and keyboard |
 | [Projects](projects.md) | One conversation that coordinates several agents |
+| [Factory](factory.md) | Jobs with several steps that go on without the conversation |
 | [codemode](codemode.md) | The model calls tools from scripts |
 | [Local models](local-models.md) | LM Studio, Ollama and other local servers |
 | [llama.cpp](llama-cpp.md) | Local models with llama.cpp's router |

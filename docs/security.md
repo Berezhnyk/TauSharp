@@ -6,6 +6,7 @@ The agent runs commands and changes files with your permissions, and **does not 
 - Use version control, and look at changes before you publish them.
 - Extensions and packages run inside TauSharp with the same permissions. Install only what you trust.
 - `--tools read,grep,find,ls` gives an agent that can only read. The example extensions `permission-gate.cs` and `protected-paths.cs` ask or refuse in some cases. They catch mistakes, not a determined attack.
+- [Jobs](factory.md) go on while you do something else, with the tools and the trust of the conversation that started them. `--no-cloud` keeps a job away from cloud models, not from the internet.
 
 ## Project trust
 

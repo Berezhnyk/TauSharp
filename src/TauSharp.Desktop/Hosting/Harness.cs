@@ -18,6 +18,7 @@ public sealed class Harness : IHarness
     {
         Services = Host.CreateServices(agentDir);
         configure?.Invoke(Services);
+        Services.Start();
         Projects = new(Path.Combine(Services.AgentDir, "projects"));
         Conversations = ConversationDirectory.In(Services.AgentDir);
         Mcp = new(Services.AgentDir, async (provider, ct) => (await Models.ResolveAuthAsync(provider, ct))?.ApiKey, () => UserSettings().Str("defaultProjectTrust", "ask") == "always");

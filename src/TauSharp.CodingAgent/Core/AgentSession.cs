@@ -17,6 +17,10 @@ public sealed class AgentServices : IAsyncDisposable
     public EventLog? Log { get; init; }
     /// <summary>What runs for all sessions and ends with these services.</summary>
     public IReadOnlyList<IAsyncDisposable> Owned { get; init; } = [];
+    public Action? OnStart { get; init; }
+
+    /// <summary>Begins work that needs no conversation, such as jobs. An application calls this when it stays open for a while.</summary>
+    public void Start() => OnStart?.Invoke();
 
     public async ValueTask DisposeAsync() { foreach (var o in Owned) await o.DisposeAsync(); }
 }

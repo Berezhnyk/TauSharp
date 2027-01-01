@@ -7,10 +7,10 @@ namespace TauSharp.Extensions.Projects;
 /// Runs the projects of a process. Create one, give it to every <see cref="ProjectsExtension"/>, and dispose it when the
 /// process ends: projects that are still open then save their state, and no agent stays behind.
 /// </summary>
-/// <param name="maxRunning">How many agents may work at the same time in all projects together. Zero sets no limit besides that of each project.</param>
-public sealed class ProjectEngine(Func<int>? maxRunning = null) : IAsyncDisposable
+/// <param name="runner">Counts the agents of everything in this process. The caller ends it after the engine. Null gives the engine its own.</param>
+public sealed class ProjectEngine(AgentRunner? runner = null) : IAsyncDisposable
 {
-    private readonly AgentRunner _runner = new(maxRunning);
+    private readonly AgentRunner _runner = runner ?? new();
     /// <summary>Conversations between two sessions.</summary>
     private readonly List<Conversation> _waiting = [];
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -99,7 +99,7 @@ public sealed class ProjectEngine(Func<int>? maxRunning = null) : IAsyncDisposab
         finally
         {
             _gate.Release();
-            await _runner.DisposeAsync();
+            if (runner is null) await _runner.DisposeAsync();
         }
     }
 }
