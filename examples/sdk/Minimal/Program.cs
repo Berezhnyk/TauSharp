@@ -5,7 +5,7 @@ using TauSharp.CodingAgent;
 using TauSharp.Extensibility;
 using TauSharp.Hosting;
 
-var services = Host.CreateServices();
+await using var services = Host.CreateServices();
 await using var runtime = await AgentRuntime.CreateAsync(services, new() { Cwd = Environment.CurrentDirectory }, SessionStore.InMemory(Environment.CurrentDirectory));
 if (runtime.Session.Model is null) { Console.Error.WriteLine("Sign in first: tausharp auth login <provider>"); return 1; }
 

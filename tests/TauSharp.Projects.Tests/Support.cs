@@ -10,12 +10,15 @@ internal sealed class FakeSessions : IAgentSessionFactory
     public readonly ConcurrentDictionary<int, FakeSession> Open = new();
     public readonly ConcurrentQueue<AgentSessionRequest> Requests = new();
     public Func<AgentSessionRequest, Task>? OnStart;
+    public Action<FakeSession>? OnCreated;
 
     public async Task<IAgentSession> StartAsync(AgentSessionRequest request, Action<AgentEvent> onEvent, CancellationToken ct = default)
     {
         Requests.Enqueue(request);
         if (OnStart is not null) await OnStart(request);
-        return Open[request.ThreadId] = new FakeSession(onEvent, request);
+        var session = new FakeSession(onEvent, request);
+        OnCreated?.Invoke(session);
+        return Open[request.ThreadId] = session;
     }
 }
 
@@ -24,6 +27,8 @@ internal sealed class FakeSession(Action<AgentEvent> onEvent, AgentSessionReques
     public readonly List<string> Prompts = [];
     public readonly List<(string Id, string? Answer)> Answers = [];
     public static readonly string File = Path.Combine(Path.GetTempPath(), "tausharp-projects-test-session.jsonl");
+    public string SessionFile = File;
+    public ThreadUsage Usage = new(100, 20, 0, 0, 0.5m);
     public bool Running, Disposed;
     public AgentSessionRequest Request => request;
 
@@ -35,7 +40,7 @@ internal sealed class FakeSession(Action<AgentEvent> onEvent, AgentSessionReques
     }
     public Task AbortAsync(CancellationToken ct = default) { if (Running) { Running = false; onEvent(new AgentEvent.Settled(null, true, null)); } return Task.CompletedTask; }
     public Task AnswerAsync(string id, string method, string? answer, CancellationToken ct = default) { Answers.Add((id, answer)); return Task.CompletedTask; }
-    public Task<AgentStats?> GetStatsAsync(CancellationToken ct = default) => Task.FromResult<AgentStats?>(new(FakeSession.File, new(100, 20, 0, 0, 0.5m)));
+    public Task<AgentStats?> GetStatsAsync(CancellationToken ct = default) => Task.FromResult<AgentStats?>(new(SessionFile, Usage));
     public ValueTask DisposeAsync() { Disposed = true; return ValueTask.CompletedTask; }
     public void Finish(string text, string? error = null) { Running = false; onEvent(new AgentEvent.Settled(text, false, error)); }
     public void Raise(AgentEvent e) => onEvent(e);
@@ -66,6 +71,7 @@ internal sealed class Fixture : IAsyncDisposable
     public readonly List<Exception> Errors = [];
     public readonly ManualTime Time = new(new DateTimeOffset(2027, 1, 4, 8, 0, 0, TimeSpan.Zero));
     public IPullRequestSource? PullRequests;
+    public AgentRunner? Runner;
     public ProjectHost Host = null!;
 
     public Fixture()
@@ -77,9 +83,18 @@ internal sealed class Fixture : IAsyncDisposable
 
     public async Task<Fixture> OpenAsync(IAgentSessionFactory? sessions = null)
     {
-        Host = await ProjectHost.OpenAsync(Store, new() { Sessions = sessions ?? Sessions, Catalog = Catalog, Time = Time, PullRequests = PullRequests, PullRequestInterval = TimeSpan.Zero, Tick = TimeSpan.FromMilliseconds(20), OnError = Errors.Add }) ?? throw new("locked");
+        Host = await ProjectHost.OpenAsync(Store, new() { Sessions = sessions ?? Sessions, Runner = Runner, Catalog = Catalog, Time = Time, PullRequests = PullRequests, PullRequestInterval = TimeSpan.Zero, Tick = TimeSpan.FromMilliseconds(20), OnError = Errors.Add }) ?? throw new("locked");
         Host.Attach(Sink);
         return this;
+    }
+
+    /// <summary>Opens the project again as if TauSharp had crashed while the thread worked.</summary>
+    public async Task CrashAsync(int id)
+    {
+        await Host.DisposeAsync();
+        Sessions.Open.Clear();
+        Store.UpdateThread(id, t => t with { State = ThreadState.Working });
+        await OpenAsync();
     }
 
     public Task<ProjectThread> Start(string title = "Fix the bug", string task = "Fix it") => Host.StartThreadAsync(new() { Title = title, Task = task });

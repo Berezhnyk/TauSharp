@@ -138,6 +138,7 @@ public sealed class Harness : IHarness
         await _loading.WaitAsync();
         try { _disposed = true; if (_extensions is { } e) await e.DisposeAsync(); _extensions = null; }
         finally { _loading.Release(); }
+        await Services.DisposeAsync();
     }
 }
 

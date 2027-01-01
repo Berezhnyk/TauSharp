@@ -17,6 +17,8 @@ public sealed record HostNotice(int? ThreadId, NoticeKind Kind, string Text);
 public sealed record HostOptions
 {
     public required IAgentSessionFactory Sessions { get; init; }
+    /// <summary>Shared by all that start agents in this process. Null gives this project its own.</summary>
+    public AgentRunner? Runner { get; init; }
     public ProjectCatalog? Catalog { get; init; }
     public IPullRequestSource? PullRequests { get; init; }
     public TimeProvider Time { get; init; } = TimeProvider.System;
@@ -47,22 +49,22 @@ public sealed record NewThread
 /// </summary>
 public sealed class ProjectHost : IAsyncDisposable
 {
-    private sealed class Live
+    private sealed class Live(RunningAgent agent)
     {
-        public IAgentSession? Session;
-        public bool Busy;
+        public RunningAgent Agent => agent;
+        public IAgentSession? Session => agent.Session;
+        public bool Busy => agent.Busy;
         public bool Delivering;
         public bool WakeCoordinator;
         public DateTimeOffset IdleSince;
         public ThreadPulse? Pulse;
         public DateTimeOffset PulseWritten;
-        /// <summary>Guards against events from a process that was already replaced.</summary>
-        public int Generation;
     }
 
     private readonly HostOptions _options;
     private readonly ProjectHostLock _hostLock;
     private readonly Worktrees _worktrees;
+    private readonly AgentRunner _runner;
     private readonly Dictionary<int, Live> _live = [];
     private readonly Channel<Func<Task>> _work = Channel.CreateUnbounded<Func<Task>>(new() { SingleReader = true });
     private readonly CancellationTokenSource _stop = new();
@@ -78,6 +80,7 @@ public sealed class ProjectHost : IAsyncDisposable
     {
         (Store, _options, _hostLock) = (store, options, hostLock);
         _worktrees = new(store);
+        _runner = options.Runner ?? new();
         _loop = Task.Run(LoopAsync);
         _ticker = Task.Run(TickAsync);
     }
@@ -197,7 +200,8 @@ public sealed class ProjectHost : IAsyncDisposable
     /// <summary>Continues a thread that was interrupted, failed or stopped.</summary>
     public Task ContinueThreadAsync(int id) => On(() =>
     {
-        Queue(id, Author.System, null, Prompts.Continue, clearQuestions: false);
+        Store.UpdateThread(id, t => t.Crashes == 0 ? t : t with { Crashes = 0 });
+        Resume(id);
         Pump();
         return Task.CompletedTask;
     });
@@ -325,22 +329,52 @@ public sealed class ProjectHost : IAsyncDisposable
         }
     }
 
+    /// <summary>After this many crashes in a row, a thread may be what makes TauSharp crash, so the person decides.</summary>
+    private const int MostCrashes = 3;
+
     private Task RecoverAsync()
     {
+        var resume = Store.Project.Settings.ResumeInterrupted;
         foreach (var t in Store.ListThreads())
         {
             Store.WritePulse(t.Id, null);
-            if (t.State is ThreadState.Working || (t.State == ThreadState.WaitingOnYou && t.Decisions.Any(d => d.Kind == DecisionKind.Prompt)))
-            {
-                Store.UpdateThread(t.Id, x => x with { State = ThreadState.Interrupted, Decisions = [.. x.Decisions.Where(d => d.Kind == DecisionKind.Question)] });
-                if (Store.Project.Settings.ResumeInterrupted) Queue(t.Id, Author.System, null, Prompts.Continue, clearQuestions: false);
-                else Tell("thread_interrupted", t, "The harness closed while this thread was working. It continues when it gets a message.", wake: false);
-            }
+            // An orderly stop has marked its threads already.
+            var crashed = t.State is ThreadState.Working || (t.State == ThreadState.WaitingOnYou && t.Decisions.Any(d => d.Kind == DecisionKind.Prompt));
+            if (!crashed && !(resume && t.State == ThreadState.Interrupted)) continue;
+            var now = crashed ? Store.UpdateThread(t.Id, x => x with { State = ThreadState.Interrupted, Crashes = x.Crashes + 1, Decisions = [.. x.Decisions.Where(d => d.Kind == DecisionKind.Question)] }) : t;
+            var obstacle = resume ? WhyNotResume(now) : null;
+            if (resume && obstacle is null) Resume(t.Id);
+            else if (crashed) Tell("thread_interrupted", now, $"The harness closed while this thread was working. {(obstacle is null ? "" : obstacle + " ")}It continues when it gets a message.", wake: false);
         }
         DrainEvents();
         Pump();
         return Task.CompletedTask;
     }
+
+    private static bool LostConversation(ProjectThread t) => t.SessionFile is { } file && !File.Exists(file);
+    /// <summary>The session file appears with the first answer, so before that a thread has nothing to lose but its messages.</summary>
+    private static bool NeverAnswered(ProjectThread t) => t.Usage is not { Total: > 0 };
+
+    private void Resume(int id)
+    {
+        var t = Store.GetThread(id);
+        if (LostConversation(t) && NeverAnswered(t))
+        {
+            // The agent starts from nothing, so it needs what it was told before.
+            var again = Store.ReadTranscript(id)
+                .Where(m => m is not { From: Author.Thread, FromName: null } && m.Text != Prompts.Continue && t.Pending.All(p => p.Text != m.Text))
+                .Select(m => NewMessage(m.From, m.FromName, m.Text));
+            Store.UpdateThread(id, x => x with { Pending = [.. again, .. x.Pending] });
+        }
+        Queue(id, Author.System, null, Prompts.Continue, clearQuestions: false);
+    }
+
+    /// <summary>Why a thread should not go on by itself, or null when it can.</summary>
+    private static string? WhyNotResume(ProjectThread t) =>
+        t.Crashes >= MostCrashes ? $"That happened {t.Crashes} times in a row, so it does not continue by itself."
+        : LostConversation(t) && !NeverAnswered(t) ? "Its conversation is gone, so it does not continue by itself."
+        : t.Workspace is { } workspace && !Directory.Exists(workspace) ? "Its working folder is gone, so it does not continue by itself."
+        : null;
 
     // Scheduling
 
@@ -349,6 +383,7 @@ public sealed class ProjectHost : IAsyncDisposable
     private void Pump()
     {
         var project = Store.Project;
+        var waits = false;
         if (!project.Paused && !_disposed)
         {
             var ready = Store.ListThreads()
@@ -356,16 +391,18 @@ public sealed class ProjectHost : IAsyncDisposable
                 .OrderBy(t => t.Pending[0].At).ThenBy(t => t.Id);
             foreach (var t in ready)
             {
-                if (!_live.TryGetValue(t.Id, out var live)) _live[t.Id] = live = new();
+                if (!_live.TryGetValue(t.Id, out var live)) _live[t.Id] = live = new(_runner.Create(this));
                 if (live.Delivering) continue;
                 if (!live.Busy)
                 {
-                    if (Running >= Math.Max(1, project.Settings.MaxRunningThreads))
+                    var allowed = Running < Math.Max(1, project.Settings.MaxRunningThreads);
+                    // The project has room, but the limit for the whole process may not.
+                    if (!allowed || !live.Agent.TryBegin(Wake))
                     {
+                        waits |= allowed;
                         if (t.State != ThreadState.Queued) Store.UpdateThread(t.Id, x => x with { State = ThreadState.Queued });
                         continue;
                     }
-                    live.Busy = true;
                     live.WakeCoordinator = false;
                     Store.UpdateThread(t.Id, x => x with { State = ThreadState.Working, Report = null, Error = null, Stopped = false });
                     SetPulse(t.Id, live, live.Session is null ? "Starting" : WaitingForModel);
@@ -375,8 +412,12 @@ public sealed class ProjectHost : IAsyncDisposable
                 Track(DeliverAsync(t.Id, live));
             }
         }
+        if (!waits) _runner.StopWaiting(this);
         Changed?.Invoke();
     }
+
+    /// <summary>It is this project's turn to start an agent.</summary>
+    private void Wake() => Post(() => { Pump(); return Task.CompletedTask; });
 
     private void Track(Task task)
     {
@@ -396,8 +437,7 @@ public sealed class ProjectHost : IAsyncDisposable
                 var workspace = await _worktrees.PrepareAsync(Store.GetThread(id));
                 var t = Store.UpdateThread(id, x => x with { Workspace = workspace.Directory, Branch = workspace.Branch, Repository = workspace.Repository });
                 _stop.Token.ThrowIfCancellationRequested();
-                var generation = ++live.Generation;
-                var session = await _options.Sessions.StartAsync(new AgentSessionRequest
+                var opened = await live.Agent.OpenAsync(_options.Sessions, new AgentSessionRequest
                 {
                     ProjectRoot = Store.Root,
                     ThreadId = id,
@@ -408,16 +448,15 @@ public sealed class ProjectHost : IAsyncDisposable
                     Model = t.Model,
                     Thinking = t.Thinking,
                     SystemPrompt = Prompts.Thread(Store, t),
-                }, e => Post(() => live.Generation == generation ? OnAgentEventAsync(id, live, e) : Task.CompletedTask), _stop.Token);
-                if (_disposed) { await session.DisposeAsync(); return; }
-                live.Session = session;
+                }, Post, e => OnAgentEventAsync(id, live, e), _stop.Token);
+                if (!opened) return;
                 // Known from the start, so that the conversation of a working thread can be found.
                 await SaveStatsAsync(id, live);
             }
             var pending = Store.GetThread(id).Pending;
             if (pending.Count > 0)
             {
-                await live.Session.PromptAsync(string.Join("\n\n", pending.Select(Prompts.Message)), _stop.Token);
+                await live.Session!.PromptAsync(string.Join("\n\n", pending.Select(Prompts.Message)), _stop.Token);
                 sent = [.. pending.Select(p => p.Id)];
             }
         }
@@ -444,7 +483,7 @@ public sealed class ProjectHost : IAsyncDisposable
         switch (e)
         {
             case AgentEvent.Started:
-                live.Busy = true;
+                live.Agent.Begin();
                 if (thread.State != ThreadState.Working) Store.UpdateThread(id, t => t with { State = ThreadState.Working });
                 SetPulse(id, live, WaitingForModel);
                 break;
@@ -527,7 +566,7 @@ public sealed class ProjectHost : IAsyncDisposable
 
     private void Finish(int id, Live live, AgentEvent.Settled s)
     {
-        live.Busy = false;
+        live.Agent.End();
         live.Pulse = null;
         WritePulse(id, live);
         live.IdleSince = _options.Time.GetUtcNow();
@@ -541,6 +580,7 @@ public sealed class ProjectHost : IAsyncDisposable
                 LastText = s.Text ?? t.LastText,
                 Error = s.Error,
                 Stopped = s.Aborted,
+                Crashes = 0,
                 PullRequest = t.Report?.PullRequest is { } url && url != t.PullRequest?.Url ? new(url, null, null, []) : t.PullRequest,
                 State = s.Error is not null ? ThreadState.Failed
                     : decisions.Count > 0 ? ThreadState.WaitingOnYou
@@ -588,10 +628,7 @@ public sealed class ProjectHost : IAsyncDisposable
 
     private async Task CloseAsync(int id)
     {
-        if (!_live.TryGetValue(id, out var live) || live.Session is not { } session) return;
-        live.Generation++;
-        live.Session = null;
-        await session.DisposeAsync();
+        if (_live.TryGetValue(id, out var live)) await live.Agent.CloseAsync();
     }
 
     private async Task CloseIdleAsync(DateTimeOffset now)
@@ -787,7 +824,13 @@ public sealed class ProjectHost : IAsyncDisposable
         foreach (var (id, live) in _live)
             if (live.Busy && Store.TryGetThread(id) is not null)
                 Store.UpdateThread(id, t => t with { State = ThreadState.Interrupted, Decisions = [.. t.Decisions.Where(d => d.Kind == DecisionKind.Question)] });
-        await Task.WhenAll(_live.Values.Select(l => l.Session).OfType<IAgentSession>().Select(s => s.DisposeAsync().AsTask()));
-        _hostLock.Dispose();
+        try { await Task.WhenAll(_live.Values.Select(l => l.Agent.CloseAsync())); }
+        finally
+        {
+            // Others in this process may be waiting for these places.
+            _runner.StopWaiting(this);
+            foreach (var live in _live.Values) live.Agent.End();
+            _hostLock.Dispose();
+        }
     }
 }

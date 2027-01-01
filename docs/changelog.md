@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Projects: with `resume-interrupted on`, threads now also go on by themselves after you closed TauSharp normally, not only after a crash. A thread that was running in three crashes in a row, or whose conversation or working folder is gone, waits for you instead
+- Projects: the new setting `agents.maxRunning` limits how many threads work at the same time in all open projects together. Without it, nothing changes
+- Libraries: `AgentServices` can be disposed, which stops everything that still runs. Dispose it after the last session. `Host.CreateBuiltInExtensions` replaces `Host.BuiltInExtensions`
+
 ## 0.1.15
 
 - Desktop app: creating a project now shows the full working folder it will use, with a Browse button to change it, and refuses a folder that does not exist. Project rows and the opened project header show the full folder too, and reopening a project whose folder is gone says so instead of silently opening in your home folder. Project data stays under `~/.tausharp/agent/projects`, separate from the working folder

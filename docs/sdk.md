@@ -7,7 +7,7 @@ using TauSharp.CodingAgent;
 using TauSharp.Hosting;
 
 var cwd = Environment.CurrentDirectory;
-var services = Host.CreateServices(); // settings, credentials, models and extensions of the user
+await using var services = Host.CreateServices(); // settings, credentials, models and extensions of the user
 await using var runtime = await AgentRuntime.CreateAsync(services, new() { Cwd = cwd }, SessionStore.InMemory(cwd));
 await runtime.StartAsync();
 await runtime.Session.PromptAsync("What does this project do?");
@@ -18,7 +18,7 @@ Console.WriteLine(runtime.Session.LastAssistantText);
 
 | Type | |
 |---|---|
-| `AgentServices` | Once per process: models, credentials, built-in extensions |
+| `AgentServices` | Once per process: models, credentials, built-in extensions. Dispose it last, so that no agent keeps running |
 | `RuntimeOptions` | Directory, tools, resources, trust |
 | `SessionStore` | `InMemory`, `Create`, `Open`: where the conversation is |
 | `AgentRuntime` | One conversation window: new, resume, fork, reload. `Subscribe` gets the [events](extensions.md#events). Set `UI` to answer dialogs of extensions. |

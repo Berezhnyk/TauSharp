@@ -6,8 +6,8 @@ using TauSharp.Extensibility;
 
 namespace TauSharp.CodingAgent;
 
-/// <summary>What sessions of one process share.</summary>
-public sealed class AgentServices
+/// <summary>What sessions of one process share. Dispose it after the last session.</summary>
+public sealed class AgentServices : IAsyncDisposable
 {
     public required string AgentDir { get; init; }
     public required ModelRegistry Models { get; init; }
@@ -15,6 +15,10 @@ public sealed class AgentServices
     public IReadOnlyList<ExtensionFactory> BuiltIns { get; init; } = [];
     /// <summary>Null keeps no log.</summary>
     public EventLog? Log { get; init; }
+    /// <summary>What runs for all sessions and ends with these services.</summary>
+    public IReadOnlyList<IAsyncDisposable> Owned { get; init; } = [];
+
+    public async ValueTask DisposeAsync() { foreach (var o in Owned) await o.DisposeAsync(); }
 }
 
 /// <summary>Tool choice from the command line. <see cref="Tools"/> has plain names and patterns, or only <c>+name</c>/<c>-name</c> changes.</summary>

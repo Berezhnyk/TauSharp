@@ -13,7 +13,8 @@ namespace TauSharp.Extensions.Projects;
 /// the coordinator with <c>/project open</c>, <c>/project new</c> or <c>--project</c>. Other sessions get
 /// the commands, and can look into projects and exchange messages with them.
 /// </summary>
-public sealed partial class ProjectsExtension : IExtension, ICoordinatorSink, ICoordinatorContext, ICommandUi
+/// <param name="engine">Shared by all sessions of the process.</param>
+public sealed partial class ProjectsExtension(ProjectEngine engine) : IExtension, ICoordinatorSink, ICoordinatorContext, ICommandUi
 {
     private const string EntryType = "project";
     private const string ViewType = "project-view";
@@ -81,7 +82,7 @@ public sealed partial class ProjectsExtension : IExtension, ICoordinatorSink, IC
         _tau.RegisterTool(ToolAdapter.ToDefinition(OutsideTools.Look(_catalog, _mailbox.Conversations)));
         // Without a person nobody could allow a message, and without a lasting conversation no answer would arrive.
         if (context.HasUI) _tau.RegisterTool(ToolAdapter.ToDefinition(OutsideTools.Message(_catalog, _mailbox.Conversations, Self, ((ICoordinatorContext)this).ChooseAsync)));
-        var previous = Conversation.Continue(e, context.Session);
+        var previous = engine.Continue(e, context.Session);
         if (previous is not null) _conversation = previous;
         // Threads outlive /new and /reload, but the API that starts their sessions belongs to the current session.
         foreach (var p in _conversation.Projects) p.Sessions.Use(_tau, context);
@@ -130,8 +131,8 @@ public sealed partial class ProjectsExtension : IExtension, ICoordinatorSink, IC
         _conversation.Coordinating = _project?.Host.Store.Id;
         _mailbox?.Dispose();
         Detach();
-        if (e.Reason == SessionShutdownReason.Quit) await RunningProject.CloseAllAsync(_conversation);
-        else _conversation.HandOver(context.Session);
+        if (e.Reason == SessionShutdownReason.Quit) await engine.CloseAllAsync(_conversation);
+        else engine.HandOver(_conversation, context.Session);
     }
 
     private async Task OpenAsync(ProjectStore store, bool remember)
@@ -139,7 +140,7 @@ public sealed partial class ProjectsExtension : IExtension, ICoordinatorSink, IC
         var context = _context!;
         // Threads need this process to stay up, which it does only in interactive and RPC mode.
         if (!context.HasUI) throw new ProjectException("Projects need interactive or RPC mode.");
-        var running = await RunningProject.OpenAsync(store, _catalog, _mailbox!.Conversations, _conversation, _tau, context)
+        var running = await engine.OpenAsync(store, _catalog, _mailbox!.Conversations, _conversation, _tau, context)
             ?? throw new ProjectException($"\"{store.Project.Name}\" is open in another tausharp process.");
         if (_project is not null) RemoveTools();
         Detach();
@@ -193,7 +194,7 @@ public sealed partial class ProjectsExtension : IExtension, ICoordinatorSink, IC
         Detach();
         RemoveTools();
         _tau.AppendEntry(EntryType, new JsonObject { ["id"] = "" });
-        await RunningProject.CloseAsync(project);
+        await engine.CloseAsync(project);
     }
 
     private void RemoveTools()

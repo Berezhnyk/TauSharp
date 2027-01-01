@@ -115,7 +115,7 @@ public static partial class Prompts
     [GeneratedRegex(@"</?task>\n?")] private static partial Regex TaskTag();
     [GeneratedRegex(@"&lt;(/?(?:project_event|person|message|project_instructions|project_memory|task|quoted_person)\b)", RegexOptions.IgnoreCase)] private static partial Regex EscapedTag();
 
-    public const string Continue = "This thread was interrupted. Look at the current state of the work, then continue where it stopped.";
+    public const string Continue = "This thread was interrupted. Look at the current state of the work, and check whether your last action took effect before you repeat it. Then continue where it stopped.";
 
     public static string Scheduled(Schedule s) =>
         $"This is a scheduled run ({s.Cron}).\n{Text.Envelope("task", s.Task)}";
