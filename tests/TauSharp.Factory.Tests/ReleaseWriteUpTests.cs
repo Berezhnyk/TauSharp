@@ -57,12 +57,13 @@ public class ReleaseWriteUpTests
         Assert.Contains("blog.md (from blog)", check.Prompts.First());
         check.Deliver("1 error", ("checks.md", "- wrong"));
         var fix = await f.Agent(3);
-        fix.Deliver("fixed", ("blog.md", "# Blog\n\nSee [it](https://x.test/gone) and https://x.test/ok."), ("devto.md", $"# {new string('a', 129)}\n\n[here](docs/use.md)"), ("reddit.md", "# Red\n\nText"));
+        fix.Deliver("fixed", ("blog.md", "# Blog\n\nSee [it](https://x.test/gone) and https://x.test/ok."), ("devto.md", $"# {new string('a', 129)}\n\n[here](docs/use.md)"), ("reddit.md", $"# Red\n\n```\n{new string('b', 9)} code\n```\n{string.Join(' ', Enumerable.Repeat("word", 151))}"));
         var job = await f.Reaches(id, JobState.Succeeded);
         var packed = f.Client.Artifacts(job).Where(a => a.Step == "pack").ToDictionary(a => a.Name, a => File.ReadAllText(a.Path));
         Assert.Equal(["blog.md", "checks.md", "devto.md", "reddit.md", "report.md"], packed.Keys.Order());
-        Assert.Contains("3 problems", job.Steps[^1].Last!.Result);
+        Assert.Contains("4 problems", job.Steps[^1].Last!.Result);
         Assert.Contains("blog.md: https://x.test/gone does not exist", packed["report.md"]);
+        Assert.Contains("reddit.md: the text has 151 words, and 150 are allowed", packed["report.md"]);
         Assert.Contains("the title has 129 characters", packed["report.md"]);
         Assert.Contains("docs/use.md is not a full address", packed["report.md"]);
     }

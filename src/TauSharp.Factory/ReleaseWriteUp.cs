@@ -15,8 +15,8 @@ public static partial class ReleaseWriteUp
 {
     public const string Name = "release-write-up";
     private const string Collect = "release-facts", Pack = "release-pack", Facts = "facts.md", Checks = "checks.md", Report = "report.md";
-    /// <summary>What the limits of dev.to and Reddit allow.</summary>
-    private static readonly (string File, int? Title, int? Body)[] Texts = [("blog.md", null, null), ("devto.md", 128, null), ("reddit.md", 300, 40_000)];
+    /// <summary>Title and body as dev.to and Reddit allow, in characters, and the words below the title that the writers are told to keep to.</summary>
+    private static readonly (string File, int? Title, int? Body, int Words)[] Texts = [("blog.md", null, null, 900), ("devto.md", 128, null, 500), ("reddit.md", 300, 40_000, 150)];
     private static readonly string[] TextNames = [.. Texts.Select(t => t.File)];
     private static readonly string[] Changelogs = ["CHANGELOG.md", "docs/CHANGELOG.md", "HISTORY.md"];
 
@@ -69,12 +69,12 @@ public static partial class ReleaseWriteUp
                     """),
                 Agent("check", ["collect", "blog", "short"], [Checks], $"""
                     Three texts about release {version} are in your files: blog.md, devto.md and reddit.md. You did not write them. Find what is wrong in them; don't improve their style and don't change them.
-                    Go through every claim: what the software does, commands, options, names, numbers, versions, platforms, limits, and what is new in this release instead of older. Compare each one with the code, the documentation and facts.md. The code wins over the documentation. A claim that you can't confirm counts as an error.
+                    Go through every claim: what the software does, commands, options, names, numbers, versions, platforms, limits, and what is new in this release instead of older. Compare each one with the code, the documentation and facts.md. The code wins over the documentation. Search for the place and read only the lines around it, not whole files. A claim that you can't confirm counts as an error.
                     Write checks.md: first a list of the errors, each with the file, the exact sentence, what is true, and where you saw that (file and line). Then a list of the claims you confirmed, each with its place. If there are no errors, say so. The result of the step is the number of errors and the worst one.
                     """),
                 Agent("fix", ["blog", "short", "check"], TextNames, $"""
                     Correct three texts about release {version}: blog.md, devto.md and reddit.md, following checks.md. Deliver all three, also those without errors.
-                    Correct every listed error, or delete the sentence. If you are sure from the code that checks.md itself is wrong, leave the sentence, and say so in the result. Change nothing else, except what a correction makes necessary. Add no new claims.
+                    Correct every listed error, or delete the sentence. If you are sure from the code that checks.md itself is wrong, leave the sentence, and say so in the result. Change nothing else, except what a correction makes necessary. Keep corrected sentences short and easy to read, and add no new claims. Below the title, blog.md may have at most 900 words, devto.md 500 and reddit.md 150. Count them, and shorten a text that is longer.
                     """),
                 new() { Name = "pack", Kind = Pack, Needs = ["check", "fix"], TimeLimit = TimeSpan.FromMinutes(5) },
             ],
@@ -135,7 +135,7 @@ public static partial class ReleaseWriteUp
     {
         var problems = new List<string>();
         var links = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-        foreach (var (name, title, body) in Texts)
+        foreach (var (name, title, body, words) in Texts)
         {
             var text = (await File.ReadAllTextAsync(c.Inputs.First(i => i.Step == "fix" && Path.GetFileName(i.Path) == name).Path, ct)).ReplaceLineEndings("\n").Trim();
             await File.WriteAllTextAsync(Path.Combine(c.Output, name), text + "\n", ct);
@@ -145,6 +145,8 @@ public static partial class ReleaseWriteUp
             var rest = parts.ElementAtOrDefault(1)?.Trim() ?? "";
             if (rest.Length == 0) problems.Add($"{name}: there is no text below the title");
             if (rest.Length > body) problems.Add($"{name}: the text has {rest.Length} characters, and {body} are allowed");
+            // Code blocks are no reading text.
+            if (WordPattern().Count(BlockPattern().Replace(rest, "")) is var count && count > words) problems.Add($"{name}: the text has {count} words, and {words} are allowed");
             foreach (var link in Links(text))
             {
                 if (!Uri.TryCreate(link, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http" or "mailto")) problems.Add($"{name}: {link} is not a full address");
@@ -230,6 +232,8 @@ public static partial class ReleaseWriteUp
     [GeneratedRegex(@"^v?\d[\w.+-]*$")] private static partial Regex VersionPattern();
     [GeneratedRegex(@"^Merge pull request #(\d+) ")] private static partial Regex MergePattern();
     [GeneratedRegex(@"^(```|~~~).*?^\1[^\n]*$|`[^`\n]*`", RegexOptions.Multiline | RegexOptions.Singleline)] private static partial Regex CodePattern();
+    [GeneratedRegex(@"^(```|~~~).*?^\1[^\n]*$", RegexOptions.Multiline | RegexOptions.Singleline)] private static partial Regex BlockPattern();
+    [GeneratedRegex(@"\S*\w\S*")] private static partial Regex WordPattern();
     [GeneratedRegex(@"\]\(\s*<?((?:[^\s()<>]|\([^\s()]*\))+)>?[^)]*\)")] private static partial Regex MarkdownLink();
     [GeneratedRegex(@"https?://(?:[^\s<>""'()\]]|\([^\s()]*\))+")] private static partial Regex BareLink();
 }
