@@ -32,7 +32,7 @@ Jobs that go on without the conversation that started them. A job is a plan of s
 - **Files:** in a git repository each agent works in a worktree of its own, without your uncommitted changes. What it leaves there stays on a branch `tausharp/factory-...`, and the job says where. Outside git, agents share your folder. A later step gets copies of the files and the short results of the steps it needs, not their conversations.
 - **Results:** a step has succeeded only when its agent delivered a result and every required file. An agent that stops without that is reminded once, and then the step has failed. Steps that need it are skipped.
 - **After a crash:** finished steps stay finished. An interrupted agent goes on in its own conversation and is told to check what it did last. If its conversation or folder is gone, or TauSharp crashed three times during the step, the job asks you.
-- **Cost:** a job over its limit stops its agents and asks. A model without a known price counts tokens instead, up to 5 million. One answer that is already on its way can go over the limit.
+- **Cost:** a job over its limit stops its agents and asks. A model without a known price counts tokens instead, up to 5 million, or 20 million for the release write-up. Every request counts its whole conversation, so a long one adds up quickly. One answer that is already on its way can go over the limit.
 - **Who sees it:** progress and results appear in the conversation that started the job. Its model does not get them.
 
 The most agents at the same time is `factory.maxRunning` in the [settings](settings.md), 3 by default. Everything is in `~/.tausharp/agent/factory`. If the database there is damaged, only Factory stops working.

@@ -239,9 +239,10 @@ public sealed class FactoryEngine : IAsyncDisposable
     private void AskAboutLimit(Job job)
     {
         var u = job.Usage;
-        var used = u.Cost >= job.Allowed.Cost ? $"${u.Cost:0.00}" : $"{u.UnpricedTokens:N0} tokens without a known price";
-        var more = u.Cost >= job.Allowed.Cost ? $"${job.Limits.Cost:0.00}" : $"{job.Limits.UnpricedTokens:N0} tokens";
-        _store.Ask(job.Id, null, QuestionKind.Limit, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"The job has used {used} and has reached its limit. May it use {more} more?"), [Prompts.Continue, Prompts.Stop]);
+        var en = System.Globalization.CultureInfo.InvariantCulture;
+        var used = u.Cost >= job.Allowed.Cost ? string.Create(en, $"${u.Cost:0.00}") : string.Create(en, $"{u.UnpricedTokens:N0} tokens without a known price");
+        var more = u.Cost >= job.Allowed.Cost ? string.Create(en, $"${job.Limits.Cost:0.00}") : string.Create(en, $"{job.Limits.UnpricedTokens:N0} tokens");
+        _store.Ask(job.Id, null, QuestionKind.Limit, $"The job has used {used} and has reached its limit. May it use {more} more?", [Prompts.Continue, Prompts.Stop]);
     }
 
     private void Handle(string kind, long id, string? data)

@@ -51,6 +51,8 @@ public static partial class ReleaseWriteUp
         return new()
         {
             Title = $"Write up release {version}",
+            // Each call counts its whole conversation again. A small release took more than 5 million with a local model.
+            Limits = new() { UnpricedTokens = 20_000_000 },
             Steps =
             [
                 new() { Name = "collect", Kind = Collect, TimeLimit = TimeSpan.FromMinutes(5), Input = new() { ["version"] = version, ["tag"] = tag, ["previous"] = previous } },

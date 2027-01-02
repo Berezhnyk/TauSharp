@@ -153,6 +153,24 @@ public class EngineTests
     }
 
     [Fact]
+    public async Task Tokens_without_a_price_have_a_limit_of_their_own()
+    {
+        var before = System.Globalization.CultureInfo.DefaultThreadCurrentCulture;
+        // Linux has no others here.
+        var other = (System.Globalization.CultureInfo)System.Globalization.CultureInfo.InvariantCulture.Clone();
+        other.NumberFormat.NumberGroupSeparator = ".";
+        System.Globalization.CultureInfo.DefaultThreadCurrentCulture = other;
+        try
+        {
+            await using var f = new Fixture().Open();
+            var id = f.Submit(AgentStep("work")).Id;
+            (await f.Agent(0)).Usage = new(6_000_000, 0, 0, 0, 0, UnpricedTokens: 6_000_000);
+            Assert.Contains("6,000,000 tokens", (await f.Reaches(id, JobState.NeedsYou)).Open.Single().Text);
+        }
+        finally { System.Globalization.CultureInfo.DefaultThreadCurrentCulture = before; }
+    }
+
+    [Fact]
     public async Task Interrupted_agents_continue_and_the_third_crash_asks()
     {
         await using var f = new Fixture().Open();
