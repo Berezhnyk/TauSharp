@@ -9,7 +9,7 @@ Settings are JSON. `/settings` changes the common ones.
 
 Dots in the names below stand for nested objects: `compaction.enabled` is `{"compaction": {"enabled": true}}`. Extensions can read any key of their own.
 
-Other files in `~/.tausharp/agent`: `auth.json` (credentials), `models.json` ([Models](models.md)), `keybindings.json` ([Key bindings](keybindings.md)), `mcp.json` ([MCP](mcp.md)), `computer-use.json` ([Computer use](computer-use.md)), `trust.json`, and the directories `logs` ([Logs](desktop.md#logs)), `extensions`, `skills`, `prompts`, `themes` and `sessions`.
+Other files in `~/.tausharp/agent`: `auth.json` (credentials), `models.json` ([Models](models.md)), `keybindings.json` ([Key bindings](keybindings.md)), `mcp.json` ([MCP](mcp.md)), `computer-use.json` ([Computer use](computer-use.md)), `trust.json`, and the directories `logs` ([Logs](desktop.md#logs)), `extensions`, `skills`, `prompts`, `themes`, `sessions` and `factory` ([Factory](factory.md)).
 
 ## Model
 
@@ -35,7 +35,9 @@ Other files in `~/.tausharp/agent`: `auth.json` (credentials), `models.json` ([M
 | `branchSummary.skipPrompt` | `false` | Do not offer a summary when you leave a branch |
 | `branchSummary.reserveTokens` | `16384` | Room for that summary |
 | `sessionDir` | | Where sessions are stored |
-| `agents.maxRunning` | `0` | How many threads of [projects](projects.md) may work at the same time in all open projects together. `0` leaves it to the limit of each project |
+| `agents.maxRunning` | `0` | How many threads of [projects](projects.md) and agents of [jobs](factory.md) may work at the same time, all together. `0` leaves it to the limit of each project and of jobs |
+| `factory.maxRunning` | `3` | How many agents of [jobs](factory.md) may work at the same time. Your settings only. |
+| `factory.localProviders` | | Providers that run on your own computers, for [jobs without cloud models](factory.md#without-cloud-models). Your settings only. |
 
 ## Tools
 

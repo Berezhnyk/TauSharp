@@ -4,5 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="TauSharp.Projects.Tests" />
+    <InternalsVisibleTo Include="TauSharp.Factory" />
+    <InternalsVisibleTo Include="TauSharp.Factory.Tests" />
   </ItemGroup>
 </Project>

@@ -115,10 +115,14 @@ public sealed class RunningAgent
     /// <summary>Opens the session, new or with its earlier conversation.</summary>
     /// <param name="post">Runs work in the owner's order. An event of a session that is closed by then is dropped.</param>
     /// <returns>False when everything stops, and no session is open.</returns>
-    public async Task<bool> OpenAsync(IAgentSessionFactory sessions, AgentSessionRequest request, Action<Func<Task>> post, Func<AgentEvent, Task> handle, CancellationToken ct)
+    public Task<bool> OpenAsync(IAgentSessionFactory sessions, AgentSessionRequest request, Action<Func<Task>> post, Func<AgentEvent, Task> handle, CancellationToken ct) =>
+        OpenAsync(onEvent => sessions.StartAsync(request, onEvent, ct), post, handle, ct);
+
+    /// <summary>The same for a session that is started in another way.</summary>
+    public async Task<bool> OpenAsync(Func<Action<AgentEvent>, Task<IAgentSession>> start, Action<Func<Task>> post, Func<AgentEvent, Task> handle, CancellationToken ct)
     {
         var generation = ++_generation;
-        var session = await sessions.StartAsync(request, e => post(() => _generation == generation ? handle(e) : Task.CompletedTask), ct);
+        var session = await start(e => post(() => _generation == generation ? handle(e) : Task.CompletedTask));
         if (ct.IsCancellationRequested || !_runner.Add(this)) { await session.DisposeAsync(); return false; }
         Session = session;
         return true;

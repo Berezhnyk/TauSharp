@@ -35,43 +35,52 @@ internal static class Command
 public sealed record Workspace(string Directory, string? Branch, string? Repository);
 
 /// <summary>Gives each thread its own copy of a git repository, so parallel threads don't collide.</summary>
-public sealed class Worktrees(ProjectStore store)
+public sealed class Worktrees(string root)
 {
     private readonly SemaphoreSlim _gate = new(1, 1); // git locks the repository while it adds a worktree.
 
-    public async Task<Workspace> PrepareAsync(ProjectThread t)
+    public Worktrees(ProjectStore store) : this(store.WorktreesDirectory) { }
+
+    public async Task<Workspace> PrepareAsync(ProjectStore store, ProjectThread t)
     {
         if (t.Workspace is { } existing && Directory.Exists(existing)) return new(existing, t.Branch, t.Repository);
-        if (!Directory.Exists(t.Directory)) throw new ProjectException($"The directory {t.Directory} does not exist.");
-        if (t.Isolation == Isolation.Shared) return new(t.Directory, null, null);
+        return await PrepareAsync(t.Id.ToString(), t.Directory, t.Isolation, t.Branch ?? $"tausharp/{store.Id}-{t.Id}-{Text.Slug(t.Title, "thread")}");
+    }
+
+    /// <param name="name">The folder of the worktree.</param>
+    /// <param name="branch">Created, or used again when it exists.</param>
+    /// <param name="start">What a new branch starts from. Null is the current commit.</param>
+    public async Task<Workspace> PrepareAsync(string name, string source, Isolation isolation, string branch, string? start = null)
+    {
+        if (!Directory.Exists(source)) throw new ProjectException($"The directory {source} does not exist.");
+        if (isolation == Isolation.Shared) return new(source, null, null);
 
         string top;
         try
         {
-            var (code, output, _) = await Command.RunAsync("git", ["-C", t.Directory, "rev-parse", "--show-toplevel"]);
-            var head = code == 0 ? (await Command.RunAsync("git", ["-C", t.Directory, "rev-parse", "--verify", "HEAD"])).Code : -1;
+            var (code, output, _) = await Command.RunAsync("git", ["-C", source, "rev-parse", "--show-toplevel"]);
+            var head = code == 0 ? (await Command.RunAsync("git", ["-C", source, "rev-parse", "--verify", "HEAD"])).Code : -1;
             if (code != 0 || head != 0)
             {
-                if (t.Isolation == Isolation.Worktree) throw new ProjectException($"{t.Directory} is not in a git repository with a commit, so it can't have a worktree.");
-                return new(t.Directory, null, null);
+                if (isolation == Isolation.Worktree) throw new ProjectException($"{source} is not in a git repository with a commit, so it can't have a worktree.");
+                return new(source, null, null);
             }
             top = Path.GetFullPath(output);
         }
-        catch (System.ComponentModel.Win32Exception) when (t.Isolation == Isolation.Auto) { return new(t.Directory, null, null); }
+        catch (System.ComponentModel.Win32Exception) when (isolation == Isolation.Auto) { return new(source, null, null); }
 
         await _gate.WaitAsync();
         try
         {
-            var path = Path.Combine(store.WorktreesDirectory, t.Id.ToString());
-            var branch = t.Branch ?? $"tausharp/{store.Id}-{t.Id}-{Text.Slug(t.Title, "thread")}";
-            Directory.CreateDirectory(store.WorktreesDirectory);
+            var path = Path.Combine(root, name);
+            Directory.CreateDirectory(root);
             await Command.RunAsync("git", ["-C", top, "worktree", "prune"]);
             var known = (await Command.RunAsync("git", ["-C", top, "rev-parse", "--verify", "--quiet", $"refs/heads/{branch}"])).Code == 0;
-            string[] args = known ? ["-C", top, "worktree", "add", path, branch] : ["-C", top, "worktree", "add", "-b", branch, path];
+            string[] args = known ? ["-C", top, "worktree", "add", path, branch] : ["-C", top, "worktree", "add", "--no-track", "-b", branch, path, start ?? "HEAD"];
             var (code, _, error) = await Command.RunAsync("git", args);
             if (code != 0) throw new ProjectException($"git could not create a worktree: {error}");
             // show-toplevel resolves links, so ask git for the subdirectory instead of comparing paths.
-            var prefix = (await Command.RunAsync("git", ["-C", t.Directory, "rev-parse", "--show-prefix"])).Out.TrimEnd('/');
+            var prefix = (await Command.RunAsync("git", ["-C", source, "rev-parse", "--show-prefix"])).Out.TrimEnd('/');
             var directory = Path.GetFullPath(Path.Combine(path, prefix));
             return new(Directory.Exists(directory) ? directory : path, branch, top);
         }
@@ -82,10 +91,12 @@ public sealed class Worktrees(ProjectStore store)
     /// Removes a thread's worktree when that loses nothing. git refuses while there are uncommitted
     /// changes, and the branch goes only if it holds no commits of its own.
     /// </summary>
-    public async Task<string?> ReleaseAsync(ProjectThread t)
+    public Task<string?> ReleaseAsync(ProjectThread t) => ReleaseAsync(t.Id.ToString(), t.Repository, t.Branch);
+
+    public async Task<string?> ReleaseAsync(string name, string? repository, string? branch)
     {
-        if (t.Repository is not { } repository || t.Branch is not { } branch) return null;
-        var path = Path.Combine(store.WorktreesDirectory, t.Id.ToString());
+        if (repository is null || branch is null) return null;
+        var path = Path.Combine(root, name);
         if (!Directory.Exists(path)) return null;
         await _gate.WaitAsync();
         try

@@ -120,6 +120,8 @@ static class Program
         if (!interactive || a.ListModels) foreach (var w in warned) Console.Error.WriteLine("Warning: " + w);
         if (a.ListModels) return ListModels(services.Models, a.Search);
         if (a.Name is not null) runtime.Session.Name = a.Name;
+        // The other modes end with their prompt.
+        if (mode is RunMode.Interactive or RunMode.Rpc) services.Start();
 
         if (interactive)
         {

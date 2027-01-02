@@ -14,6 +14,8 @@ await runtime.Session.PromptAsync("What does this project do?");
 Console.WriteLine(runtime.Session.LastAssistantText);
 ```
 
+A program that stays open can also run [jobs](factory.md): call `services.Start()` once.
+
 `examples/sdk/Minimal` prints the answer while it arrives. `examples/sdk/CustomAgent` is an agent with only its own tools and prompt, and none of the user's configuration.
 
 | Type | |

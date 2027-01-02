@@ -2,8 +2,10 @@
 
 ## Unreleased
 
+- **Factory**: jobs that go on without the conversation. `/factory run <task>` gives an agent a task, and `/factory jobs`, `job`, `answer`, `cancel`, `retry` and `delete` manage them from any open TauSharp. A job survives a crash, asks when it needs a decision or reaches its cost limit, and with `--no-cloud` uses only models that you marked as local. [How it works](https://github.com/Berezhnyk/TauSharp/blob/main/docs/factory.md)
+- Factory: `/factory run release-write-up <version>` drafts a blog post and short posts about a release, lets a second agent compare every claim with the code, and corrects them. It publishes nothing
 - Projects: with `resume-interrupted on`, threads now also go on by themselves after you closed TauSharp normally, not only after a crash. A thread that was running in three crashes in a row, or whose conversation or working folder is gone, waits for you instead
-- Projects: the new setting `agents.maxRunning` limits how many threads work at the same time in all open projects together. Without it, nothing changes
+- Projects: the new setting `agents.maxRunning` limits how many threads and agents of jobs work at the same time, all together. Without it, nothing changes
 - Libraries: `AgentServices` can be disposed, which stops everything that still runs. Dispose it after the last session. `Host.CreateBuiltInExtensions` replaces `Host.BuiltInExtensions`
 
 ## 0.1.15

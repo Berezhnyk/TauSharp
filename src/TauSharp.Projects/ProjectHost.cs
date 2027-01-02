@@ -434,7 +434,7 @@ public sealed class ProjectHost : IAsyncDisposable
         {
             if (live.Session is null)
             {
-                var workspace = await _worktrees.PrepareAsync(Store.GetThread(id));
+                var workspace = await _worktrees.PrepareAsync(Store, Store.GetThread(id));
                 var t = Store.UpdateThread(id, x => x with { Workspace = workspace.Directory, Branch = workspace.Branch, Repository = workspace.Repository });
                 _stop.Token.ThrowIfCancellationRequested();
                 var opened = await live.Agent.OpenAsync(_options.Sessions, new AgentSessionRequest

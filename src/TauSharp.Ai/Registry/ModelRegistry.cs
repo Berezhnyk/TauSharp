@@ -31,6 +31,11 @@ public sealed class ModelRegistry
     /// <summary>Problems found in <c>models.json</c>.</summary>
     public IReadOnlyList<string> Errors { get; private set; } = [];
     public event Action? Changed;
+    /// <summary>
+    /// Gets a provider and a model, or null for anything else from the provider, and returns why requests to it are not allowed, or null.
+    /// Every request goes through this, also summaries and those of extensions, and refused providers give no credentials.
+    /// </summary>
+    public Func<string, string?, string?>? Refuse { get; init; }
 
     public ModelRegistry(ICredentialStore credentials, string? modelsJson = null, string? cacheDir = null, IEnumerable<ProviderDefinition>? providers = null)
     {
@@ -212,6 +217,7 @@ public sealed class ModelRegistry
     /// <summary>Resolves request credentials, refreshing OAuth tokens that are about to expire. Null when nothing is configured.</summary>
     public async Task<RequestAuth?> ResolveAuthAsync(string id, CancellationToken ct = default)
     {
+        if (Refuse?.Invoke(id, null) is not null) return null;
         lock (_lock) if (_keyOverrides.TryGetValue(id, out var key)) return new(key, Env: Credentials.Get(id)?.Env, Source: "--api-key");
         if (Compose(id) is not { } p) return null;
         var stored = Credentials.Get(id);
@@ -241,6 +247,7 @@ public sealed class ModelRegistry
 
     async Task<(Model, StreamOptions)> PrepareAsync(Model model, StreamOptions o, IReadOnlyList<Message> messages, CancellationToken ct)
     {
+        if (Refuse?.Invoke(model.Provider, model.Id) is { } reason) throw new ProviderException(reason);
         var p = Compose(model.Provider);
         var auth = o.ApiKey is not null ? new RequestAuth(o.ApiKey) : await ResolveAuthAsync(model.Provider, ct);
         if (auth is null && p is not null)
@@ -303,7 +310,7 @@ public sealed class ModelRegistry
         var errors = new ConcurrentDictionary<string, string>();
         await Task.WhenAll((providers ?? ProviderIds).Select(async id =>
         {
-            if (Compose(id) is not { } p || p.Base.RefreshModels is not { } refresh || !HasAuth(id)) return;
+            if (Compose(id) is not { } p || p.Base.RefreshModels is not { } refresh || !HasAuth(id) || Refuse?.Invoke(id, null) is not null) return;
             try
             {
                 var auth = await ResolveAuthAsync(id, ct);

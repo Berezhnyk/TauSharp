@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Jobs of several steps that outlive a conversation and continue after a crash. Has no harness dependency.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
+    <ProjectReference Include="../TauSharp.Projects/TauSharp.Projects.csproj" />
+    <InternalsVisibleTo Include="TauSharp.Factory.Tests" />
+  </ItemGroup>
+</Project>
